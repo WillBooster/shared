@@ -71,6 +71,7 @@ export function createConfig(overrides: Partial<PackageConfig> = {}): PackageCon
     },
     release: {
       branches: [],
+      plugins: [],
       npm: false,
       npmPublishesRoot: false,
     },

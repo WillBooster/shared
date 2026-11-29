@@ -97,6 +97,8 @@ export interface PackageConfig {
   };
   release: {
     branches: string[];
+    /** The plugin names listed in the semantic-release config. */
+    plugins: string[];
     npm: boolean;
     /**
      * An explicit npm-publishing plugin entry publishes the root manifest itself
@@ -269,6 +271,7 @@ export async function getPackageConfig(
       }),
       release: {
         branches: release.branches,
+        plugins: release.plugins,
         npm: release.pluginsAreExplicit
           ? release.plugins.some((pluginName) => npmPublishingReleasePlugins.has(pluginName)) ||
             release.pluginsAreUnknown
