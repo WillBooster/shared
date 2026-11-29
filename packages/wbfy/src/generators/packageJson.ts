@@ -387,16 +387,17 @@ function applySemanticReleaseConventions(
   jsonObj: WritablePackageJson,
   devDependencies: string[]
 ): void {
-  if (doesReleaseScriptInstallSemanticRelease(jsonObj.scripts.release)) {
-    delete jsonObj.devDependencies['semantic-release'];
-  } else {
-    // semantic-release 26 resolves plugins from @semantic-release/core's directory and then the
-    // project root, so a plugin that only semantic-release itself depends on is not found under
-    // Bun's isolated linker.
-    for (const dependency of ['semantic-release', ...config.release.plugins.filter(isSemanticReleasePluginPackage)]) {
-      if (!jsonObj.devDependencies[dependency] && !jsonObj.dependencies[dependency]) {
-        devDependencies.push(dependency);
-      }
+  const scriptInstallsSemanticRelease = doesReleaseScriptInstallSemanticRelease(jsonObj.scripts.release);
+  if (scriptInstallsSemanticRelease) delete jsonObj.devDependencies['semantic-release'];
+  // semantic-release 26 resolves plugins from @semantic-release/core's directory and then the
+  // project root, so a plugin that only semantic-release itself depends on is not found under
+  // Bun's isolated linker or from a bunx/npx cache.
+  for (const dependency of [
+    ...(scriptInstallsSemanticRelease ? [] : ['semantic-release']),
+    ...config.release.plugins.filter(isSemanticReleasePluginPackage),
+  ]) {
+    if (!jsonObj.devDependencies[dependency] && !jsonObj.dependencies[dependency]) {
+      devDependencies.push(dependency);
     }
   }
   jsonObj.version = '0.0.0-semantically-released';
