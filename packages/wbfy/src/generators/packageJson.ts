@@ -376,17 +376,29 @@ function applyRootPackageJsonConventions(
   updates.devDependencies.push(lefthookDependency);
 
   if (config.depending.semanticRelease) {
-    applySemanticReleaseConventions(jsonObj, updates.devDependencies);
+    applySemanticReleaseConventions(config, jsonObj, updates.devDependencies);
   }
   applyPlaywrightConventions(config, jsonObj, updates);
   normalizeWorkspaces(config, jsonObj);
 }
 
-function applySemanticReleaseConventions(jsonObj: WritablePackageJson, devDependencies: string[]): void {
-  if (doesReleaseScriptInstallSemanticRelease(jsonObj.scripts.release)) {
-    delete jsonObj.devDependencies['semantic-release'];
-  } else if (!jsonObj.devDependencies['semantic-release']) {
-    devDependencies.push('semantic-release');
+function applySemanticReleaseConventions(
+  config: PackageConfig,
+  jsonObj: WritablePackageJson,
+  devDependencies: string[]
+): void {
+  const scriptInstallsSemanticRelease = doesReleaseScriptInstallSemanticRelease(jsonObj.scripts.release);
+  if (scriptInstallsSemanticRelease) delete jsonObj.devDependencies['semantic-release'];
+  // semantic-release 26 resolves plugins from @semantic-release/core's directory and then the
+  // project root, so a plugin that only semantic-release itself depends on is not found under
+  // Bun's isolated linker or from a bunx/npx cache.
+  for (const dependency of [
+    ...(scriptInstallsSemanticRelease ? [] : ['semantic-release']),
+    ...config.release.plugins.filter(isSemanticReleasePluginPackage),
+  ]) {
+    if (!jsonObj.devDependencies[dependency] && !jsonObj.dependencies[dependency]) {
+      devDependencies.push(dependency);
+    }
   }
   jsonObj.version = '0.0.0-semantically-released';
 }
@@ -504,6 +516,10 @@ function addTypeScriptDependencies(
   ) {
     devDependencies.push('@types/jest');
   }
+}
+
+function isSemanticReleasePluginPackage(pluginName: string): boolean {
+  return /^@semantic-release\/[^/]+$/u.test(pluginName);
 }
 
 function doesReleaseScriptInstallSemanticRelease(script: unknown): boolean {

@@ -482,7 +482,7 @@ function mockNpmRegistry(publishedNames: string[]): void {
 
 const npmPublishingOverrides = {
   packageJson: { name: '@willbooster/wbfy' },
-  release: { branches: [], npm: true, npmPublishesRoot: true },
+  release: { branches: [], plugins: [], npm: true, npmPublishesRoot: true },
 };
 const npmBadge =
   '[![npm version](https://img.shields.io/npm/v/@willbooster/wbfy.svg)](https://www.npmjs.com/package/@willbooster/wbfy)';

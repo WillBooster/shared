@@ -6,6 +6,7 @@ import path from 'node:path';
 import type { PackageJson } from 'type-fest';
 
 import { generatePackageJson } from '../../src/generators/packageJson.js';
+import { getPackageConfig } from '../../src/packageConfig.js';
 import { createConfig } from '../helpers/testConfig.js';
 
 setDefaultTimeout(60_000);
@@ -630,6 +631,42 @@ test('creates the managed manifest for a repository without package.json', async
   expect(packageJson.devDependencies?.lefthook).toMatch(/^\d+\.\d+\.\d+$/u);
 });
 
+// semantic-release 26 cannot load a plugin the project does not declare under Bun's isolated linker,
+// so a missing declaration fails every release.
+test('declares the semantic-release plugins listed in .releaserc.json', async () => {
+  const dirPath = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'wbfy-releaserc-')));
+  try {
+    await fs.writeFile(
+      path.join(dirPath, 'package.json'),
+      JSON.stringify({ name: 'released-lib', devDependencies: { '@semantic-release/exec': '7.1.0' } })
+    );
+    await fs.writeFile(
+      path.join(dirPath, '.releaserc.json'),
+      JSON.stringify({
+        branches: ['main'],
+        plugins: [
+          ['@semantic-release/commit-analyzer', { preset: 'conventionalcommits' }],
+          '@semantic-release/release-notes-generator',
+          '@semantic-release/exec',
+        ],
+      })
+    );
+    const config = await getPackageConfig(dirPath, { isRoot: true });
+    if (!config) throw new Error('Expected a package config');
+
+    await generatePackageJson(config, config, false);
+
+    const { devDependencies } = JSON.parse(
+      await fs.readFile(path.join(dirPath, 'package.json'), 'utf8')
+    ) as GeneratedPackageJson;
+    expect(devDependencies?.['@semantic-release/commit-analyzer']).toMatch(/^\d+\.\d+\.\d+$/u);
+    expect(devDependencies?.['@semantic-release/release-notes-generator']).toMatch(/^\d+\.\d+\.\d+$/u);
+    expect(devDependencies?.['@semantic-release/exec']).toBe('7.1.0');
+  } finally {
+    await fs.rm(dirPath, { force: true, recursive: true });
+  }
+});
+
 // @semantic-release/npm silently skips private packages, so forcing `private: true` on a
 // publishing monorepo root (e.g. WillBoosterLab/llm-proxy) would stop releases without any error.
 test('does not force private on a monorepo root released via @semantic-release/npm', async () => {
@@ -638,7 +675,7 @@ test('does not force private on a monorepo root released via @semantic-release/n
     {
       isRoot: true,
       doesContainSubPackageJsons: true,
-      release: { branches: ['main'], npm: true, npmPublishesRoot: false },
+      release: { branches: ['main'], plugins: [], npm: true, npmPublishesRoot: false },
     }
   );
 
@@ -651,7 +688,7 @@ test('allows a private monorepo root to become an explicitly published package',
     {
       isRoot: true,
       doesContainSubPackageJsons: true,
-      release: { branches: ['main'], npm: true, npmPublishesRoot: true },
+      release: { branches: ['main'], plugins: [], npm: true, npmPublishesRoot: true },
     }
   );
 
