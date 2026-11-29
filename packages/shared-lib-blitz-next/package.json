@@ -54,7 +54,7 @@
     "@willbooster/oxlint-config": "1.4.9",
     "@willbooster/wb": "workspace:*",
     "blitz": "3.0.2",
-    "build-ts": "21.0.38",
+    "build-ts": "21.0.39",
     "oxlint": "1.94.0",
     "oxlint-tsgolint": "7.0.2008"
   }
