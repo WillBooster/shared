@@ -19,7 +19,7 @@ const generateTemplates = (prLanguageNote: string, issueLanguageNote: string): R
   'pull_request_template.md': `
 Close #<IssueNumber>
 
-<!-- Write for a reviewer who has not followed the work.${prLanguageNote} -->
+<!-- Write for a reviewer who has not followed the work.${prLanguageNote} Scale each section to the change, from a sentence to numbered subsections, and delete these comments. -->
 
 ${renderSectionTemplate(PULL_REQUEST_SECTIONS)}
 `.trim(),

@@ -1,6 +1,6 @@
 Close #<IssueNumber>
 
-<!-- Write for a reviewer who has not followed the work. Write in English, except text whose language is part of what the code handles (e.g., UI strings, test inputs). -->
+<!-- Write for a reviewer who has not followed the work. Write in English, except text whose language is part of what the code handles (e.g., UI strings, test inputs). Scale each section to the change, from a sentence to numbered subsections, and delete these comments. -->
 
 ## Why
 
