@@ -17,7 +17,7 @@ export const PULL_REQUEST_SECTIONS: readonly TemplateSection[] = [
   {
     heading: 'Requirements',
     requirement:
-      "the requirements in force now, one per line, each marked `required` (asked for by the requester, or an existing contract callers depend on) or `chosen` (the implementer's own decision with the reason that decided it), in the requester's terms; when the instruction or decision behind a line changes, rewrite or remove that line in place instead of adding one beside it",
+      "the requirements in force now, one per line, each marked `required` (asked for by the requester, or an existing contract callers depend on) or `chosen` (the implementer's own decision with the reason that decided it, which a simpler design may replace), in the requester's terms; when the instruction or decision behind a line changes, rewrite or remove that line in place instead of adding one beside it",
   },
   {
     heading: 'Customer Summary',
@@ -39,14 +39,16 @@ export const PULL_REQUEST_SECTIONS: readonly TemplateSection[] = [
   },
 ];
 
-/**
- * How a tool that writes or rewrites a PR body derives it from the repository's PR template, as
- * markdown bullets for an agent's instructions. Stated once here and rendered by every writer (the
- * generated agent instructions, the PR-drafting skills) so the writers cannot drift apart; the
- * template-less branch lets the same text serve repositories outside the organization.
- */
-const PULL_REQUEST_TEMPLATE_RULES = `- Base the PR body on \`.github/pull_request_template.md\` when creating or updating a PR, even when a skill or workflow supplies its own skeleton: keep the template's headings in order, fill each section with what its placeholder comment asks for at a length fitting the change (a sentence for a small change, numbered subsections for a large one), and delete the placeholder comments and an empty Notes section. Without a template, use no fixed headings: state the scope, the motivation, and the verification concisely.
-- Start the body with \`Close #<n>\` only when the PR resolves an existing issue.`;
+const PULL_REQUEST_TEMPLATE_RULE_PREFIX =
+  "- Base the PR body on `.github/pull_request_template.md` when creating or updating a PR, even when a skill or workflow supplies its own skeleton: keep the template's headings in order";
+
+const ISSUE_CLOSING_RULE = '- Start the body with `Close #<n>` only when the PR resolves an existing issue.';
+
+const REQUIREMENTS_SOURCE_RULES = `- Take the Requirements section's requested lines from the requester's instructions in the requester's terms (the issue, the conversation that asked for the change). Never infer a requirement from the diff: when no issue, PR message, or conversation states the request, write \`required: not recorded — ask the requester\` as the only request-derived line (\`required\` lines for existing contracts may still be listed) and say so in Notes. Never drop or weaken a \`required\` line to fit what was implemented: when the diff does not satisfy one, keep it and say so in Notes.`;
+
+const REQUIREMENTS_UPDATE_RULE_PREFIX = '- When updating an existing Requirements section, ';
+
+const REQUIREMENTS_UPDATE_DETAILS = `never mark when a line was added (e.g., "(added)"), and with no instructions available, keep the requester-derived lines unchanged. When the current design cannot be understood without the change of direction, state it in one sentence in Notes. Write afresh a section that merely describes the implementation or holds only the template's placeholder or a \`required: not recorded\` line.`;
 
 /**
  * How a tool that writes or rewrites a PR body fills the Requirements section of
@@ -54,12 +56,29 @@ const PULL_REQUEST_TEMPLATE_RULES = `- Base the PR body on \`.github/pull_reques
  * bodies render this text instead of restating it, so the writers and the reviewers that read the
  * section as the boundary a fix must keep never disagree on what a line means.
  */
-export const PULL_REQUEST_REQUIREMENTS_RULES = `- Requirements section: the requirements in force now, one line per requirement, taken from the requester's instructions in the requester's terms (the issue, the conversation that asked for the change), each marked \`required\` (asked for, or an existing contract callers depend on) or \`chosen\` (your own decision with the reason that decided it, which a simpler design may replace). Never drop or weaken a \`required\` line to fit what was implemented: when the diff does not satisfy one, keep it and say so in Notes. Never infer a requirement from the diff: when no issue, PR message, or conversation states the request, write \`required: not recorded — ask the requester\` as the only request-derived line (\`required\` lines for existing contracts may still be listed) and say so in Notes.
-- When updating an existing section, keep each line until the requester overrides or withdraws the instruction behind it or the decision behind it changes, then rewrite or remove that line in place, never appending one beside it or marking when a line was added (e.g., "(added)"); with no instructions available, keep the requester-derived lines unchanged. When the current design cannot be understood without the change of direction, state it in one sentence in Notes. Write afresh by the rule above a section that merely describes the implementation or holds only the template's placeholder or a \`required: not recorded\` line.
-- Place the section where the template puts it; when the template has no such heading, right after the issue-closing line, or at the top of the body when there is none.`;
+export const PULL_REQUEST_REQUIREMENTS_RULES = `- Requirements section: one line per requirement in force now, each marked \`required\` (asked for, or an existing contract callers depend on) or \`chosen\` (your own decision with the reason that decided it, which a simpler design may replace), placed where the template puts it; when the template has no such heading, right after the issue-closing line, or at the top of the body when there is none.
+${REQUIREMENTS_SOURCE_RULES}
+${REQUIREMENTS_UPDATE_RULE_PREFIX}keep each line until the requester overrides or withdraws the instruction behind it or the decision behind it changes, then rewrite or remove that line in place instead of adding one beside it; ${REQUIREMENTS_UPDATE_DETAILS}`;
 
-/** The complete rules for writing a PR body: the template rules followed by the Requirements rules. */
-export const PULL_REQUEST_BODY_RULES = `${PULL_REQUEST_TEMPLATE_RULES}\n${PULL_REQUEST_REQUIREMENTS_RULES}`;
+/**
+ * The complete rules for writing a PR body, as markdown bullets for an agent's instructions. Stated
+ * once here and rendered by every PR-drafting skill so the writers
+ * cannot drift apart; the template-less branches let the same text serve any repository.
+ */
+export const PULL_REQUEST_BODY_RULES = `${PULL_REQUEST_TEMPLATE_RULE_PREFIX}, fill each section with what its placeholder comment asks for at a length fitting the change (a sentence for a small change, numbered subsections for a large one), and delete the placeholder comments and an empty Notes section. Without a template, use no fixed headings: state the scope, the motivation, and the verification concisely.
+${ISSUE_CLOSING_RULE}
+${PULL_REQUEST_REQUIREMENTS_RULES}`;
+
+/**
+ * `PULL_REQUEST_BODY_RULES` for a repository whose PR template wbfy generates from
+ * `PULL_REQUEST_SECTIONS`: that template's comments state the section lengths, the deletion of the
+ * comments and an empty Notes section, and the Requirements marks and their in-place rewriting, and
+ * it always has a Requirements heading, so only what the template does not state remains.
+ */
+export const GENERATED_TEMPLATE_PULL_REQUEST_BODY_RULES = `${PULL_REQUEST_TEMPLATE_RULE_PREFIX} and follow its comments.
+${ISSUE_CLOSING_RULE}
+${REQUIREMENTS_SOURCE_RULES}
+${REQUIREMENTS_UPDATE_RULE_PREFIX}${REQUIREMENTS_UPDATE_DETAILS}`;
 
 /**
  * How a tool that creates an issue derives it from the repository's issue templates, as markdown
@@ -70,6 +89,13 @@ export const PULL_REQUEST_BODY_RULES = `${PULL_REQUEST_TEMPLATE_RULES}\n${PULL_R
 export const ISSUE_TEMPLATE_RULES = `- Follow the closest template under \`.github/ISSUE_TEMPLATE/\`: \`bug.md\` for wrong behavior, \`change.md\` for anything to build or alter; a question or note fitting neither, or a repository without templates, needs no template.
 - Title: a Conventional Commits prefix for the type that fits the change (\`feat:\`, \`fix:\`, \`refactor:\`, \`docs:\`, \`chore:\`, ...).
 - The YAML front matter between the \`---\` lines is metadata, not body text: submit only the content below the closing \`---\` as the body.`;
+
+/**
+ * `ISSUE_TEMPLATE_RULES` as one bullet for a repository whose issue templates wbfy generates: each
+ * template's front matter (`about`) says which issues it fits.
+ */
+export const GENERATED_TEMPLATE_ISSUE_RULES =
+  "- When creating an issue, follow the closest template under `.github/ISSUE_TEMPLATE/` (none for a question or note that fits no template), title it with the Conventional Commits prefix that fits the change, and submit only the content below the template's front matter as the body.";
 
 /** Sections of a bug report, in the order they appear in the issue template. */
 export const BUG_ISSUE_SECTIONS: readonly TemplateSection[] = [
