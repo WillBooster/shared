@@ -1,7 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { ISSUE_TEMPLATE_RULES, PULL_REQUEST_BODY_RULES, TEST_WRITING_RULES } from '@willbooster/shared-lib/src';
+import {
+  GENERATED_TEMPLATE_ISSUE_RULES,
+  GENERATED_TEMPLATE_PULL_REQUEST_BODY_RULES,
+  TEST_WRITING_RULES,
+} from '@willbooster/shared-lib/src';
 import fg from 'fast-glob';
 
 import { enablesViteReactCompiler } from '../fixers/viteConfig.js';
@@ -108,8 +112,8 @@ function generateAgentInstruction(
   const coAuthorInstruction = rootConfig.isWillBoosterRepo
     ? '\n  - End your commit message with a blank line followed by `Co-authored-by: WillBooster (AGENT_NAME) <agent@willbooster.com>`, replacing only `AGENT_NAME` with your agent name (e.g., `Claude Code`), the only AI attribution to add.'
     : '';
-  const prTemplateInstruction = `\n${PULL_REQUEST_BODY_RULES.replaceAll(/^/gm, '  ')}`;
-  const issueTemplateInstruction = `\n- When creating an issue:\n${ISSUE_TEMPLATE_RULES.replaceAll(/^/gm, '  ')}`;
+  // wbfy generates the PR and issue templates in the same run, so the rules omit what those templates state.
+  const prTemplateInstruction = `\n${GENERATED_TEMPLATE_PULL_REQUEST_BODY_RULES.replaceAll(/^/gm, '  ')}`;
   const languageInstruction =
     getDefaultProseLanguage(rootConfig) === 'Japanese'
       ? `\n- Unless instructed otherwise, write issues, PR bodies, review comments, and documentation for people (README, \`docs/\`) in Japanese, and every other artifact (including commit messages, PR titles, identifiers, code comments, JSDoc, and agent instructions) in English, ${LANGUAGE_BOUND_TEXT_EXCEPTION}.`
@@ -129,19 +133,20 @@ function generateAgentInstruction(
 - Run \`git\` commands one at a time to avoid \`index.lock\` conflicts.${languageInstruction}
 ${TEST_WRITING_RULES}
 - When fixing issues (including test failures), investigate the root cause first (e.g., via debug logs or screenshots) and fix it instead of applying workarounds.
-- Before raising a concern, a conditional ("if X, ..."), or a question to the user, settle its premise yourself from the code, documentation, issues, and primary sources, and cite that evidence. Ask the user only about what those cannot settle (e.g., the requester's intent or business facts), stating what you checked; never present a premise you could have checked as a possibility.
-- Use any tool available in the development environment, including CLIs already logged in (e.g., \`railway\`, \`cf\`), and ask the user only when you cannot proceed on your own (e.g., a login is required), with one exception: always ask before a hard-to-reverse action that the user did not explicitly request on a deployed environment's resources you did not create in the task (e.g., deleting data, variables, volumes, or services), even when you could perform it. Carry out a requested one without asking again.
+- Before raising a concern, a conditional ("if X, ..."), or a question to the user, settle its premise yourself from the code, documentation, issues, and primary sources, and cite that evidence. Ask the user only about what those cannot settle (e.g., the requester's intent or business facts), stating what you checked.
+- Use any tool available in the development environment, including CLIs already logged in (e.g., \`railway\`, \`cf\`). Ask the user only when you cannot proceed on your own (e.g., a login is required) or before a hard-to-reverse action the user did not explicitly request on a deployed environment's resources you did not create in the task (e.g., deleting data, variables, volumes, or services).
 - After making changes, run locally only \`${packageManager} run verify\` (type checking and linting; up to 10 minutes) and the relevant tests; leave the full suite (\`${packageManager} run verify-full\`; up to 1 hour) to the PR's CI, or run it locally if PR CI does not. Fix errors your change caused, including CI failures, and re-run until they pass. Report a failure that also occurs on the base branch or comes from infrastructure, with its evidence, instead of working around it.
   - Run relevant tests with \`${packageManager} wb test test/unit/example.test.ts --grep 'case name'\` (omit \`--grep\` for the whole file${workspaceOption}). \`${packageManager} wb verify --full <test-path> --grep 'case name'\` combines verification with selected tests.
   - Wait for it to finish without restarting it: prefer completion notifications, otherwise the longest permitted wait; no output does not mean it has stopped. If the displayed excerpt is insufficient, read the indicated log file before rerunning. If the environment kills long-running commands, run them detached with a saved log and exit status.
-  - \`verify\` also prints \`code-gauge\` errors and warnings without failing; when it does, follow the handling instructions printed after them.
+  - \`verify\` prints \`code-gauge\` violations without failing; follow the handling instructions printed after them.
 - Once verified, commit and push to the current branch, and create a PR via \`gh\` if none exists for the branch, unless the user asked only for an investigation, an experiment, or a local change.
-  - Follow the Conventional Commits format (e.g., \`feat:\`, \`fix:\`).${coAuthorInstruction}
-  - Always create new commits; avoid \`--amend\`.${prTemplateInstruction}${issueTemplateInstruction}
-- In any explanatory text (commit messages, PR descriptions, documentation, code comments, etc.) other than the PR body's Requirements section and the front matter of \`README.md\`, describe only the current implementation: drop any statement naming an identifier, feature, or concept you cannot confirm exists in the final diff or the current codebase (e.g., one added and later removed or renamed along the way). Whenever your change invalidates documentation or comments, or you find ones that no longer match the current implementation, delete or rewrite them, even in files you are not otherwise changing. Mention a past state only where it is needed to understand why the current design is as it is, or when explicitly asked; files that record history by design (e.g., a changelog) are exempt.
-- Use heredoc for multi-line command input (e.g., \`git commit -F -\`, \`gh pr create --body-file -\`, \`gh issue create --body-file -\`).
+  - Use the Conventional Commits format.${coAuthorInstruction}
+  - Create new commits instead of amending.${prTemplateInstruction}
+${GENERATED_TEMPLATE_ISSUE_RULES}
+- In explanatory text (commit messages, PR bodies, documentation, code comments, etc.) other than the PR body's Requirements section, the front matter of \`README.md\`, and files that record history by design (e.g., a changelog), describe only the current implementation: name only identifiers, features, and concepts you confirm exist in the final diff or the current codebase, and mention a past state only where needed to understand the current design or when explicitly asked. Delete or rewrite documentation and comments that no longer match the current implementation, even in files you are not otherwise changing.
+- Use heredoc for multi-line command input (e.g., \`git commit -F -\`, \`gh pr create --body-file -\`).
 - Put temporary files in \`.tmp\`; use \`/tmp\` only for files that must live outside the repo.
-- Before finishing, delete every temporary file, backup, and external resource (e.g., databases, deployed Workers, branches) you created during the task for experiments or verification, without asking, after recording any findings worth keeping in your final response or in a file you keep. Keep an item only when a next step the user requested needs it or it holds the only copy of pre-task data the task was not meant to discard (e.g., a backup a tool kept because restoring it conflicted), and then state in your final response why and the command that deletes it.
+- Before finishing, without asking, delete every temporary file, backup, and external resource (e.g., databases, deployed Workers, branches) you created for experiments or verification, after recording findings worth keeping in your final response or a file you keep. Keep an item only when a next step the user requested needs it or it holds the only copy of pre-task data the task was not meant to discard (e.g., a backup a tool kept because restoring it conflicted), and then state in your final response why and the command that deletes it.
 - \`AGENTS.md\` and \`.gemini/styleguide.md\` are generated by \`wbfy\`; edit agent instructions only in \`AGENTS_EXTRA.md\`, and the following only in the YAML front matter of \`README.md\`, from what the project's owners have stated, never inferred from the code: \`purpose\` (text: whose situation the project exists to change, and how), \`goals\` (list: the conditions under which the purpose is realized, highest priority first), \`nonGoals\` (list: what is deliberately left out), and \`milestones\` (list: the checkpoints on the way to the goals, each a capability to ship or a business result to reach that can be decided as reached or not, as a target without its current value, in the order to reach them). Each list holds at most five items.${publicDirectionInstruction}${goalsInstruction}${milestonesInstruction}${generateStackInstructions(rootConfig, allConfigs, deployFacts, packageManager)}
 
 ${codingStyle}
