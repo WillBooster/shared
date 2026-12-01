@@ -8,7 +8,7 @@ Close #<IssueNumber>
 
 ## Requirements
 
-<!-- The requirements in force now, one per line, each marked `required` (asked for by the requester, or an existing contract callers depend on) or `chosen` (the implementer's own decision with the reason that decided it), in the requester's terms; when the instruction or decision behind a line changes, rewrite that line in place instead of adding one beside it. -->
+<!-- The requirements in force now, one per line, each marked `required` (asked for by the requester, or an existing contract callers depend on) or `chosen` (the implementer's own decision with the reason that decided it), in the requester's terms; when the instruction or decision behind a line changes, rewrite or remove that line in place instead of adding one beside it. -->
 
 ## Customer Summary
 
