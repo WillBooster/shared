@@ -17,7 +17,7 @@ export const PULL_REQUEST_SECTIONS: readonly TemplateSection[] = [
   {
     heading: 'Requirements',
     requirement:
-      "the requirements the change must satisfy and the guarantees it must keep as they stand now, one per line, each marked `required` (asked for by the requester, or an existing contract callers depend on) or `chosen` (the implementer's own decision with the reason that decided it, which a simpler design may replace); state the requester's instructions in the requester's terms, whether they came from an issue or a conversation, and keep each line as it is until the requester overrides or withdraws the instruction behind it or the decision behind it changes, and then rewrite or remove that line instead of adding one beside it",
+      "the requirements in force now, one per line, each marked `required` (asked for by the requester, or an existing contract callers depend on) or `chosen` (the implementer's own decision with the reason that decided it), in the requester's terms; when the instruction or decision behind a line changes, rewrite or remove that line in place instead of adding one beside it",
   },
   {
     heading: 'Customer Summary',
@@ -54,10 +54,9 @@ const PULL_REQUEST_TEMPLATE_RULES = `- Base the PR body on \`.github/pull_reques
  * bodies render this text instead of restating it, so the writers and the reviewers that read the
  * section as the boundary a fix must keep never disagree on what a line means.
  */
-export const PULL_REQUEST_REQUIREMENTS_RULES = `- Requirements section: the requirements in force now, one line per requirement, taken from the requester's instructions in the requester's terms (the issue, the conversation that asked for the change), each marked \`required\` (asked for, or an existing contract callers depend on) or \`chosen\` (your own decision with the reason that decided it, which a simpler design may replace). Never infer a requirement from the diff: when no issue, PR message, or conversation states the request, write \`required: not recorded — ask the requester\` as the only request-derived line (\`required\` lines for existing contracts may still be listed) and say so in Notes.
+export const PULL_REQUEST_REQUIREMENTS_RULES = `- Requirements section: the requirements in force now, one line per requirement, taken from the requester's instructions in the requester's terms (the issue, the conversation that asked for the change), each marked \`required\` (asked for, or an existing contract callers depend on) or \`chosen\` (your own decision with the reason that decided it, which a simpler design may replace). Never drop or weaken a \`required\` line to fit what was implemented: when the diff does not satisfy one, keep it and say so in Notes. Never infer a requirement from the diff: when no issue, PR message, or conversation states the request, write \`required: not recorded — ask the requester\` as the only request-derived line (\`required\` lines for existing contracts may still be listed) and say so in Notes.
 - When updating an existing section, keep each line until the requester overrides or withdraws the instruction behind it or the decision behind it changes, then rewrite or remove that line in place, never appending one beside it or marking when a line was added (e.g., "(added)"); with no instructions available, keep the requester-derived lines unchanged. When the current design cannot be understood without the change of direction, state it in one sentence in Notes. Write afresh by the rule above a section that merely describes the implementation or holds only the template's placeholder or a \`required: not recorded\` line.
-- Place the section where the template puts it; when the template has no such heading, right after the issue-closing line, or at the top of the body when there is none.
-- Never drop or weaken a \`required\` line to fit what was implemented: when one cannot hold in the diff, keep it and say so in Notes.`;
+- Place the section where the template puts it; when the template has no such heading, right after the issue-closing line, or at the top of the body when there is none.`;
 
 /** The complete rules for writing a PR body: the template rules followed by the Requirements rules. */
 export const PULL_REQUEST_BODY_RULES = `${PULL_REQUEST_TEMPLATE_RULES}\n${PULL_REQUEST_REQUIREMENTS_RULES}`;
