@@ -233,6 +233,17 @@ async function saveCodexConfig(filePath: string, originalContent: string | undef
       await link(stagedPath, filePath);
       return;
     }
+    if (process.platform === 'linux') {
+      // GNU cp can retain an inherited access ACL when the source only has mode bits.
+      const clearDefaultAcl = await spawnAsync('python3', [
+        '-I',
+        '-S',
+        '-c',
+        "import os, sys; p = sys.argv[1]; acl = 'system.posix_acl_default'\nif acl in os.listxattr(p): os.removexattr(p, acl)",
+        dirPath,
+      ]);
+      if (clearDefaultAcl.status !== 0) throw new Error(`Could not prepare private staging: ${clearDefaultAcl.stderr}`);
+    }
     // BusyBox cp -p silently drops ACLs. Request explicit preservation on Linux so it fails safely.
     const preserve = process.platform === 'darwin' ? '-p' : '--preserve=mode,ownership,xattr';
     const copy = await spawnAsync('cp', [preserve, filePath, stagedPath]);
