@@ -203,11 +203,11 @@ async function configureCodexStatusLine(): Promise<boolean> {
   }
   await (existingContent === undefined
     ? writeFileAtomic(filePath, updated, { mode: 0o600 })
-    : replaceCodexConfig(filePath, updated));
+    : replaceCodexConfig(filePath, existingContent, updated));
   return true;
 }
 
-async function replaceCodexConfig(filePath: string, content: string): Promise<void> {
+async function replaceCodexConfig(filePath: string, originalContent: string, content: string): Promise<void> {
   const dirPath = await mkdtemp(path.join(path.dirname(filePath), '.wbfy-'));
   const stagedPath = path.join(dirPath, 'config.toml');
   try {
@@ -220,6 +220,9 @@ async function replaceCodexConfig(filePath: string, content: string): Promise<vo
       throw new Error(`Could not preserve ownership and permissions on ${filePath}.`);
     }
     await writeFile(stagedPath, content);
+    if ((await fsUtil.readFileIfExists(filePath)) !== originalContent) {
+      throw new Error(`Settings changed while updating ${filePath}. Run the command again.`);
+    }
     await rename(stagedPath, filePath);
   } finally {
     await rm(dirPath, { recursive: true, force: true });
