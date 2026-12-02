@@ -204,7 +204,7 @@ async function configureCodexStatusLine(): Promise<boolean> {
       setting = 'tui.status_line';
       updated = setTomlTableValue(content, 'tui', 'status_line', statusLine);
     }
-    if (tui?.status_line_provider !== undefined && tui.status_line_provider !== 'default') {
+    if (tui?.status_line_provider !== 'default') {
       setting = 'tui.status_line_provider';
       updated = setTomlTableValue(updated, 'tui', 'status_line_provider', 'default');
     }

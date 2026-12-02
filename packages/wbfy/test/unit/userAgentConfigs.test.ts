@@ -26,6 +26,7 @@ test("turns off memory, attribution, and telemetry, sets the status line, and re
         'context-remaining',
         'weekly-limit',
       ],
+      status_line_provider: 'default',
       theme: 'nord',
     },
   });
