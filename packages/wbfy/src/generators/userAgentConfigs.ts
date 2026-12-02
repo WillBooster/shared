@@ -1,9 +1,9 @@
-import { access, constants, realpath } from 'node:fs/promises';
+import { mkdtemp, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
-import { writeFileAtomic } from '@willbooster/shared-lib-node/src';
+import { spawnAsync, writeFileAtomic } from '@willbooster/shared-lib-node/src';
 import merge from 'deepmerge';
 import { parse as parseToml } from 'smol-toml';
 
@@ -204,9 +204,28 @@ async function configureCodexStatusLine(): Promise<boolean> {
     console.warn(`Skipped updating ${filePath} because tui.status_line could not be edited safely.`);
     return false;
   }
-  if (existingContent !== undefined) await access(filePath, constants.W_OK);
-  await writeFileAtomic(filePath, updated, existingContent === undefined ? { mode: 0o600 } : undefined);
+  await (existingContent === undefined
+    ? writeFileAtomic(filePath, updated, { mode: 0o600 })
+    : replaceCodexConfig(filePath, updated));
   return true;
+}
+
+async function replaceCodexConfig(filePath: string, content: string): Promise<void> {
+  const dirPath = await mkdtemp(path.join(path.dirname(filePath), '.wbfy-'));
+  const stagedPath = path.join(dirPath, 'config.toml');
+  try {
+    // cp -p preserves POSIX ACLs on Linux and macOS. macOS can silently skip ownership it cannot set.
+    const copy = await spawnAsync('cp', ['-p', filePath, stagedPath]);
+    if (copy.status !== 0) throw new Error(`Could not preserve permissions on ${filePath}: ${copy.stderr}`);
+    const [original, staged] = await Promise.all([stat(filePath), stat(stagedPath)]);
+    if (original.uid !== staged.uid || original.gid !== staged.gid || original.mode !== staged.mode) {
+      throw new Error(`Could not preserve ownership and permissions on ${filePath}.`);
+    }
+    await writeFile(stagedPath, content);
+    await rename(stagedPath, filePath);
+  } finally {
+    await rm(dirPath, { recursive: true, force: true });
+  }
 }
 
 async function mergeAgentSettings(
