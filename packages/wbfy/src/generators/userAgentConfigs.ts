@@ -1,4 +1,4 @@
-import { stat } from 'node:fs/promises';
+import { realpath, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -181,7 +181,8 @@ async function configureCodexStatusLine(): Promise<boolean> {
     );
     return false;
   }
-  const filePath = path.resolve(customHome || path.join(os.homedir(), '.codex'), 'config.toml');
+  const codexHome = customHome ? await realpath(customHome) : path.join(os.homedir(), '.codex');
+  const filePath = path.join(codexHome, 'config.toml');
   if (!(await fsUtil.isConfinedWritablePath(filePath))) return false;
   const existingContent = await fsUtil.readFileIfExists(filePath);
   const content = existingContent ?? '';
