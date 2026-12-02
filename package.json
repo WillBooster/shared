@@ -52,7 +52,13 @@
     "semantic-release": "25.0.9"
   },
   "overrides": {
-    "@types/glob": "9.0.0"
+    "@types/glob": "9.0.0",
+    "blitz": {
+      "cross-spawn": "7.1.0"
+    },
+    "username": {
+      "cross-spawn": "6.0.7"
+    }
   },
   "engines": {
     "bun": ">=1.4.4",
