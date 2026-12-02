@@ -389,8 +389,9 @@ function applySemanticReleaseConventions(
 ): void {
   const scriptInstallsSemanticRelease = doesReleaseScriptInstallSemanticRelease(jsonObj.scripts.release);
   if (scriptInstallsSemanticRelease) delete jsonObj.devDependencies['semantic-release'];
-  // The .releaserc.json wbfy generates configures no conventional-changelog preset.
-  if (fs.existsSync(path.resolve(config.dirPath, '.releaserc.json'))) {
+  // Read after generateReleaserc has removed the preset, so a config it could not rewrite keeps the package.
+  const releasercPath = path.resolve(config.dirPath, '.releaserc.json');
+  if (fs.existsSync(releasercPath) && !fs.readFileSync(releasercPath, 'utf8').includes('conventionalcommits')) {
     delete jsonObj.devDependencies['conventional-changelog-conventionalcommits'];
   }
   // semantic-release 26 resolves plugins from @semantic-release/core's directory and then the
