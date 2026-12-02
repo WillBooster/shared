@@ -174,10 +174,12 @@ export async function generateUserAgentConfigs(): Promise<boolean> {
 
 async function configureCodexStatusLine(): Promise<boolean> {
   const customHome = process.env.CODEX_HOME;
-  const codexHome = customHome ? await realpath(`${customHome}/.`).catch(() => {}) : path.join(os.homedir(), '.codex');
-  if (!codexHome) {
+  let codexHome: string;
+  try {
+    codexHome = customHome ? await realpath(`${customHome}/.`) : path.join(os.homedir(), '.codex');
+  } catch (error) {
     console.warn(
-      `Skipped configuring the Codex status line because CODEX_HOME is not an existing directory: ${customHome}`
+      `Skipped configuring the Codex status line because CODEX_HOME could not be resolved: ${String(error)}`
     );
     return false;
   }
