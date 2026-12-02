@@ -1,9 +1,9 @@
-import { mkdtemp, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { link, mkdir, mkdtemp, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
-import { spawnAsync, writeFileAtomic } from '@willbooster/shared-lib-node/src';
+import { spawnAsync } from '@willbooster/shared-lib-node/src';
 import merge from 'deepmerge';
 import { parse as parseToml } from 'smol-toml';
 
@@ -201,16 +201,20 @@ async function configureCodexStatusLine(): Promise<boolean> {
     console.warn(`Skipped updating ${filePath} because tui.status_line could not be edited safely.`);
     return false;
   }
-  await (existingContent === undefined
-    ? writeFileAtomic(filePath, updated, { mode: 0o600 })
-    : replaceCodexConfig(filePath, existingContent, updated));
+  await saveCodexConfig(filePath, existingContent, updated);
   return true;
 }
 
-async function replaceCodexConfig(filePath: string, originalContent: string, content: string): Promise<void> {
+async function saveCodexConfig(filePath: string, originalContent: string | undefined, content: string): Promise<void> {
+  if (originalContent === undefined) await mkdir(path.dirname(filePath), { recursive: true });
   const dirPath = await mkdtemp(path.join(path.dirname(filePath), '.wbfy-'));
   const stagedPath = path.join(dirPath, 'config.toml');
   try {
+    if (originalContent === undefined) {
+      await writeFile(stagedPath, content, { mode: 0o600 });
+      await link(stagedPath, filePath);
+      return;
+    }
     // BusyBox cp -p silently drops ACLs. Request explicit preservation on Linux so it fails safely.
     const preserve = process.platform === 'darwin' ? '-p' : '--preserve=mode,ownership,xattr';
     const copy = await spawnAsync('cp', [preserve, filePath, stagedPath]);
