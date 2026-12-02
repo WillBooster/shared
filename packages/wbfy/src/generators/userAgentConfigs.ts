@@ -1,4 +1,4 @@
-import { access, constants, realpath, stat } from 'node:fs/promises';
+import { access, constants, realpath } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -174,14 +174,13 @@ export async function generateUserAgentConfigs(): Promise<boolean> {
 
 async function configureCodexStatusLine(): Promise<boolean> {
   const customHome = process.env.CODEX_HOME;
-  const customHomeStat = customHome ? await stat(customHome, { throwIfNoEntry: false }) : undefined;
-  if (customHome && !customHomeStat?.isDirectory()) {
+  const codexHome = customHome ? await realpath(`${customHome}/.`).catch(() => {}) : path.join(os.homedir(), '.codex');
+  if (!codexHome) {
     console.warn(
       `Skipped configuring the Codex status line because CODEX_HOME is not an existing directory: ${customHome}`
     );
     return false;
   }
-  const codexHome = customHome ? await realpath(customHome) : path.join(os.homedir(), '.codex');
   const filePath = path.join(codexHome, 'config.toml');
   if (!(await fsUtil.isConfinedWritablePath(filePath))) return false;
   const existingContent = await fsUtil.readFileIfExists(filePath);
