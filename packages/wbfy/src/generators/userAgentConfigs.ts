@@ -6,6 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
 import merge from 'deepmerge';
 import { parse as parseToml } from 'smol-toml';
+import { z } from 'zod';
 
 import { fsUtil } from '../utils/fsUtil.js';
 import { jsoncUtil } from '../utils/jsoncUtil.js';
@@ -17,6 +18,10 @@ import { setTomlTableValue } from '../utils/tomlUtil.js';
  * every WillBooster developer machine rather than in a particular repository.
  */
 const userAgentInstructionFilePaths = ['.codex/AGENTS.md', '.claude/CLAUDE.md', '.gemini/GEMINI.md'] as const;
+
+const codexConfigSchema = z.object({
+  tui: z.object({ status_line: z.unknown().optional(), status_line_provider: z.unknown().optional() }).optional(),
+});
 
 const claudeStatusLineScriptPath = path.join(os.homedir(), '.claude/statusline-command.sh');
 const antigravityStatusLineScriptPath = path.join(os.homedir(), '.gemini/antigravity-cli/statusline-command.sh');
@@ -182,9 +187,9 @@ async function configureCodexStatusLine(): Promise<boolean> {
   if (!(await fsUtil.isConfinedWritablePath(filePath))) return false;
   const existingContent = await fsUtil.readFileIfExists(filePath);
   const content = existingContent ?? '';
-  let updated: string;
+  let updated = content;
   try {
-    const { tui } = parseToml(content);
+    const { tui } = codexConfigSchema.parse(parseToml(content));
     const statusLine = [
       'model-with-reasoning',
       'current-dir',
@@ -193,15 +198,17 @@ async function configureCodexStatusLine(): Promise<boolean> {
       'context-remaining',
       'weekly-limit',
     ];
-    if (tui && typeof tui === 'object' && 'status_line' in tui && isDeepStrictEqual(tui.status_line, statusLine)) {
-      return true;
+    if (!isDeepStrictEqual(tui?.status_line, statusLine)) {
+      updated = setTomlTableValue(content, 'tui', 'status_line', statusLine);
     }
-    updated = setTomlTableValue(content, 'tui', 'status_line', statusLine);
+    if (tui?.status_line_provider !== undefined && tui.status_line_provider !== 'default') {
+      updated = setTomlTableValue(updated, 'tui', 'status_line_provider', 'default');
+    }
   } catch {
     console.warn(`Skipped updating ${filePath} because tui.status_line could not be edited safely.`);
     return false;
   }
-  await saveCodexConfig(filePath, existingContent, updated);
+  if (updated !== content) await saveCodexConfig(filePath, existingContent, updated);
   return true;
 }
 
