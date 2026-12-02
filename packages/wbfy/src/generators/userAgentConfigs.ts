@@ -228,6 +228,9 @@ async function saveCodexConfig(filePath: string, originalContent: string | undef
   const dirPath = await mkdtemp(path.join(path.dirname(filePath), '.wbfy-'));
   const stagedPath = path.join(dirPath, 'config.toml');
   try {
+    if (process.platform === 'darwin' && (await readMacAcl(dirPath, '.'))) {
+      throw new Error(`The staging directory for ${filePath} inherited an ACL.`);
+    }
     if (originalContent === undefined) {
       await writeFile(stagedPath, content, { mode: 0o600 });
       await link(stagedPath, filePath);
@@ -266,8 +269,8 @@ async function saveCodexConfig(filePath: string, originalContent: string | undef
   }
 }
 
-async function readMacAcl(cwd: string): Promise<string> {
-  const listing = await spawnAsync('/bin/ls', ['-lde', 'config.toml'], { cwd });
+async function readMacAcl(cwd: string, entry = 'config.toml'): Promise<string> {
+  const listing = await spawnAsync('/bin/ls', ['-lde', entry], { cwd });
   if (listing.status !== 0 || listing.stderr) throw new Error(`Could not read the ACL in ${cwd}: ${listing.stderr}`);
   return listing.stdout.slice(listing.stdout.indexOf('\n') + 1);
 }
