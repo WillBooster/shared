@@ -389,6 +389,10 @@ function applySemanticReleaseConventions(
 ): void {
   const scriptInstallsSemanticRelease = doesReleaseScriptInstallSemanticRelease(jsonObj.scripts.release);
   if (scriptInstallsSemanticRelease) delete jsonObj.devDependencies['semantic-release'];
+  // The .releaserc.json wbfy generates configures no conventional-changelog preset.
+  if (fs.existsSync(path.resolve(config.dirPath, '.releaserc.json'))) {
+    delete jsonObj.devDependencies['conventional-changelog-conventionalcommits'];
+  }
   // semantic-release 26 resolves plugins from @semantic-release/core's directory and then the
   // project root, so a plugin that only semantic-release itself depends on is not found under
   // Bun's isolated linker or from a bunx/npx cache.
