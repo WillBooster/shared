@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
+import { writeFileAtomic } from '@willbooster/shared-lib-node/src';
 import merge from 'deepmerge';
 import { parse as parseToml } from 'smol-toml';
 
@@ -181,7 +182,9 @@ async function configureCodexStatusLine(): Promise<boolean> {
     return false;
   }
   const filePath = path.resolve(customHome || path.join(os.homedir(), '.codex'), 'config.toml');
-  const content = (await fsUtil.readFileIfExists(filePath)) ?? '';
+  if (!(await fsUtil.isConfinedWritablePath(filePath))) return false;
+  const existingContent = await fsUtil.readFileIfExists(filePath);
+  const content = existingContent ?? '';
   let updated: string;
   try {
     const { tui } = parseToml(content);
@@ -194,14 +197,15 @@ async function configureCodexStatusLine(): Promise<boolean> {
       'weekly-limit',
     ];
     if (tui && typeof tui === 'object' && 'status_line' in tui && isDeepStrictEqual(tui.status_line, statusLine)) {
-      return fsUtil.isConfinedWritablePath(filePath);
+      return true;
     }
     updated = setTomlTableValue(content, 'tui', 'status_line', statusLine);
   } catch {
     console.warn(`Skipped updating ${filePath} because tui.status_line could not be edited safely.`);
     return false;
   }
-  return fsUtil.generateFile(filePath, updated);
+  await writeFileAtomic(filePath, updated, existingContent === undefined ? { mode: 0o600 } : undefined);
+  return true;
 }
 
 async function mergeAgentSettings(
