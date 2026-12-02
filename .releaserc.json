@@ -7,7 +7,8 @@
         "parserOpts": {
           "headerPattern": "^(\\w*)(?:\\((.*)\\))?!?: (.*)$",
           "breakingHeaderPattern": "^(\\w*)(?:\\((.*)\\))?!: (.*)$",
-          "noteKeywords": ["BREAKING CHANGE", "BREAKING-CHANGE"]
+          "noteKeywords": ["BREAKING CHANGE", "BREAKING-CHANGE"],
+          "revertPattern": "^(?:Revert|revert:)\\s\"?([\\s\\S]+?)\"?\\s*This reverts commit (\\w*)\\."
         }
       }
     ],
@@ -17,7 +18,8 @@
         "parserOpts": {
           "headerPattern": "^(\\w*)(?:\\((.*)\\))?!?: (.*)$",
           "breakingHeaderPattern": "^(\\w*)(?:\\((.*)\\))?!: (.*)$",
-          "noteKeywords": ["BREAKING CHANGE", "BREAKING-CHANGE"]
+          "noteKeywords": ["BREAKING CHANGE", "BREAKING-CHANGE"],
+          "revertPattern": "^(?:Revert|revert:)\\s\"?([\\s\\S]+?)\"?\\s*This reverts commit (\\w*)\\."
         }
       }
     ],

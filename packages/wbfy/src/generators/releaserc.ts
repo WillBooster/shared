@@ -21,6 +21,9 @@ const parserOpts = {
   headerPattern: String.raw`^(\w*)(?:\((.*)\))?!?: (.*)$`,
   breakingHeaderPattern: String.raw`^(\w*)(?:\((.*)\))?!: (.*)$`,
   noteKeywords: ['BREAKING CHANGE', 'BREAKING-CHANGE'],
+  // The Angular pattern also matches `git revert -m`'s `This reverts commit <hash>, reversing`, which
+  // the conventionalcommits pattern does not treat as a releasing revert.
+  revertPattern: String.raw`^(?:Revert|revert:)\s"?([\s\S]+?)"?\s*This reverts commit (\w*)\.`,
 };
 
 const managedPluginOptions: Record<string, Record<string, unknown>> = {
