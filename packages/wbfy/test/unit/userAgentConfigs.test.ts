@@ -150,19 +150,20 @@ test('leaves a comment-only Claude settings file to the developer', async () => 
   expect(files['.claude/settings.json']).toBe(original);
 });
 
-test('preserves a TOML example in Codex developer instructions when reapplying the layout', async () => {
+test('preserves a TOML example in Codex developer instructions when applying and reapplying the layout', async () => {
   const configPath = '.codex/config.toml';
   const initial = await generateUserAgentConfigs({ [configPath]: '' });
-  const content = `developer_instructions = """
+  const instructions = `developer_instructions = """
 [tui]
 status_line = ["model"]
 """
 
-${initial.files[configPath]}`;
-  const { exitCode, files } = await generateUserAgentConfigs({ [configPath]: content });
+`;
+  const existing = `${instructions}[tui]\nstatus_line = ["current-dir"]\n`;
+  const { exitCode, files } = await generateUserAgentConfigs({ [configPath]: existing }, 2);
 
   expect(exitCode).toBe(0);
-  expect(files[configPath]).toBe(content);
+  expect(files[configPath]).toBe(instructions + initial.files[configPath]);
 });
 
 test('returns a failure and preserves malformed Codex settings', async () => {

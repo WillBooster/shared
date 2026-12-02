@@ -34,17 +34,33 @@ export function setTomlTableValue(
 
 function replaceTomlTableValue(content: string, table: string, key: string, literal: string): string {
   const line = `${key} = ${literal}`;
-  const section = new RegExp(String.raw`^\[${table}\][\t ]*(?:#.*)?$(?:\n(?!\[).*)*`, 'mu').exec(content)?.[0];
-  if (section === undefined) return `${content && `${content.trimEnd()}\n\n`}[${table}]\n${line}\n`;
+  const header = findTomlLine(content, new RegExp(String.raw`^\[${table}\][\t ]*(?:#.*)?$`, 'gmu'));
+  if (!header) return `${content && `${content.trimEnd()}\n\n`}[${table}]\n${line}\n`;
 
-  const linePattern = new RegExp(`^${key} = .*$`, 'mu');
+  const nextHeader = findTomlLine(content, /^\[/gmu, header.index + header[0].length);
+  const end = nextHeader ? nextHeader.index - 1 : content.length;
+  const section = content.slice(header.index, end);
   // Blank lines and comments that end the section lead the next table, so a new line goes above them.
   const linesEnd = /(?:\n[\t ]*(?:#.*)?)*$/u.exec(section)?.index ?? section.length;
-  const match = linePattern.exec(section);
+  const match = findTomlLine(section, new RegExp(`^${key} = .*$`, 'gmu'));
   const newSection = match
     ? replaceAssignment(section, match, line)
     : `${section.slice(0, linesEnd)}\n${line}${section.slice(linesEnd)}`;
-  return content.replace(section, () => newSection);
+  return content.slice(0, header.index) + newSection + content.slice(end);
+}
+
+function findTomlLine(content: string, pattern: RegExp, start = 0): RegExpExecArray | undefined {
+  pattern.lastIndex = start;
+  for (const match of content.matchAll(pattern)) {
+    try {
+      // A header or assignment inside a multiline value has an incomplete TOML prefix.
+      parseToml(content.slice(0, match.index));
+      return match;
+    } catch {
+      continue;
+    }
+  }
+  return undefined;
 }
 
 function replaceAssignment(section: string, match: RegExpExecArray, line: string): string {
