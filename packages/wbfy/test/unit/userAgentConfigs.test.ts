@@ -5,7 +5,7 @@ import path from 'node:path';
 test("turns off memory, attribution, and telemetry, sets the status line, and registers global skills idempotently while keeping the developer's own settings", async () => {
   const { exitCode, files, homePath } = await generateUserAgentConfigs(
     {
-      '.codex/config.toml': '[tui]\nstatus_line = [\n  "model",\n]\n# personal theme\ntheme = "nord"\n',
+      '.codex/config.toml': '[tui]\r\nstatus_line = [\r\n  "model",\r\n]\r\n# personal theme\r\ntheme = "nord"\r\n',
       '.claude/settings.json': '{\n  "effortLevel": "medium",\n  "attribution": { "commit": "keep me" }\n}\n',
       '.gemini/antigravity-cli/settings.json': '{\n  "trustedWorkspaces": ["/repo"],\n  "enableTelemetry": true\n}\n',
       '.gemini/config/skills.json':

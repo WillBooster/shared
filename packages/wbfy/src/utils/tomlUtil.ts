@@ -25,8 +25,11 @@ export function setTomlTableValue(
           .map(([name, entry]) => `${name} = ${JSON.stringify(entry)}`)
           .join(', ')} }`;
   const newContent = replaceTomlTableValue(content, table, key, literal);
+  const expected = parseToml(content);
+  const section = (expected[table] ??= parseToml(''));
+  Object.assign(section, { [key]: parseToml(`value = ${literal}`).value });
   assert.ok(
-    isDeepStrictEqual(readTomlTable(newContent, table)?.[key], parseToml(`value = ${literal}`).value),
+    isDeepStrictEqual(readTomlDocument(newContent), expected),
     `Write ${key} as one \`${key} = ...\` line under the [${table}] header.`
   );
   return newContent;
@@ -34,18 +37,19 @@ export function setTomlTableValue(
 
 function replaceTomlTableValue(content: string, table: string, key: string, literal: string): string {
   const line = `${key} = ${literal}`;
+  const eol = /\r?\n/u.exec(content)?.[0] ?? '\n';
   const header = findTomlLine(content, new RegExp(String.raw`^\[${table}\][\t ]*(?:#.*)?$`, 'gmu'));
-  if (!header) return `${content && `${content.trimEnd()}\n\n`}[${table}]\n${line}\n`;
+  if (!header) return `${content && `${content.trimEnd()}${eol}${eol}`}[${table}]${eol}${line}${eol}`;
 
   const nextHeader = findTomlLine(content, /^\[/gmu, header.index + header[0].length);
-  const end = nextHeader ? nextHeader.index - 1 : content.length;
+  const end = nextHeader?.index ?? content.length;
   const section = content.slice(header.index, end);
   // Blank lines and comments that end the section lead the next table, so a new line goes above them.
-  const linesEnd = /(?:\n[\t ]*(?:#.*)?)*$/u.exec(section)?.index ?? section.length;
+  const linesEnd = /(?:\r?\n[\t ]*(?:#.*)?)*$/u.exec(section)?.index ?? section.length;
   const match = findTomlLine(section, new RegExp(`^${key} = .*$`, 'gmu'));
   const newSection = match
     ? replaceAssignment(section, match, line)
-    : `${section.slice(0, linesEnd)}\n${line}${section.slice(linesEnd)}`;
+    : `${section.slice(0, linesEnd)}${eol}${line}${section.slice(linesEnd)}`;
   return content.slice(0, header.index) + newSection + content.slice(end);
 }
 
@@ -73,9 +77,10 @@ function replaceAssignment(section: string, match: RegExpExecArray, line: string
       parseToml(section.slice(start, end));
       break;
     } catch {
-      const nextLine = section.indexOf('\n', end + 1);
-      if (end === section.length) throw new Error('Cannot find the end of a TOML assignment.');
-      end = nextLine === -1 ? section.length : nextLine;
+      const nextLine = section.indexOf('\n', end);
+      if (nextLine === -1) throw new Error('Cannot find the end of a TOML assignment.');
+      const nextEnd = section.indexOf('\n', nextLine + 1);
+      end = nextEnd === -1 ? section.length : nextEnd - Number(section[nextEnd - 1] === '\r');
     }
   }
   const precedingLines = section.slice(start, end).split('\n').slice(0, -1).join('\n');
@@ -87,9 +92,9 @@ function replaceAssignment(section: string, match: RegExpExecArray, line: string
   return `${section.slice(0, start)}${line}${comment}${section.slice(end)}`;
 }
 
-function readTomlTable(content: string, table: string): Record<string, unknown> | undefined {
+function readTomlDocument(content: string): Record<string, unknown> | undefined {
   try {
-    return (parseToml(content) as Record<string, Record<string, unknown> | undefined>)[table];
+    return parseToml(content);
   } catch {
     return undefined;
   }
