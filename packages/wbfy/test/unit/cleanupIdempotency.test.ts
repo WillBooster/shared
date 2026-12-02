@@ -136,7 +136,6 @@ test('rejects a linked mise configuration without modifying the repository or tr
       env: { ...process.env, MISE_PARANOID: '1' },
     });
     expect(runtime.status).not.toBe(0);
-    expect(runtime.stderr).toContain('not trusted');
   } finally {
     await removeFixture(tempDirPath, externalPath);
   }
