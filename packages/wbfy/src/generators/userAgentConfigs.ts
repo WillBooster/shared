@@ -1,5 +1,6 @@
 import os from 'node:os';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
 import merge from 'deepmerge';
 import { parse as parseToml } from 'smol-toml';
@@ -174,15 +175,19 @@ async function configureCodexStatusLine(): Promise<boolean> {
   const content = (await fsUtil.readFileIfExists(filePath)) ?? '';
   let updated: string;
   try {
-    parseToml(content);
-    updated = setTomlTableValue(content, 'tui', 'status_line', [
+    const { tui } = parseToml(content);
+    const statusLine = [
       'model-with-reasoning',
       'current-dir',
       'git-branch',
       'branch-changes',
       'context-remaining',
       'weekly-limit',
-    ]);
+    ];
+    if (tui && typeof tui === 'object' && 'status_line' in tui && isDeepStrictEqual(tui.status_line, statusLine)) {
+      return fsUtil.isConfinedWritablePath(filePath);
+    }
+    updated = setTomlTableValue(content, 'tui', 'status_line', statusLine);
   } catch {
     console.warn(`Skipped updating ${filePath} because tui.status_line could not be edited safely.`);
     return false;

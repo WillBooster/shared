@@ -150,6 +150,21 @@ test('leaves a comment-only Claude settings file to the developer', async () => 
   expect(files['.claude/settings.json']).toBe(original);
 });
 
+test('preserves a TOML example in Codex developer instructions when reapplying the layout', async () => {
+  const configPath = '.codex/config.toml';
+  const initial = await generateUserAgentConfigs({ [configPath]: '' });
+  const content = `developer_instructions = """
+[tui]
+status_line = ["model"]
+"""
+
+${initial.files[configPath]}`;
+  const { exitCode, files } = await generateUserAgentConfigs({ [configPath]: content });
+
+  expect(exitCode).toBe(0);
+  expect(files[configPath]).toBe(content);
+});
+
 test('preserves malformed Codex settings and reports the skipped file', async () => {
   const original = '[tui]\nstatus_line = invalid\n';
   const { exitCode, files } = await generateUserAgentConfigs({ '.codex/config.toml': original });
