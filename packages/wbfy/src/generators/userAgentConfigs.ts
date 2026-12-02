@@ -188,6 +188,7 @@ async function configureCodexStatusLine(): Promise<boolean> {
   const existingContent = await fsUtil.readFileIfExists(filePath);
   const content = existingContent ?? '';
   let updated = content;
+  let setting = 'the TOML configuration';
   try {
     const { tui } = codexConfigSchema.parse(parseToml(content));
     const statusLine = [
@@ -199,13 +200,15 @@ async function configureCodexStatusLine(): Promise<boolean> {
       'weekly-limit',
     ];
     if (!isDeepStrictEqual(tui?.status_line, statusLine)) {
+      setting = 'tui.status_line';
       updated = setTomlTableValue(content, 'tui', 'status_line', statusLine);
     }
     if (tui?.status_line_provider !== undefined && tui.status_line_provider !== 'default') {
+      setting = 'tui.status_line_provider';
       updated = setTomlTableValue(updated, 'tui', 'status_line_provider', 'default');
     }
   } catch {
-    console.warn(`Skipped updating ${filePath} because tui.status_line could not be edited safely.`);
+    console.warn(`Skipped updating ${filePath} because ${setting} could not be edited safely.`);
     return false;
   }
   if (updated !== content) await saveCodexConfig(filePath, existingContent, updated);
