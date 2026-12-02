@@ -53,9 +53,9 @@
     "@types/node": "26.6.6",
     "@willbooster/oxlint-config": "1.4.9",
     "@willbooster/wb": "workspace:*",
-    "build-ts": "21.0.39",
+    "build-ts": "21.0.40",
     "next": "16.4.6",
-    "oxlint": "1.94.0",
+    "oxlint": "1.95.0",
     "oxlint-tsgolint": "7.0.2008",
     "typescript": "7.0.2"
   },
