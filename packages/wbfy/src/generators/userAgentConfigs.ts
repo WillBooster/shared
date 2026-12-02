@@ -155,7 +155,10 @@ const agentSettings: readonly {
  * fail loudly.
  */
 export async function generateUserAgentConfigs(): Promise<boolean> {
-  let hasWrittenAll = await configureCodexStatusLine();
+  let hasWrittenAll = await configureCodexStatusLine().catch((error: unknown) => {
+    console.warn(`Skipped configuring the Codex status line: ${String(error)}`);
+    return false;
+  });
   for (const relativePath of userAgentInstructionFilePaths) {
     const hasWritten = await fsUtil.generateFile(path.join(os.homedir(), relativePath), userAgentInstructionContent);
     hasWrittenAll &&= hasWritten;
@@ -174,15 +177,7 @@ export async function generateUserAgentConfigs(): Promise<boolean> {
 
 async function configureCodexStatusLine(): Promise<boolean> {
   const customHome = process.env.CODEX_HOME;
-  let codexHome: string;
-  try {
-    codexHome = customHome ? await realpath(`${customHome}/.`) : path.join(os.homedir(), '.codex');
-  } catch (error) {
-    console.warn(
-      `Skipped configuring the Codex status line because CODEX_HOME could not be resolved: ${String(error)}`
-    );
-    return false;
-  }
+  const codexHome = customHome ? await realpath(`${customHome}/.`) : path.join(os.homedir(), '.codex');
   const filePath = path.join(codexHome, 'config.toml');
   if (!(await fsUtil.isConfinedWritablePath(filePath))) return false;
   const existingContent = await fsUtil.readFileIfExists(filePath);
