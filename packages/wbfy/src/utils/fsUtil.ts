@@ -12,8 +12,16 @@ export const fsUtil = {
    * Returns undefined only when the file does not exist. Other failures (e.g. permissions) are
    * rethrown so callers regenerating config files never overwrite content they could not read.
    */
-  async readFileIfExists(filePath: string): Promise<string | undefined> {
+  async readFileIfExists(filePath: string, decoder?: TextDecoder): Promise<string | undefined> {
     try {
+      if (decoder) {
+        const bytes = await fs.promises.readFile(filePath);
+        try {
+          return decoder.decode(bytes);
+        } catch (error) {
+          throw new Error(`Could not decode ${filePath}: ${String(error)}`);
+        }
+      }
       return await fs.promises.readFile(filePath, 'utf8');
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;

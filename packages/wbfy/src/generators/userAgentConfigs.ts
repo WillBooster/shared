@@ -19,6 +19,7 @@ import { setTomlTableValue } from '../utils/tomlUtil.js';
  */
 const userAgentInstructionFilePaths = ['.codex/AGENTS.md', '.claude/CLAUDE.md', '.gemini/GEMINI.md'] as const;
 
+const codexConfigDecoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const codexConfigSchema = z.object({
   tui: z.object({ status_line: z.unknown().optional(), status_line_provider: z.unknown().optional() }).optional(),
 });
@@ -185,7 +186,7 @@ async function configureCodexStatusLine(): Promise<boolean> {
   const codexHome = customHome ? await realpath(`${customHome}/.`) : path.join(os.homedir(), '.codex');
   const filePath = path.join(codexHome, 'config.toml');
   if (!(await fsUtil.isConfinedWritablePath(filePath))) return false;
-  const existingContent = await fsUtil.readFileIfExists(filePath);
+  const existingContent = await fsUtil.readFileIfExists(filePath, codexConfigDecoder);
   const content = existingContent ?? '';
   let updated = content;
   let setting = 'the TOML configuration';
@@ -241,7 +242,7 @@ async function saveCodexConfig(filePath: string, originalContent: string | undef
       throw new Error(`Could not preserve ownership and permissions on ${filePath}.`);
     }
     await writeFile(stagedPath, content);
-    if ((await fsUtil.readFileIfExists(filePath)) !== originalContent) {
+    if ((await fsUtil.readFileIfExists(filePath, codexConfigDecoder)) !== originalContent) {
       throw new Error(`Settings changed while updating ${filePath}. Run the command again.`);
     }
     await rename(stagedPath, filePath);
