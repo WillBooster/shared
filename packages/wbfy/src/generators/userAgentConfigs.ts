@@ -252,6 +252,10 @@ async function saveCodexConfig(filePath: string, originalContent: string | undef
     if (original.uid !== staged.uid || original.gid !== staged.gid || original.mode !== staged.mode) {
       throw new Error(`Could not preserve ownership and permissions on ${filePath}.`);
     }
+    if (process.platform === 'darwin') {
+      const [sourceAcl, stagedAcl] = await Promise.all([readMacAcl(path.dirname(filePath)), readMacAcl(dirPath)]);
+      if (sourceAcl !== stagedAcl) throw new Error(`Could not preserve the ACL on ${filePath}.`);
+    }
     await writeFile(stagedPath, content);
     if ((await fsUtil.readFileIfExists(filePath, codexConfigDecoder)) !== originalContent) {
       throw new Error(`Settings changed while updating ${filePath}. Run the command again.`);
@@ -260,6 +264,12 @@ async function saveCodexConfig(filePath: string, originalContent: string | undef
   } finally {
     await rm(dirPath, { recursive: true, force: true });
   }
+}
+
+async function readMacAcl(cwd: string): Promise<string> {
+  const listing = await spawnAsync('/bin/ls', ['-lde', 'config.toml'], { cwd });
+  if (listing.status !== 0 || listing.stderr) throw new Error(`Could not read the ACL in ${cwd}: ${listing.stderr}`);
+  return listing.stdout.slice(listing.stdout.indexOf('\n') + 1);
 }
 
 async function mergeAgentSettings(
