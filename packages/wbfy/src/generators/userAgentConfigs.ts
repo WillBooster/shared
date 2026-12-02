@@ -1,4 +1,4 @@
-import { realpath, stat } from 'node:fs/promises';
+import { access, constants, realpath, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -205,6 +205,7 @@ async function configureCodexStatusLine(): Promise<boolean> {
     console.warn(`Skipped updating ${filePath} because tui.status_line could not be edited safely.`);
     return false;
   }
+  if (existingContent !== undefined) await access(filePath, constants.W_OK);
   await writeFileAtomic(filePath, updated, existingContent === undefined ? { mode: 0o600 } : undefined);
   return true;
 }
