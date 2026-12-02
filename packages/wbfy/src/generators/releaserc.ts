@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import merge from 'deepmerge';
+import { z } from 'zod';
 
 import { logger } from '../logger.js';
 import type { PackageConfig } from '../packageConfig.js';
@@ -34,26 +35,24 @@ const managedPluginOptions: Record<string, Record<string, unknown>> = {
   },
 };
 
+const pluginsSchema = z.array(z.union([z.string(), z.tuple([z.string(), z.record(z.string(), z.unknown())])]));
+
 export async function generateReleaserc(rootConfig: PackageConfig): Promise<void> {
   return logger.functionIgnoringException('generateReleaserc', async () => {
     const filePath = path.resolve(rootConfig.dirPath, '.releaserc.json');
     if (!fs.existsSync(filePath)) return;
 
-    const settings = JSON.parse(await fs.promises.readFile(filePath, 'utf8')) as {
-      plugins?: (string | [string, Record<string, unknown>])[];
-    };
-    const plugins = settings.plugins ?? [];
-    for (const [i, pluginEntry] of plugins.entries()) {
-      const [plugin, oldConfig = {}] = Array.isArray(pluginEntry) ? pluginEntry : [pluginEntry];
+    const settings = z.record(z.string(), z.unknown()).parse(JSON.parse(await fs.promises.readFile(filePath, 'utf8')));
+    if (settings.plugins === undefined) return;
+
+    settings.plugins = pluginsSchema.parse(settings.plugins).map((pluginEntry) => {
+      const [plugin, oldConfig = {}] = typeof pluginEntry === 'string' ? [pluginEntry] : pluginEntry;
       const managedOptions = managedPluginOptions[plugin];
-      if (!managedOptions) continue;
+      if (!managedOptions) return pluginEntry;
 
       const { preset: _preset, ...otherConfig } = oldConfig;
-      plugins[i] = [
-        plugin,
-        merge.all<Record<string, unknown>>([otherConfig, managedOptions], { arrayMerge: overwriteMerge }),
-      ];
-    }
+      return [plugin, merge.all([otherConfig, managedOptions], { arrayMerge: overwriteMerge })];
+    });
     const newContent = JSON.stringify(settings, undefined, 2);
     await runWithConcurrencyLimit(() => fsUtil.generateFile(filePath, newContent));
   });
