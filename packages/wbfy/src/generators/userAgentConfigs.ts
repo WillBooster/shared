@@ -1,3 +1,4 @@
+import { stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -171,7 +172,15 @@ export async function generateUserAgentConfigs(): Promise<boolean> {
 }
 
 async function configureCodexStatusLine(): Promise<boolean> {
-  const filePath = path.join(os.homedir(), '.codex/config.toml');
+  const customHome = process.env.CODEX_HOME;
+  const customHomeStat = customHome ? await stat(customHome, { throwIfNoEntry: false }) : undefined;
+  if (customHome && !customHomeStat?.isDirectory()) {
+    console.warn(
+      `Skipped configuring the Codex status line because CODEX_HOME is not an existing directory: ${customHome}`
+    );
+    return false;
+  }
+  const filePath = path.resolve(customHome || path.join(os.homedir(), '.codex'), 'config.toml');
   const content = (await fsUtil.readFileIfExists(filePath)) ?? '';
   let updated: string;
   try {

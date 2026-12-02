@@ -204,7 +204,7 @@ async function generateUserAgentConfigs(
     let exitCode = 0;
     for (let i = 0; i < runs; i++) {
       const spawned = Bun.spawn(['bun', commandPath, 'generate-user-agent-configs'], {
-        env: { ...Bun.env, HOME: homePath },
+        env: { ...Bun.env, HOME: homePath, CODEX_HOME: '' },
         stderr: 'pipe',
         stdout: 'pipe',
       });
