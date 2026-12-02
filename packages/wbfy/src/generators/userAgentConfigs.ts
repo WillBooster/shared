@@ -2,9 +2,11 @@ import os from 'node:os';
 import path from 'node:path';
 
 import merge from 'deepmerge';
+import { parse as parseToml } from 'smol-toml';
 
 import { fsUtil } from '../utils/fsUtil.js';
 import { jsoncUtil } from '../utils/jsoncUtil.js';
+import { setTomlTableValue } from '../utils/tomlUtil.js';
 
 /**
  * The user-level instruction file of each supported agent, relative to the home directory. These
@@ -150,7 +152,7 @@ const agentSettings: readonly {
  * fail loudly.
  */
 export async function generateUserAgentConfigs(): Promise<boolean> {
-  let hasWrittenAll = true;
+  let hasWrittenAll = await configureCodexStatusLine();
   for (const relativePath of userAgentInstructionFilePaths) {
     const hasWritten = await fsUtil.generateFile(path.join(os.homedir(), relativePath), userAgentInstructionContent);
     hasWrittenAll &&= hasWritten;
@@ -165,6 +167,27 @@ export async function generateUserAgentConfigs(): Promise<boolean> {
     hasWrittenAll &&= hasMerged;
   }
   return hasWrittenAll;
+}
+
+async function configureCodexStatusLine(): Promise<boolean> {
+  const filePath = path.join(os.homedir(), '.codex/config.toml');
+  const content = (await fsUtil.readFileIfExists(filePath)) ?? '';
+  let updated: string;
+  try {
+    parseToml(content);
+    updated = setTomlTableValue(content, 'tui', 'status_line', [
+      'model-with-reasoning',
+      'current-dir',
+      'git-branch',
+      'branch-changes',
+      'context-remaining',
+      'weekly-limit',
+    ]);
+  } catch {
+    console.warn(`Skipped updating ${filePath} because tui.status_line could not be edited safely.`);
+    return false;
+  }
+  return fsUtil.generateFile(filePath, updated);
 }
 
 async function mergeAgentSettings(

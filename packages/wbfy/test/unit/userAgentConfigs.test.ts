@@ -2,9 +2,10 @@ import { expect, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 
-test("turns off memory, attribution, and telemetry, sets the status line, and registers global skills idempotently while keeping the developer's own Claude and Antigravity CLI settings", async () => {
+test("turns off memory, attribution, and telemetry, sets the status line, and registers global skills idempotently while keeping the developer's own settings", async () => {
   const { exitCode, files, homePath } = await generateUserAgentConfigs(
     {
+      '.codex/config.toml': '[tui]\nstatus_line = [\n  "model",\n]\n# personal theme\ntheme = "nord"\n',
       '.claude/settings.json': '{\n  "effortLevel": "medium",\n  "attribution": { "commit": "keep me" }\n}\n',
       '.gemini/antigravity-cli/settings.json': '{\n  "trustedWorkspaces": ["/repo"],\n  "enableTelemetry": true\n}\n',
       '.gemini/config/skills.json':
@@ -14,6 +15,21 @@ test("turns off memory, attribution, and telemetry, sets the status line, and re
   );
 
   expect(exitCode).toBe(0);
+  const codexConfig = files['.codex/config.toml'] ?? '';
+  expect(Bun.TOML.parse(codexConfig)).toEqual({
+    tui: {
+      status_line: [
+        'model-with-reasoning',
+        'current-dir',
+        'git-branch',
+        'branch-changes',
+        'context-remaining',
+        'weekly-limit',
+      ],
+      theme: 'nord',
+    },
+  });
+  expect(codexConfig).toContain('# personal theme');
   expect(JSON.parse(files['.claude/settings.json'] ?? '')).toEqual({
     attribution: { commit: '', pr: '', sessionUrl: false },
     autoMemoryEnabled: false,
@@ -132,6 +148,14 @@ test('leaves a comment-only Claude settings file to the developer', async () => 
 
   expect(exitCode).toBe(1);
   expect(files['.claude/settings.json']).toBe(original);
+});
+
+test('preserves malformed Codex settings and reports the skipped file', async () => {
+  const original = '[tui]\nstatus_line = invalid\n';
+  const { exitCode, files } = await generateUserAgentConfigs({ '.codex/config.toml': original });
+
+  expect(exitCode).toBe(1);
+  expect(files['.codex/config.toml']).toBe(original);
 });
 
 test('leaves a settings file with a trailing comma to the developer', async () => {

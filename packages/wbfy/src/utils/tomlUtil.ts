@@ -16,10 +16,10 @@ export function setTomlTableValue(
   content: string,
   table: string,
   key: string,
-  value: string | Record<string, string | string[]>
+  value: string | string[] | Record<string, string | string[]>
 ): string {
   const literal =
-    typeof value === 'string'
+    typeof value === 'string' || Array.isArray(value)
       ? JSON.stringify(value)
       : `{ ${Object.entries(value)
           .map(([name, entry]) => `${name} = ${JSON.stringify(entry)}`)
