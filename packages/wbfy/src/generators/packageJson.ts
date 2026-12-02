@@ -391,7 +391,7 @@ function applySemanticReleaseConventions(
   if (scriptInstallsSemanticRelease) delete jsonObj.devDependencies['semantic-release'];
   // Read after generateReleaserc has removed the preset, so a config it could not rewrite keeps the package.
   const releasercPath = path.resolve(config.dirPath, '.releaserc.json');
-  if (fs.existsSync(releasercPath) && !fs.readFileSync(releasercPath, 'utf8').includes('conventionalcommits')) {
+  if (fs.existsSync(releasercPath) && !/conventionalcommits/i.test(fs.readFileSync(releasercPath, 'utf8'))) {
     delete jsonObj.devDependencies['conventional-changelog-conventionalcommits'];
   }
   // semantic-release 26 resolves plugins from @semantic-release/core's directory and then the
