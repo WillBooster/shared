@@ -238,6 +238,8 @@ async function saveCodexConfig(filePath: string, originalContent: string | undef
       throw new Error(`Settings changed while updating ${filePath}. Run the command again.`);
     }
     await rename(stagedPath, filePath);
+  } catch (error) {
+    throw new Error(`Could not save ${filePath}: ${String(error)}`, { cause: error });
   } finally {
     await rm(dirPath, { recursive: true, force: true });
   }
