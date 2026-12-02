@@ -165,7 +165,7 @@ ${initial.files[configPath]}`;
   expect(files[configPath]).toBe(content);
 });
 
-test('preserves malformed Codex settings and reports the skipped file', async () => {
+test('returns a failure and preserves malformed Codex settings', async () => {
   const original = '[tui]\nstatus_line = invalid\n';
   const { exitCode, files } = await generateUserAgentConfigs({ '.codex/config.toml': original });
 
