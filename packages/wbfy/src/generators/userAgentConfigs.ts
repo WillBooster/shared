@@ -214,8 +214,9 @@ async function replaceCodexConfig(filePath: string, content: string): Promise<vo
   const dirPath = await mkdtemp(path.join(path.dirname(filePath), '.wbfy-'));
   const stagedPath = path.join(dirPath, 'config.toml');
   try {
-    // cp -p preserves POSIX ACLs on Linux and macOS. macOS can silently skip ownership it cannot set.
-    const copy = await spawnAsync('cp', ['-p', filePath, stagedPath]);
+    // BusyBox cp -p silently drops ACLs. Request explicit preservation on Linux so it fails safely.
+    const preserve = process.platform === 'darwin' ? '-p' : '--preserve=mode,ownership,xattr';
+    const copy = await spawnAsync('cp', [preserve, filePath, stagedPath]);
     if (copy.status !== 0) throw new Error(`Could not preserve permissions on ${filePath}: ${copy.stderr}`);
     const [original, staged] = await Promise.all([stat(filePath), stat(stagedPath)]);
     if (original.uid !== staged.uid || original.gid !== staged.gid || original.mode !== staged.mode) {
