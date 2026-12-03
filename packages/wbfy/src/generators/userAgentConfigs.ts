@@ -4,12 +4,11 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
-import merge from 'deepmerge';
 import { parse as parseToml } from 'smol-toml';
 import { z } from 'zod';
 
+import { mergeAgentSettingsFile } from '../utils/agentSettingsFile.js';
 import { fsUtil } from '../utils/fsUtil.js';
-import { jsoncUtil } from '../utils/jsoncUtil.js';
 import { setTomlTableValue } from '../utils/tomlUtil.js';
 
 /**
@@ -94,8 +93,10 @@ const agentSettings: readonly {
      * Claude Code injects its own attribution directive (a `Co-Authored-By` trailer, a "Generated
      * with" footer, and a session link) into the tool descriptions and mid-session reminders, and
      * that directive declares itself to replace earlier guidance, so the instruction file alone
-     * cannot suppress it. Only this setting removes the directive at its source. Auto memory is on
-     * by default, so it must be turned off explicitly.
+     * cannot suppress it. Only this setting removes the directive at its source. WillBooster and
+     * WillBoosterLab repositories override the commit attribution with their co-author trailer in
+     * their own `.claude/settings.json` (see `claudeProjectSettings.ts`). Auto memory is on by
+     * default, so it must be turned off explicitly.
      */
     settings: {
       attribution: {
@@ -175,7 +176,12 @@ export async function generateUserAgentConfigs(): Promise<boolean> {
   }
   for (const { acceptsComments, obsoleteItems, relativePath, settings } of agentSettings) {
     // Awaited separately: `&&=` would skip the merge once an earlier file was skipped.
-    const hasMerged = await mergeAgentSettings(relativePath, settings, acceptsComments, obsoleteItems);
+    const hasMerged = await mergeAgentSettingsFile(
+      path.join(os.homedir(), relativePath),
+      settings,
+      acceptsComments,
+      obsoleteItems
+    );
     hasWrittenAll &&= hasMerged;
   }
   return hasWrittenAll;
@@ -273,55 +279,4 @@ async function readMacAcl(cwd: string, entry = 'config.toml'): Promise<string> {
   const listing = await spawnAsync('/bin/ls', ['-lde', entry], { cwd });
   if (listing.status !== 0 || listing.stderr) throw new Error(`Could not read the ACL in ${cwd}: ${listing.stderr}`);
   return listing.stdout.slice(listing.stdout.indexOf('\n') + 1);
-}
-
-async function mergeAgentSettings(
-  relativePath: string,
-  newSettings: object,
-  acceptsComments: boolean | 'full-line',
-  obsoleteItems: readonly unknown[] = []
-): Promise<boolean> {
-  const filePath = path.join(os.homedir(), relativePath);
-  const existingContent = await fsUtil.readFileIfExists(filePath);
-  let existingSettings: Record<string, unknown> = {};
-  if (existingContent !== undefined) {
-    // An agent ignores its whole settings file when the file breaks the grammar the agent reads it
-    // with, so wbfy leaves such a file to the developer to repair rather than rewriting it into a
-    // file the agent still ignores: comments are tolerated only where the agent strips them, and
-    // trailing commas nowhere, since both agents parse with JSON.parse in the end. Comment-only
-    // content is checked too, because it is kept as a header above the generated object.
-    if (acceptsComments !== true && jsoncUtil.containsComment(existingContent, acceptsComments === 'full-line')) {
-      console.warn(`Skipped updating ${filePath} because this agent does not strip all comments present in the file.`);
-      return false;
-    }
-    if (!jsoncUtil.isTriviaOnly(existingContent)) {
-      const parsedSettings = jsoncUtil.parseObjectIgnoringError<Record<string, unknown>>(existingContent, false);
-      if (!parsedSettings) {
-        console.warn(
-          `Skipped updating ${filePath} because the existing content is not a strict JSON object (a trailing comma, for example, is not allowed).`
-        );
-        return false;
-      }
-      existingSettings = parsedSettings;
-    }
-  }
-  const settings = merge(existingSettings, newSettings, {
-    arrayMerge: (target: unknown[], source: unknown[]) => {
-      const kept = target.filter((item) => !obsoleteItems.some((obsolete) => isSameItem(item, obsolete)));
-      return [...kept, ...source.filter((item) => !kept.some((existing) => isSameItem(existing, item)))];
-    },
-  });
-  // Only the properties whose value changes are rewritten, so the file keeps its own formatting
-  // and, where the agent allows them, its comments.
-  const { content, keysLosingComments } = jsoncUtil.stringifyPreservingTrivia(existingContent, settings);
-  if (!(await fsUtil.generateFile(filePath, content))) return false;
-
-  for (const key of keysLosingComments) {
-    console.warn(`Comments inside "${key}" were dropped while rewriting it in ${filePath}.`);
-  }
-  return true;
-}
-
-function isSameItem(left: unknown, right: unknown): boolean {
-  return JSON.stringify(left) === JSON.stringify(right);
 }

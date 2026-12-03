@@ -20,6 +20,7 @@ import {
   updateBunReleaseAgeExcludes,
 } from './generators/bunfig.js';
 import { generateCargoConfigToml } from './generators/cargoConfigToml.js';
+import { generateClaudeProjectSettings } from './generators/claudeProjectSettings.js';
 import { generateDockerignore } from './generators/dockerignore.js';
 import { generateEditorconfig } from './generators/editorconfig.js';
 import { generateFnoxToml } from './generators/fnoxToml.js';
@@ -529,7 +530,9 @@ async function generateRepositoryLevelFiles(
     fixRailwayignore(rootConfig),
     generateRenovateJsonc(rootConfig, allPackageConfigs),
     generateReleaserc(rootConfig),
-    ...(rootConfig.isWillBoosterRepo && rootConfig.isRoot ? [generateReviewFixLoopConfig(rootConfig)] : []),
+    ...(rootConfig.isWillBoosterRepo && rootConfig.isRoot
+      ? [generateClaudeProjectSettings(rootConfig), generateReviewFixLoopConfig(rootConfig)]
+      : []),
     ...(shouldRunWorkflows ? [generateWorkflows(rootConfig)] : []),
     ...(shouldRunSelfContainedWorkflows ? [generateSelfContainedWorkflows(rootConfig, allPackageConfigs)] : []),
     setupLabels(rootConfig),
