@@ -110,7 +110,7 @@ function generateAgentInstruction(
     ? '\n- `Milestones` under Project Information are not yet reached: never present one as an existing feature or an achieved result (e.g., in announcements), implement one only when a task requests it, and delete it from `README.md` once it is reached.'
     : '';
   const coAuthorInstruction = rootConfig.isWillBoosterRepo
-    ? '\n  - End your commit message with a blank line followed by `Co-authored-by: WillBooster (AGENT_NAME) <agent@willbooster.com>`, replacing only `AGENT_NAME` with your agent name (e.g., `Claude Code`), the only AI attribution to add.'
+    ? `\n  - End your commit message with a blank line followed by \`${getWillBoosterCoAuthorTrailer('AGENT_NAME')}\`, replacing only \`AGENT_NAME\` with your agent name (e.g., \`Claude Code\`), the only AI attribution to add.`
     : '';
   // wbfy generates the PR and issue templates in the same run, so the rules omit what those templates state.
   const prTemplateInstruction = `\n${GENERATED_TEMPLATE_PULL_REQUEST_BODY_RULES.replaceAll(/^/gm, '  ')}`;
@@ -247,6 +247,10 @@ export function getDefaultProseLanguage(rootConfig: PackageConfig): 'English' | 
   return rootConfig.isWillBoosterRepo && rootConfig.isRepoVisibilityKnown && !rootConfig.isPublicRepo
     ? 'Japanese'
     : 'English';
+}
+
+export function getWillBoosterCoAuthorTrailer(agentName: string): string {
+  return `Co-authored-by: WillBooster (${agentName}) <agent@willbooster.com>`;
 }
 
 /** Whether the React Compiler compiles all of the project's React code once wbfy has run. */
