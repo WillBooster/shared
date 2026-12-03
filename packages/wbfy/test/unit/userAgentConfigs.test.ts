@@ -2,9 +2,10 @@ import { expect, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 
-test("turns off memory, attribution, and telemetry, sets the status line, and registers global skills idempotently while keeping the developer's own Claude and Antigravity CLI settings", async () => {
+test("turns off memory, attribution, and telemetry, sets the status line, and registers global skills idempotently while keeping the developer's own settings", async () => {
   const { exitCode, files, homePath } = await generateUserAgentConfigs(
     {
+      '.codex/config.toml': '[tui]\r\nstatus_line = [\r\n  "model",\r\n]\r\n# personal theme\r\ntheme = "nord"\r\n',
       '.claude/settings.json': '{\n  "effortLevel": "medium",\n  "attribution": { "commit": "keep me" }\n}\n',
       '.gemini/antigravity-cli/settings.json': '{\n  "trustedWorkspaces": ["/repo"],\n  "enableTelemetry": true\n}\n',
       '.gemini/config/skills.json':
@@ -14,6 +15,22 @@ test("turns off memory, attribution, and telemetry, sets the status line, and re
   );
 
   expect(exitCode).toBe(0);
+  const codexConfig = files['.codex/config.toml'] ?? '';
+  expect(Bun.TOML.parse(codexConfig)).toEqual({
+    tui: {
+      status_line: [
+        'model-with-reasoning',
+        'current-dir',
+        'git-branch',
+        'branch-changes',
+        'context-remaining',
+        'weekly-limit',
+      ],
+      status_line_provider: 'default',
+      theme: 'nord',
+    },
+  });
+  expect(codexConfig).toContain('# personal theme');
   expect(JSON.parse(files['.claude/settings.json'] ?? '')).toEqual({
     attribution: { commit: '', pr: '', sessionUrl: false },
     autoMemoryEnabled: false,
@@ -134,6 +151,30 @@ test('leaves a comment-only Claude settings file to the developer', async () => 
   expect(files['.claude/settings.json']).toBe(original);
 });
 
+test('preserves a TOML example in Codex developer instructions when applying and reapplying the layout', async () => {
+  const configPath = '.codex/config.toml';
+  const initial = await generateUserAgentConfigs({ [configPath]: '' });
+  const instructions = `developer_instructions = """
+[tui]
+status_line = ["model"]
+"""
+
+`;
+  const existing = `${instructions}[tui]\nstatus_line = ["current-dir"]\n`;
+  const { exitCode, files } = await generateUserAgentConfigs({ [configPath]: existing }, 2);
+
+  expect(exitCode).toBe(0);
+  expect(files[configPath]).toBe(instructions + initial.files[configPath]);
+});
+
+test('returns a failure and preserves malformed Codex settings', async () => {
+  const original = '[tui]\nstatus_line = invalid\n';
+  const { exitCode, files } = await generateUserAgentConfigs({ '.codex/config.toml': original });
+
+  expect(exitCode).toBe(1);
+  expect(files['.codex/config.toml']).toBe(original);
+});
+
 test('leaves a settings file with a trailing comma to the developer', async () => {
   const original = '{\n  "security": { "auth": {} },\n}\n';
   const { exitCode, files } = await generateUserAgentConfigs({ '.gemini/settings.json': original });
@@ -165,7 +206,7 @@ async function generateUserAgentConfigs(
     let exitCode = 0;
     for (let i = 0; i < runs; i++) {
       const spawned = Bun.spawn(['bun', commandPath, 'generate-user-agent-configs'], {
-        env: { ...Bun.env, HOME: homePath },
+        env: { ...Bun.env, HOME: homePath, CODEX_HOME: '' },
         stderr: 'pipe',
         stdout: 'pipe',
       });

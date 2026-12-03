@@ -1,10 +1,16 @@
+import { link, mkdir, mkdtemp, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
+import { spawnAsync } from '@willbooster/shared-lib-node/src';
 import merge from 'deepmerge';
+import { parse as parseToml } from 'smol-toml';
+import { z } from 'zod';
 
 import { fsUtil } from '../utils/fsUtil.js';
 import { jsoncUtil } from '../utils/jsoncUtil.js';
+import { setTomlTableValue } from '../utils/tomlUtil.js';
 
 /**
  * The user-level instruction file of each supported agent, relative to the home directory. These
@@ -12,6 +18,11 @@ import { jsoncUtil } from '../utils/jsoncUtil.js';
  * every WillBooster developer machine rather than in a particular repository.
  */
 const userAgentInstructionFilePaths = ['.codex/AGENTS.md', '.claude/CLAUDE.md', '.gemini/GEMINI.md'] as const;
+
+const codexConfigDecoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+const codexConfigSchema = z.object({
+  tui: z.object({ status_line: z.unknown().optional(), status_line_provider: z.unknown().optional() }).optional(),
+});
 
 const claudeStatusLineScriptPath = path.join(os.homedir(), '.claude/statusline-command.sh');
 const antigravityStatusLineScriptPath = path.join(os.homedir(), '.gemini/antigravity-cli/statusline-command.sh');
@@ -150,7 +161,10 @@ const agentSettings: readonly {
  * fail loudly.
  */
 export async function generateUserAgentConfigs(): Promise<boolean> {
-  let hasWrittenAll = true;
+  let hasWrittenAll = await configureCodexStatusLine().catch((error: unknown) => {
+    console.warn(`Skipped configuring the Codex status line: ${String(error)}`);
+    return false;
+  });
   for (const relativePath of userAgentInstructionFilePaths) {
     const hasWritten = await fsUtil.generateFile(path.join(os.homedir(), relativePath), userAgentInstructionContent);
     hasWrittenAll &&= hasWritten;
@@ -165,6 +179,100 @@ export async function generateUserAgentConfigs(): Promise<boolean> {
     hasWrittenAll &&= hasMerged;
   }
   return hasWrittenAll;
+}
+
+async function configureCodexStatusLine(): Promise<boolean> {
+  const customHome = process.env.CODEX_HOME;
+  const codexHome = customHome ? await realpath(`${customHome}/.`) : path.join(os.homedir(), '.codex');
+  const filePath = path.join(codexHome, 'config.toml');
+  if (!(await fsUtil.isConfinedWritablePath(filePath))) return false;
+  const existingContent = await fsUtil.readFileIfExists(filePath, codexConfigDecoder);
+  const content = existingContent ?? '';
+  let updated = content;
+  let setting = 'the TOML configuration';
+  try {
+    const { tui } = codexConfigSchema.parse(parseToml(content));
+    const statusLine = [
+      'model-with-reasoning',
+      'current-dir',
+      'git-branch',
+      'branch-changes',
+      'context-remaining',
+      'weekly-limit',
+    ];
+    if (!isDeepStrictEqual(tui?.status_line, statusLine)) {
+      setting = 'tui.status_line';
+      updated = setTomlTableValue(content, 'tui', 'status_line', statusLine);
+    }
+    if (tui?.status_line_provider !== 'default') {
+      setting = 'tui.status_line_provider';
+      updated = setTomlTableValue(updated, 'tui', 'status_line_provider', 'default');
+    }
+  } catch {
+    console.warn(`Skipped updating ${filePath} because ${setting} could not be edited safely.`);
+    return false;
+  }
+  if (updated !== content) {
+    try {
+      await saveCodexConfig(filePath, existingContent, updated);
+    } catch (error) {
+      console.warn(`Could not save ${filePath}: ${String(error)}`);
+      return false;
+    }
+  }
+  return true;
+}
+
+async function saveCodexConfig(filePath: string, originalContent: string | undefined, content: string): Promise<void> {
+  if (originalContent === undefined) await mkdir(path.dirname(filePath), { recursive: true });
+  const dirPath = await mkdtemp(path.join(path.dirname(filePath), '.wbfy-'));
+  const stagedPath = path.join(dirPath, 'config.toml');
+  try {
+    if (process.platform === 'darwin' && (await readMacAcl(dirPath, '.'))) {
+      throw new Error(`The staging directory for ${filePath} inherited an ACL.`);
+    }
+    if (originalContent === undefined) {
+      await writeFile(stagedPath, content, { mode: 0o600 });
+      await link(stagedPath, filePath);
+      return;
+    }
+    if (process.platform === 'linux') {
+      // GNU cp can retain an inherited access ACL when the source only has mode bits.
+      const clearDefaultAcl = await spawnAsync('python3', [
+        '-I',
+        '-S',
+        '-c',
+        "import os, sys; p = sys.argv[1]; acl = 'system.posix_acl_default'\nif acl in os.listxattr(p): os.removexattr(p, acl)",
+        dirPath,
+      ]);
+      if (clearDefaultAcl.status !== 0) throw new Error(`Could not prepare private staging: ${clearDefaultAcl.stderr}`);
+    }
+    // BusyBox cp -p silently drops ACLs. Request explicit preservation on Linux so it fails safely.
+    const preserve = process.platform === 'darwin' ? '-p' : '--preserve=mode,ownership,xattr';
+    const copy = await spawnAsync('cp', [preserve, filePath, stagedPath]);
+    if (copy.status !== 0) throw new Error(`Could not preserve permissions on ${filePath}: ${copy.stderr}`);
+    const [original, staged] = await Promise.all([stat(filePath), stat(stagedPath)]);
+    if (original.uid !== staged.uid || original.gid !== staged.gid || original.mode !== staged.mode) {
+      throw new Error(`Could not preserve ownership and permissions on ${filePath}.`);
+    }
+    if (process.platform === 'darwin') {
+      const [sourceAcl, stagedAcl] = await Promise.all([readMacAcl(path.dirname(filePath)), readMacAcl(dirPath)]);
+      if (sourceAcl !== stagedAcl) throw new Error(`Could not preserve the ACL on ${filePath}.`);
+    }
+    await writeFile(stagedPath, content);
+    if ((await fsUtil.readFileIfExists(filePath, codexConfigDecoder)) !== originalContent) {
+      throw new Error(`Settings changed while updating ${filePath}. Run the command again.`);
+    }
+    await rename(stagedPath, filePath);
+  } finally {
+    await rm(dirPath, { recursive: true, force: true });
+  }
+}
+
+async function readMacAcl(cwd: string, entry = 'config.toml'): Promise<string> {
+  const listing = await spawnAsync('/bin/ls', ['-lde', entry], { cwd });
+  if (listing.status !== 0 || listing.stderr) throw new Error(`Could not read the ACL in ${cwd}: ${listing.stderr}`);
+  return listing.stdout.slice(listing.stdout.indexOf('\n') + 1);
 }
 
 async function mergeAgentSettings(
