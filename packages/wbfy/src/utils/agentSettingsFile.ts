@@ -5,7 +5,7 @@ import { jsoncUtil } from './jsoncUtil.js';
 
 /**
  * Merges `newSettings` into an agent's JSON settings file. Returns false when the file was skipped
- * because the agent would not read it after the rewrite.
+ * (e.g. a symlinked, commented, or unparsable file).
  */
 export async function mergeAgentSettingsFile(
   filePath: string,
