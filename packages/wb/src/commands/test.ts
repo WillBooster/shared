@@ -143,7 +143,7 @@ export async function test(argv: TestCommandArgv, options: TestRunOptions = {}):
     // Resolve the environment eagerly: withDefaultTestCascadeEnv forces the test cascade and
     // Project.completeAndValidateWbEnv falls back WB_ENV to that mode — but the env getter is
     // lazy, so a project with no runnable tests would otherwise skip the validation entirely.
-    void project.env;
+    project.env;
 
     const scripts = selectScripts(project);
 
