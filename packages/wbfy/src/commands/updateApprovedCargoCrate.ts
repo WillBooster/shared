@@ -20,6 +20,7 @@ const lockedPackageSchema = z.object({
   source: z.string().optional(),
   checksum: z.string().optional(),
 });
+type LockedPackage = z.infer<typeof lockedPackageSchema>;
 const lockfileSchema = z.object({ package: z.array(lockedPackageSchema).default([]) });
 const indexVersionSchema = z.looseObject({ vers: z.string() });
 const indexReleaseSchema = indexVersionSchema.extend({
@@ -65,12 +66,14 @@ async function updateLockfile(crate: string, version: string, lockPath: string, 
   await resolveApprovedRelease(stagedUpdate, crate, version, lockedTargets.length === 1);
   let candidate = await readFile(candidatePath, 'utf8');
   let packages = lockfileSchema.parse(parse(candidate)).package;
-  const tooYoung = await findUnderageReleases(packages, locked, cutoff);
+  const newReleases = newRegistryReleases(packages, locked);
+  const tooYoung = await findUnderageReleases(newReleases, cutoff);
   if (tooYoung.length > 0) {
-    await resolveWithAgeGate(stagedUpdate, tooYoung);
+    const thirdParty = newReleases.filter((entry) => !approvedCrates.has(entry.name));
+    await resolveWithAgeGate(stagedUpdate, thirdParty);
     candidate = await readFile(candidatePath, 'utf8');
     packages = lockfileSchema.parse(parse(candidate)).package;
-    const remaining = await findUnderageReleases(packages, locked, cutoff);
+    const remaining = await findUnderageReleases(newRegistryReleases(packages, locked), cutoff);
     assert.ok(
       remaining.length === 0,
       `${remaining.join(', ')} is younger than ${releaseAgeGate.days} days and outside the Cargo release-age allowlist.`
@@ -124,35 +127,32 @@ cmp -s "$2" "$3" || exec mv -f "$3" "$1"
   assert.ok(result.status === 0, 'Could not install the validated Cargo.lock.');
 }
 
-async function resolveWithAgeGate(stagedUpdate: string[], tooYoung: string[]): Promise<void> {
-  // A targeted Cargo update unlocks these entries while keeping the approved release in the staged lockfile.
+async function resolveWithAgeGate(stagedUpdate: string[], thirdParty: LockedPackage[]): Promise<void> {
+  // A newly selected parent may need to change versions to accept an older dependency.
   await runCargo([
     ...stagedUpdate,
     '--config',
     `registries.crates-io.min-publish-age="${releaseAgeGate.days} days"`,
     '--config',
     'resolver.incompatible-publish-age="deny"',
-    ...tooYoung.flatMap((id) => ['-p', `${cratesIoSource}#${id}`]),
+    ...thirdParty.flatMap((entry) => ['-p', `${cratesIoSource}#${entry.name}@${entry.version}`]),
   ]);
 }
 
-async function findUnderageReleases(
-  packages: z.infer<typeof lockedPackageSchema>[],
-  locked: ReadonlySet<string>,
-  cutoff: number
-): Promise<string[]> {
-  const changedRegistryPackages = packages.filter(
-    (entry) => entry.source && !entry.source.startsWith('git+') && !locked.has(packageKey(entry))
-  );
+function newRegistryReleases(packages: LockedPackage[], locked: ReadonlySet<string>): LockedPackage[] {
+  return packages.filter((entry) => entry.source && !entry.source.startsWith('git+') && !locked.has(packageKey(entry)));
+}
+
+async function findUnderageReleases(packages: LockedPackage[], cutoff: number): Promise<string[]> {
   const result = await Promise.all(
-    changedRegistryPackages.map(async (entry) =>
+    packages.map(async (entry) =>
       (await isReleaseAllowed(entry, cutoff)) ? undefined : `${entry.name}@${entry.version}`
     )
   );
   return result.filter((id) => id !== undefined);
 }
 
-async function isReleaseAllowed(entry: z.infer<typeof lockedPackageSchema>, cutoff: number): Promise<boolean> {
+async function isReleaseAllowed(entry: LockedPackage, cutoff: number): Promise<boolean> {
   const id = `${entry.name}@${entry.version}`;
   assert.ok(entry.source === cratesIoSource, `Cannot verify the registry source for ${id}: ${entry.source}.`);
   const release = await readRegistryRelease(entry.name, entry.version);
@@ -186,7 +186,7 @@ function registryIndexPath(name: string): string {
   return `${name.slice(0, 2)}/${name.slice(2, 4)}/${name}`;
 }
 
-function packageKey(entry: z.infer<typeof lockedPackageSchema>): string {
+function packageKey(entry: LockedPackage): string {
   return JSON.stringify([entry.name, entry.version, entry.source, entry.checksum]);
 }
 
