@@ -60,24 +60,25 @@ async function updateLockfile(crate: string, version: string, lockPath: string, 
   const updateSelection =
     lockedTargets.length === 1 ? ['-p', `${cratesIoSource}#${crate}`, '--precise', version] : ['--workspace'];
   const cutoff = Date.now() - releaseAgeGate.days * 86_400_000;
-  await runCargo([
-    'update',
-    '--config',
-    `resolver.lockfile-path=${JSON.stringify(candidatePath)}`,
-    '--config',
-    'resolver.incompatible-publish-age="allow"',
-    ...updateSelection,
-  ]);
-  const candidate = await readFile(candidatePath, 'utf8');
-  const packages = lockfileSchema.parse(parse(candidate)).package;
+  const stagedUpdate = ['update', '--config', `resolver.lockfile-path=${JSON.stringify(candidatePath)}`];
+  await runCargo([...stagedUpdate, '--config', 'resolver.incompatible-publish-age="allow"', ...updateSelection]);
+  let candidate = await readFile(candidatePath, 'utf8');
+  let packages = lockfileSchema.parse(parse(candidate)).package;
+  const tooYoung = await findUnderageReleases(packages, locked, cutoff);
+  if (tooYoung.length > 0) {
+    await resolveWithAgeGate(stagedUpdate, tooYoung);
+    candidate = await readFile(candidatePath, 'utf8');
+    packages = lockfileSchema.parse(parse(candidate)).package;
+    const remaining = await findUnderageReleases(packages, locked, cutoff);
+    assert.ok(
+      remaining.length === 0,
+      `${remaining.join(', ')} is younger than ${releaseAgeGate.days} days and outside the Cargo release-age allowlist.`
+    );
+  }
   assert.ok(
     packages.some((entry) => entry.name === crate && entry.version === version && entry.source === cratesIoSource),
     `Cargo did not lock ${crate}@${version} from crates.io. Set its version requirement to "=${version}" in Cargo.toml.`
   );
-  const changedRegistryPackages = packages.filter(
-    (entry) => entry.source && !entry.source.startsWith('git+') && !locked.has(packageKey(entry))
-  );
-  await Promise.all(changedRegistryPackages.map((entry) => verifyRegistryRelease(entry, cutoff)));
   assert.ok(
     lstatSync(lockPath).isFile() && readFileSync(lockPath, 'utf8') === original,
     'Cargo.lock changed during the update. Retry with the current lockfile.'
@@ -86,7 +87,35 @@ async function updateLockfile(crate: string, version: string, lockPath: string, 
   console.log(`Locked ${crate}@${version} from crates.io.`);
 }
 
-async function verifyRegistryRelease(entry: z.infer<typeof lockedPackageSchema>, cutoff: number): Promise<void> {
+async function resolveWithAgeGate(stagedUpdate: string[], tooYoung: string[]): Promise<void> {
+  // A targeted Cargo update unlocks these entries while keeping the approved release in the staged lockfile.
+  await runCargo([
+    ...stagedUpdate,
+    '--config',
+    `registries.crates-io.min-publish-age="${releaseAgeGate.days} days"`,
+    '--config',
+    'resolver.incompatible-publish-age="deny"',
+    ...tooYoung.flatMap((id) => ['-p', `${cratesIoSource}#${id}`]),
+  ]);
+}
+
+async function findUnderageReleases(
+  packages: z.infer<typeof lockedPackageSchema>[],
+  locked: ReadonlySet<string>,
+  cutoff: number
+): Promise<string[]> {
+  const changedRegistryPackages = packages.filter(
+    (entry) => entry.source && !entry.source.startsWith('git+') && !locked.has(packageKey(entry))
+  );
+  const result = await Promise.all(
+    changedRegistryPackages.map(async (entry) =>
+      (await isReleaseAllowed(entry, cutoff)) ? undefined : `${entry.name}@${entry.version}`
+    )
+  );
+  return result.filter((id) => id !== undefined);
+}
+
+async function isReleaseAllowed(entry: z.infer<typeof lockedPackageSchema>, cutoff: number): Promise<boolean> {
   const id = `${entry.name}@${entry.version}`;
   assert.ok(entry.source === cratesIoSource, `Cannot verify the registry source for ${id}: ${entry.source}.`);
   const name = entry.name.toLowerCase();
@@ -106,10 +135,7 @@ async function verifyRegistryRelease(entry: z.infer<typeof lockedPackageSchema>,
     indexedName === entry.name && cksum === entry.checksum && !yanked,
     `Cannot verify ${id} as a non-yanked crates.io release with the locked checksum.`
   );
-  assert.ok(
-    approvedCrates.has(entry.name) || Date.parse(pubtime) <= cutoff,
-    `${id} is younger than ${releaseAgeGate.days} days and outside the Cargo release-age allowlist.`
-  );
+  return approvedCrates.has(entry.name) || Date.parse(pubtime) <= cutoff;
 }
 
 function registryIndexPath(name: string): string {
