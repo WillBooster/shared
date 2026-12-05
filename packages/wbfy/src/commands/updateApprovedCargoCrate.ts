@@ -59,10 +59,9 @@ async function updateLockfile(crate: string, version: string, lockPath: string, 
   const original = await readFile(candidatePath, 'utf8');
   const originalPackages = lockfileSchema.parse(parse(original)).package;
   const locked = new Set(originalPackages.map(packageKey));
-  const lockedTargets = originalPackages.filter((entry) => entry.name === crate && entry.source === cratesIoSource);
   const cutoff = Date.now() - releaseAgeGate.days * 86_400_000;
   const stagedUpdate = ['update', '--config', `resolver.lockfile-path=${JSON.stringify(candidatePath)}`];
-  await resolveApprovedRelease(stagedUpdate, crate, version, lockedTargets.length === 1);
+  await runCargo([...stagedUpdate, '--config', 'resolver.incompatible-publish-age="allow"', '--workspace']);
   let candidate = await readFile(candidatePath, 'utf8');
   let packages = lockfileSchema.parse(parse(candidate)).package;
   const newReleases = newRegistryReleases(packages, locked);
@@ -78,12 +77,10 @@ async function updateLockfile(crate: string, version: string, lockPath: string, 
       `${remaining.join(', ')} is younger than ${releaseAgeGate.days} days and outside the Cargo release-age allowlist.`
     );
   }
-  if (!packages.some((entry) => entry.name === crate && entry.version === version && entry.source === cratesIoSource)) {
-    await readRegistryRelease(crate, version);
-    throw new Error(
-      `Cargo did not lock ${crate}@${version} from crates.io. Set its version requirement to "=${version}" in Cargo.toml.`
-    );
-  }
+  assert.ok(
+    packages.some((entry) => entry.name === crate && entry.version === version && entry.source === cratesIoSource),
+    `Cargo did not lock ${crate}@${version} from crates.io.`
+  );
   await withCargoCacheLock(() => {
     assert.ok(
       lstatSync(lockPath).isFile() && readFileSync(lockPath, 'utf8') === original,
@@ -92,23 +89,6 @@ async function updateLockfile(crate: string, version: string, lockPath: string, 
     if (candidate !== original) renameSync(candidatePath, lockPath);
   });
   console.log(`Locked ${crate}@${version} from crates.io.`);
-}
-
-async function resolveApprovedRelease(
-  stagedUpdate: string[],
-  crate: string,
-  version: string,
-  hasUniqueTarget: boolean
-): Promise<void> {
-  const args = [...stagedUpdate, '--config', 'resolver.incompatible-publish-age="allow"'];
-  if (hasUniqueTarget) {
-    const targeted = await spawnAsync('cargo', [...args, '-p', `${cratesIoSource}#${crate}`, '--precise', version]);
-    if (targeted.status === 0) {
-      process.stderr.write(targeted.stderr);
-      return;
-    }
-  }
-  await runCargo([...args, '--workspace']);
 }
 
 // code-gauge-allow functionNcss -- Keep signal handling, publication, and lock ownership in one lifecycle.
