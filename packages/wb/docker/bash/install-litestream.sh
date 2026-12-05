@@ -12,7 +12,7 @@ if [[ -z "${ARCH:-}" ]]; then
 fi
 
 # renovate: datasource=github-releases depName=benbjohnson/litestream
-LITESTREAM_VERSION=${LITESTREAM_VERSION:-0.5.18}
+LITESTREAM_VERSION=${LITESTREAM_VERSION:-0.5.19}
 DEB_FILE="litestream-${LITESTREAM_VERSION}-linux-${ARCH}.deb"
 
 apt-get -qq install -y --no-install-recommends ca-certificates curl
