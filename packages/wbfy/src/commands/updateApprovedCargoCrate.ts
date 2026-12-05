@@ -76,10 +76,12 @@ async function updateLockfile(crate: string, version: string, lockPath: string, 
       `${remaining.join(', ')} is younger than ${releaseAgeGate.days} days and outside the Cargo release-age allowlist.`
     );
   }
-  assert.ok(
-    packages.some((entry) => entry.name === crate && entry.version === version && entry.source === cratesIoSource),
-    `Cargo did not lock ${crate}@${version} from crates.io. Set its version requirement to "=${version}" in Cargo.toml.`
-  );
+  if (!packages.some((entry) => entry.name === crate && entry.version === version && entry.source === cratesIoSource)) {
+    await readRegistryRelease(crate, version);
+    throw new Error(
+      `Cargo did not lock ${crate}@${version} from crates.io. Set its version requirement to "=${version}" in Cargo.toml.`
+    );
+  }
   await installCargoLock(lockPath, originalPath, candidatePath);
   console.log(`Locked ${crate}@${version} from crates.io.`);
 }
@@ -153,7 +155,14 @@ async function findUnderageReleases(
 async function isReleaseAllowed(entry: z.infer<typeof lockedPackageSchema>, cutoff: number): Promise<boolean> {
   const id = `${entry.name}@${entry.version}`;
   assert.ok(entry.source === cratesIoSource, `Cannot verify the registry source for ${id}: ${entry.source}.`);
-  const name = entry.name.toLowerCase();
+  const release = await readRegistryRelease(entry.name, entry.version);
+  assert.ok(release.cksum === entry.checksum, `The crates.io checksum for ${id} differs from the locked checksum.`);
+  return approvedCrates.has(entry.name) || Date.parse(release.pubtime) <= cutoff;
+}
+
+async function readRegistryRelease(crate: string, version: string): Promise<z.infer<typeof indexReleaseSchema>> {
+  const id = `${crate}@${version}`;
+  const name = crate.toLowerCase();
   const response = await fetch(`https://index.crates.io/${registryIndexPath(name)}`, {
     signal: AbortSignal.timeout(15_000),
   });
@@ -163,14 +172,12 @@ async function isReleaseAllowed(entry: z.infer<typeof lockedPackageSchema>, cuto
     .trim()
     .split('\n')
     .map((line) => indexVersionSchema.parse(JSON.parse(line)))
-    .find((row) => row.vers === entry.version);
+    .find((row) => row.vers === version);
   assert.ok(release, `Cannot find ${id} in the crates.io index.`);
-  const { name: indexedName, cksum, pubtime, yanked } = indexReleaseSchema.parse(release);
-  assert.ok(
-    indexedName === entry.name && cksum === entry.checksum && !yanked,
-    `Cannot verify ${id} as a non-yanked crates.io release with the locked checksum.`
-  );
-  return approvedCrates.has(entry.name) || Date.parse(pubtime) <= cutoff;
+  const parsed = indexReleaseSchema.parse(release);
+  assert.ok(parsed.name === crate, `The crates.io index returned a different crate for ${id}.`);
+  assert.ok(!parsed.yanked, `${id} is yanked on crates.io.`);
+  return parsed;
 }
 
 function registryIndexPath(name: string): string {
