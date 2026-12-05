@@ -57,8 +57,9 @@ async function updateLockfile(crate: string, version: string, lockPath: string, 
   const original = await readFile(candidatePath, 'utf8');
   const originalPackages = lockfileSchema.parse(parse(original)).package;
   const locked = new Set(originalPackages.map(packageKey));
-  const targetIsLocked = originalPackages.some((entry) => entry.name === crate && entry.source === cratesIoSource);
-  const updateSelection = targetIsLocked ? ['-p', `${cratesIoSource}#${crate}`, '--precise', version] : ['--workspace'];
+  const lockedTargets = originalPackages.filter((entry) => entry.name === crate && entry.source === cratesIoSource);
+  const updateSelection =
+    lockedTargets.length === 1 ? ['-p', `${cratesIoSource}#${crate}`, '--precise', version] : ['--workspace'];
   const cutoff = Date.now() - releaseAgeGate.days * 86_400_000;
   await runCargo([
     'update',
