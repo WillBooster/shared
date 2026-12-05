@@ -128,6 +128,8 @@ async function withCargoCacheLock(publish: () => void): Promise<void> {
     // spawnAsync closes stdin immediately, so fd 3 keeps the lock alive until the CLI finishes publication.
     const args = [...options, cacheLock, '/bin/sh', '-c', 'printf 1; read -r release <&3 || :'];
     await spawnAsync(locker, args, {
+      // A signal to the CLI's process group must leave the lock held while the synchronous rename finishes.
+      detached: true,
       printingStderr: true,
       killOnExit: true,
       stdio: ['ignore', 'pipe', 'pipe', 'pipe'],
