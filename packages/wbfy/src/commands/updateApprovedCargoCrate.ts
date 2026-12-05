@@ -3,6 +3,7 @@ import { lstatSync, readFileSync, renameSync } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
 
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
@@ -249,13 +250,17 @@ function cargoHome(): string {
 }
 
 async function runCargo(args: string[]): Promise<string> {
-  const result = await spawnAsync('cargo', args);
-  process.stderr.write(
-    result.stderr.replaceAll(
-      /^.*CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow.*$/gmu,
-      `help: Select a compatible third-party release at least ${releaseAgeGate.days} days old, or retry once the required release reaches that age.`
-    )
-  );
+  const result = await spawnAsync('cargo', args, {
+    onSpawn(child) {
+      if (!child.stderr) return;
+      createInterface({ input: child.stderr, crlfDelay: Infinity }).on('line', (line) => {
+        const diagnostic = line.includes('CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow')
+          ? `help: Select a compatible third-party release at least ${releaseAgeGate.days} days old, or retry once the required release reaches that age.`
+          : line;
+        process.stderr.write(`${diagnostic}\n`);
+      });
+    },
+  });
   assert.ok(result.status === 0, `cargo ${args[0]} failed.`);
   return result.stdout.trim();
 }
