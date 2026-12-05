@@ -3,6 +3,7 @@ import { lstatSync, readFileSync, renameSync } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { Writable } from 'node:stream';
 
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
 import { gte, valid } from 'semver';
@@ -124,12 +125,15 @@ async function withCargoCacheLock(publish: () => void): Promise<void> {
   };
   for (const signal of signals) process.on(signal, markInterrupted);
   try {
-    // Only the CLI can publish. The child announces the acquired lock and holds it until the CLI closes stdin.
-    const args = [...options, cacheLock, '/bin/sh', '-c', 'printf 1; read -r release || :'];
+    // spawnAsync closes stdin immediately, so fd 3 keeps the lock alive until the CLI finishes publication.
+    const args = [...options, cacheLock, '/bin/sh', '-c', 'printf 1; read -r release <&3 || :'];
     await spawnAsync(locker, args, {
       printingStderr: true,
       killOnExit: true,
+      stdio: ['ignore', 'pipe', 'pipe', 'pipe'],
       onSpawn(child) {
+        const release = child.stdio[3];
+        assert.ok(release instanceof Writable);
         child.stdout?.once('data', () => {
           try {
             if (interrupted) return;
@@ -138,7 +142,7 @@ async function withCargoCacheLock(publish: () => void): Promise<void> {
           } catch (error) {
             publicationError = error;
           } finally {
-            child.stdin?.end();
+            release.end();
           }
         });
       },
