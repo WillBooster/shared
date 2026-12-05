@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { lstatSync } from 'node:fs';
-import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { lstatSync, readFileSync, renameSync } from 'node:fs';
+import { copyFile, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -56,8 +56,6 @@ export async function updateApprovedCargoCrate(crate: string, version: string): 
 async function updateLockfile(crate: string, version: string, lockPath: string, candidatePath: string): Promise<void> {
   await copyFile(lockPath, candidatePath);
   const original = await readFile(candidatePath, 'utf8');
-  const originalPath = path.join(path.dirname(candidatePath), 'original.lock');
-  await writeFile(originalPath, original);
   const originalPackages = lockfileSchema.parse(parse(original)).package;
   const locked = new Set(originalPackages.map(packageKey));
   const lockedTargets = originalPackages.filter((entry) => entry.name === crate && entry.source === cratesIoSource);
@@ -85,7 +83,13 @@ async function updateLockfile(crate: string, version: string, lockPath: string, 
       `Cargo did not lock ${crate}@${version} from crates.io. Set its version requirement to "=${version}" in Cargo.toml.`
     );
   }
-  await installCargoLock(lockPath, originalPath, candidatePath);
+  await withCargoCacheLock(() => {
+    assert.ok(
+      lstatSync(lockPath).isFile() && readFileSync(lockPath, 'utf8') === original,
+      'Cargo.lock changed during the update. Retry with the current lockfile.'
+    );
+    if (candidate !== original) renameSync(candidatePath, lockPath);
+  });
   console.log(`Locked ${crate}@${version} from crates.io.`);
 }
 
@@ -106,42 +110,43 @@ async function resolveApprovedRelease(
   await runCargo([...args, '--workspace']);
 }
 
-async function installCargoLock(lockPath: string, originalPath: string, candidatePath: string): Promise<void> {
+// code-gauge-allow functionNcss -- Keep signal handling, publication, and lock ownership in one lifecycle.
+async function withCargoCacheLock(publish: () => void): Promise<void> {
   // Cargo holds this download lock from reading the old resolution through writing its update.
   const cacheLock = path.resolve(process.env.CARGO_HOME || path.join(os.homedir(), '.cargo'), '.package-cache');
   const [locker, ...options] = process.platform === 'darwin' ? ['/usr/bin/lockf', '-k'] : ['flock'];
-  const install = `
-if [ ! -f "$1" ] || [ -L "$1" ] || ! cmp -s "$1" "$2"; then
-  echo 'Cargo.lock changed during the update. Retry with the current lockfile.' >&2
-  exit 1
-fi
-cmp -s "$2" "$3" || exec mv -f "$3" "$1"
-`;
-  await runLockfileInstaller(locker, [
-    ...options,
-    cacheLock,
-    '/bin/sh',
-    '-c',
-    install,
-    'wbfy',
-    lockPath,
-    originalPath,
-    candidatePath,
-  ]);
-}
-
-async function runLockfileInstaller(command: string, args: string[]): Promise<void> {
   const signals = ['SIGINT', 'SIGTERM', 'SIGQUIT'] as const;
   let interrupted = false;
+  let published = false;
+  let publicationError: unknown;
   const markInterrupted = (): void => {
     interrupted = true;
   };
-  // Keep the CLI alive until spawnAsync stops the installer, so the staging directory is cleaned afterward.
   for (const signal of signals) process.on(signal, markInterrupted);
   try {
-    const result = await spawnAsync(command, args, { printingStderr: true, killOnExit: true });
+    // Only the CLI can publish. The child announces the acquired lock and holds it until the CLI closes stdin.
+    const args = [...options, cacheLock, '/bin/sh', '-c', 'printf 1; read -r release || :'];
+    await spawnAsync(locker, args, {
+      printingStderr: true,
+      killOnExit: true,
+      onSpawn(child) {
+        child.stdout?.once('data', () => {
+          try {
+            if (interrupted) return;
+            publish();
+            published = true;
+          } catch (error) {
+            publicationError = error;
+          } finally {
+            child.stdin?.end();
+          }
+        });
+      },
+    });
+    if (published) return;
+    if (publicationError !== undefined) throw publicationError;
     assert.ok(!interrupted, 'Cargo lockfile publication was interrupted.');
-    assert.ok(result.status === 0, 'Could not install the validated Cargo.lock.');
+    throw new Error('Could not acquire the Cargo package cache lock.');
   } finally {
     for (const signal of signals) process.off(signal, markInterrupted);
   }
