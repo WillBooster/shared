@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { lstatSync, readFileSync, renameSync } from 'node:fs';
-import { copyFile, mkdir, readFile, rm } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
@@ -43,8 +43,7 @@ export async function updateApprovedCargoCrate(crate: string, version: string): 
   assert.ok(lstatSync(lockPath).isFile(), 'Expected a regular workspace Cargo.lock.');
   const tmpPath = path.join(workspacePath, '.tmp');
   await mkdir(tmpPath, { recursive: true });
-  const stagingPath = path.join(tmpPath, 'wbfy-cargo-update');
-  await mkdir(stagingPath, { mode: 0o700 });
+  const stagingPath = await mkdtemp(path.join(tmpPath, 'wbfy-cargo-update-'));
   try {
     await updateLockfile(crate, version, lockPath, path.join(stagingPath, 'Cargo.lock'));
   } finally {
