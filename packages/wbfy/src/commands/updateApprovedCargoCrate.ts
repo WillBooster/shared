@@ -12,6 +12,7 @@ import { z } from 'zod';
 
 import releaseAgeGate from '../../configs/releaseAgeGate.json' with { type: 'json' };
 import { minimumRustVersion } from '../generators/rustToolchain.js';
+import { fsUtil } from '../utils/fsUtil.js';
 
 const cratesIoSource = 'registry+https://github.com/rust-lang/crates.io-index';
 const approvedCrates = new Set(releaseAgeGate.cargoExcludes);
@@ -23,6 +24,10 @@ const lockedPackageSchema = z.object({
 });
 type LockedPackage = z.infer<typeof lockedPackageSchema>;
 const lockfileSchema = z.object({ package: z.array(lockedPackageSchema).default([]) });
+const cargoConfigSchema = z.object({
+  resolver: z.object({ 'lockfile-path': z.string().optional() }).optional(),
+  include: z.array(z.union([z.string(), z.object({ path: z.string() })])).default([]),
+});
 const indexVersionSchema = z.looseObject({ vers: z.string() });
 const indexReleaseSchema = indexVersionSchema.extend({
   name: z.string(),
@@ -41,6 +46,7 @@ export async function updateApprovedCargoCrate(crate: string, version: string): 
     `Use Cargo ${minimumRustVersion} or later.`
   );
   const manifestPath = await runCargo(['locate-project', '--workspace', '--message-format', 'plain']);
+  await assertDefaultCargoLockfile();
   const workspacePath = path.dirname(manifestPath);
   const lockPath = path.join(workspacePath, 'Cargo.lock');
   assert.ok(lstatSync(lockPath).isFile(), 'Expected a regular workspace Cargo.lock.');
@@ -51,6 +57,43 @@ export async function updateApprovedCargoCrate(crate: string, version: string): 
     await updateLockfile(crate, version, lockPath, path.join(stagingPath, 'Cargo.lock'));
   } finally {
     await rm(stagingPath, { recursive: true, force: true });
+  }
+}
+
+async function assertDefaultCargoLockfile(): Promise<void> {
+  assert.ok(
+    process.env.CARGO_RESOLVER_LOCKFILE_PATH === undefined,
+    'Unset CARGO_RESOLVER_LOCKFILE_PATH to update the workspace Cargo.lock.'
+  );
+  const configDirs = [cargoHome()];
+  for (let dir = process.cwd(); ; dir = path.dirname(dir)) {
+    configDirs.push(path.join(dir, '.cargo'));
+    if (dir === path.dirname(dir)) break;
+  }
+  const seen = new Set<string>();
+  for (const dir of configDirs) {
+    const legacy = path.join(dir, 'config');
+    const legacyContent = await fsUtil.readFileIfExists(legacy);
+    const configPath = legacyContent === undefined ? path.join(dir, 'config.toml') : legacy;
+    await assertNoCargoLockfileOverride(configPath, seen, legacyContent);
+  }
+}
+
+async function assertNoCargoLockfileOverride(configPath: string, seen: Set<string>, contents?: string): Promise<void> {
+  if (seen.has(configPath)) return;
+  seen.add(configPath);
+  contents ??= await fsUtil.readFileIfExists(configPath);
+  if (contents === undefined) return;
+  const config = cargoConfigSchema.parse(parse(contents));
+  assert.ok(
+    config.resolver?.['lockfile-path'] === undefined,
+    `Remove resolver.lockfile-path from ${configPath} to update the workspace Cargo.lock.`
+  );
+  for (const include of config.include) {
+    await assertNoCargoLockfileOverride(
+      path.resolve(path.dirname(configPath), typeof include === 'string' ? include : include.path),
+      seen
+    );
   }
 }
 
@@ -94,7 +137,7 @@ async function updateLockfile(crate: string, version: string, lockPath: string, 
 // code-gauge-allow functionNcss -- Keep signal handling, publication, and lock ownership in one lifecycle.
 async function withCargoCacheLock(publish: () => void): Promise<void> {
   // Cargo holds this download lock from reading the old resolution through writing its update.
-  const cacheLock = path.resolve(process.env.CARGO_HOME || path.join(os.homedir(), '.cargo'), '.package-cache');
+  const cacheLock = path.join(cargoHome(), '.package-cache');
   const [locker, ...options] = process.platform === 'darwin' ? ['/usr/bin/lockf', '-k'] : ['flock'];
   const signals = ['SIGINT', 'SIGTERM', 'SIGQUIT'] as const;
   let interrupted = false;
@@ -199,6 +242,10 @@ function registryIndexPath(name: string): string {
 
 function packageKey(entry: LockedPackage): string {
   return JSON.stringify([entry.name, entry.version, entry.source, entry.checksum]);
+}
+
+function cargoHome(): string {
+  return path.resolve(process.env.CARGO_HOME || path.join(os.homedir(), '.cargo'));
 }
 
 async function runCargo(args: string[]): Promise<string> {
