@@ -18,7 +18,7 @@ import { fsUtil } from '../utils/fsUtil.js';
 const cratesIoSource = 'registry+https://github.com/rust-lang/crates.io-index';
 const approvedCrates = new Set(releaseAgeGate.cargoExcludes);
 const lockedPackageSchema = z.object({
-  name: z.string().regex(/^[\da-z_-]+$/iu),
+  name: z.string(),
   version: z.string(),
   source: z.string().optional(),
   checksum: z.string().optional(),
@@ -217,6 +217,7 @@ async function isReleaseAllowed(entry: LockedPackage, cutoff: number): Promise<b
 
 async function readRegistryRelease(crate: string, version: string): Promise<z.infer<typeof indexReleaseSchema>> {
   const id = `${crate}@${version}`;
+  assert.ok(/^[\da-zA-Z_-]+$/u.test(crate), `Invalid crates.io package name for ${id}.`);
   const name = crate.toLowerCase();
   const response = await fetch(`https://index.crates.io/${registryIndexPath(name)}`, {
     signal: AbortSignal.timeout(15_000),
