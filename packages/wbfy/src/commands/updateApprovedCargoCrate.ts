@@ -117,14 +117,34 @@ if [ ! -f "$1" ] || [ -L "$1" ] || ! cmp -s "$1" "$2"; then
 fi
 cmp -s "$2" "$3" || exec mv -f "$3" "$1"
 `;
-  const result = await spawnAsync(
-    locker,
-    [...options, cacheLock, '/bin/sh', '-c', install, 'wbfy', lockPath, originalPath, candidatePath],
-    {
-      printingStderr: true,
-    }
-  );
-  assert.ok(result.status === 0, 'Could not install the validated Cargo.lock.');
+  await runLockfileInstaller(locker, [
+    ...options,
+    cacheLock,
+    '/bin/sh',
+    '-c',
+    install,
+    'wbfy',
+    lockPath,
+    originalPath,
+    candidatePath,
+  ]);
+}
+
+async function runLockfileInstaller(command: string, args: string[]): Promise<void> {
+  const signals = ['SIGINT', 'SIGTERM', 'SIGQUIT'] as const;
+  let interrupted = false;
+  const markInterrupted = (): void => {
+    interrupted = true;
+  };
+  // Keep the CLI alive until spawnAsync stops the installer, so the staging directory is cleaned afterward.
+  for (const signal of signals) process.on(signal, markInterrupted);
+  try {
+    const result = await spawnAsync(command, args, { printingStderr: true, killOnExit: true });
+    assert.ok(!interrupted, 'Cargo lockfile publication was interrupted.');
+    assert.ok(result.status === 0, 'Could not install the validated Cargo.lock.');
+  } finally {
+    for (const signal of signals) process.off(signal, markInterrupted);
+  }
 }
 
 async function resolveWithAgeGate(stagedUpdate: string[], thirdParty: LockedPackage[]): Promise<void> {
