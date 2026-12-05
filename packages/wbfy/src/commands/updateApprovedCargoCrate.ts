@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { lstatSync, readFileSync, renameSync } from 'node:fs';
-import { copyFile, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { lstatSync } from 'node:fs';
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
@@ -54,6 +55,8 @@ export async function updateApprovedCargoCrate(crate: string, version: string): 
 async function updateLockfile(crate: string, version: string, lockPath: string, candidatePath: string): Promise<void> {
   await copyFile(lockPath, candidatePath);
   const original = await readFile(candidatePath, 'utf8');
+  const originalPath = path.join(path.dirname(candidatePath), 'original.lock');
+  await writeFile(originalPath, original);
   const originalPackages = lockfileSchema.parse(parse(original)).package;
   const locked = new Set(originalPackages.map(packageKey));
   const lockedTargets = originalPackages.filter((entry) => entry.name === crate && entry.source === cratesIoSource);
@@ -79,12 +82,29 @@ async function updateLockfile(crate: string, version: string, lockPath: string, 
     packages.some((entry) => entry.name === crate && entry.version === version && entry.source === cratesIoSource),
     `Cargo did not lock ${crate}@${version} from crates.io. Set its version requirement to "=${version}" in Cargo.toml.`
   );
-  assert.ok(
-    lstatSync(lockPath).isFile() && readFileSync(lockPath, 'utf8') === original,
-    'Cargo.lock changed during the update. Retry with the current lockfile.'
-  );
-  if (candidate !== original) renameSync(candidatePath, lockPath);
+  await installCargoLock(lockPath, originalPath, candidatePath);
   console.log(`Locked ${crate}@${version} from crates.io.`);
+}
+
+async function installCargoLock(lockPath: string, originalPath: string, candidatePath: string): Promise<void> {
+  // Cargo holds this download lock from reading the old resolution through writing its update.
+  const cacheLock = path.resolve(process.env.CARGO_HOME || path.join(os.homedir(), '.cargo'), '.package-cache');
+  const [locker, ...options] = process.platform === 'darwin' ? ['/usr/bin/lockf', '-k'] : ['flock'];
+  const install = `
+if [ ! -f "$1" ] || [ -L "$1" ] || ! cmp -s "$1" "$2"; then
+  echo 'Cargo.lock changed during the update. Retry with the current lockfile.' >&2
+  exit 1
+fi
+cmp -s "$2" "$3" || exec mv -f "$3" "$1"
+`;
+  const result = await spawnAsync(
+    locker,
+    [...options, cacheLock, '/bin/sh', '-c', install, 'wbfy', lockPath, originalPath, candidatePath],
+    {
+      printingStderr: true,
+    }
+  );
+  assert.ok(result.status === 0, 'Could not install the validated Cargo.lock.');
 }
 
 async function resolveWithAgeGate(stagedUpdate: string[], tooYoung: string[]): Promise<void> {

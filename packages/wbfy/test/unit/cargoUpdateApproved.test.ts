@@ -19,7 +19,9 @@ test('admits the approved crate only when the new third-party dependency satisfi
     const lockPath = path.join(fixturePath, 'Cargo.lock');
     const candidatePath = path.join(fixturePath, 'resolved.lock');
     const preloadPath = path.join(fixturePath, 'registry.ts');
-    const env = { ...process.env, PATH: `${fixturePath}:${process.env.PATH}` };
+    const cargoHome = path.join(fixturePath, 'cargo-home');
+    await mkdir(cargoHome);
+    const env = { ...process.env, CARGO_HOME: cargoHome, PATH: `${fixturePath}:${process.env.PATH}` };
     await Promise.all([
       writeFile(lockPath, original),
       writeFile(
