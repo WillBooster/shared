@@ -249,7 +249,13 @@ function cargoHome(): string {
 }
 
 async function runCargo(args: string[]): Promise<string> {
-  const result = await spawnAsync('cargo', args, { printingStderr: true });
+  const result = await spawnAsync('cargo', args);
+  process.stderr.write(
+    result.stderr.replaceAll(
+      /^.*CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow.*$/gmu,
+      `help: Select a compatible third-party release at least ${releaseAgeGate.days} days old, or retry once the required release reaches that age.`
+    )
+  );
   assert.ok(result.status === 0, `cargo ${args[0]} failed.`);
   return result.stdout.trim();
 }
