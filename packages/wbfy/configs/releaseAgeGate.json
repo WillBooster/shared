@@ -84,6 +84,7 @@
     "yarn-plugin-auto-install"
   ],
   "temporaryExcludes": {
+    "cross-spawn": "2026-12-07",
     "cf": "2026-12-09",
     "miniflare": "2026-12-09",
     "workerd": "2026-12-09",
