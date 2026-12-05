@@ -40,7 +40,7 @@ const indexReleaseSchema = indexVersionSchema.extend({
 
 export async function updateApprovedCargoCrate(crate: string, version: string): Promise<void> {
   const cancellation = new AbortController();
-  const handlers = (['SIGINT', 'SIGTERM', 'SIGQUIT'] as const).map(
+  const handlers = (['SIGHUP', 'SIGINT', 'SIGTERM', 'SIGQUIT'] as const).map(
     (signal) => [signal, () => cancellation.abort(signal)] as const
   );
   for (const [signal, handler] of handlers) process.on(signal, handler);
