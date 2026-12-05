@@ -8,6 +8,7 @@ import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
 
 import { isErrnoException, spawnAsync } from '@willbooster/shared-lib-node/src';
+import { getErrorMessage } from '@willbooster/shared-lib/src';
 import { gte, valid } from 'semver';
 import { parse } from 'smol-toml';
 import { z } from 'zod';
@@ -47,10 +48,14 @@ export async function updateApprovedCargoCrate(crate: string, version: string): 
   try {
     await performApprovedCargoUpdate(crate, version, cancellation.signal);
   } catch (error) {
-    if (!cancellation.signal.aborted) throw error;
-    const signal = cancellation.signal.reason as keyof typeof os.constants.signals;
-    process.exitCode = 128 + os.constants.signals[signal];
-    console.error('Cargo lockfile update was interrupted.');
+    if (cancellation.signal.aborted) {
+      const signal = cancellation.signal.reason as keyof typeof os.constants.signals;
+      process.exitCode = 128 + os.constants.signals[signal];
+      console.error('Cargo lockfile update was interrupted.');
+    } else {
+      process.exitCode = 1;
+      console.error(getErrorMessage(error));
+    }
   } finally {
     for (const [signal, handler] of handlers) process.off(signal, handler);
   }
@@ -148,7 +153,7 @@ async function updateLockfile(
   }
   assert.ok(
     packages.some((entry) => entry.name === crate && entry.version === version && entry.source === cratesIoSource),
-    `Cargo did not lock ${crate}@${version} from crates.io.`
+    `Cargo did not lock ${crate}@${version} from crates.io. This command requires an exact Cargo.toml pin (=<release>).`
   );
   await withCargoCacheLock(() => {
     assert.ok(
