@@ -20,7 +20,7 @@ const lockedPackageSchema = z.object({
   source: z.string().optional(),
   checksum: z.string().optional(),
 });
-const lockfileSchema = z.object({ package: z.array(lockedPackageSchema) });
+const lockfileSchema = z.object({ package: z.array(lockedPackageSchema).default([]) });
 const indexVersionSchema = z.looseObject({ vers: z.string() });
 const indexReleaseSchema = indexVersionSchema.extend({
   name: z.string(),
