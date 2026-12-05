@@ -60,11 +60,9 @@ async function updateLockfile(crate: string, version: string, lockPath: string, 
   const originalPackages = lockfileSchema.parse(parse(original)).package;
   const locked = new Set(originalPackages.map(packageKey));
   const lockedTargets = originalPackages.filter((entry) => entry.name === crate && entry.source === cratesIoSource);
-  const updateSelection =
-    lockedTargets.length === 1 ? ['-p', `${cratesIoSource}#${crate}`, '--precise', version] : ['--workspace'];
   const cutoff = Date.now() - releaseAgeGate.days * 86_400_000;
   const stagedUpdate = ['update', '--config', `resolver.lockfile-path=${JSON.stringify(candidatePath)}`];
-  await runCargo([...stagedUpdate, '--config', 'resolver.incompatible-publish-age="allow"', ...updateSelection]);
+  await resolveApprovedRelease(stagedUpdate, crate, version, lockedTargets.length === 1);
   let candidate = await readFile(candidatePath, 'utf8');
   let packages = lockfileSchema.parse(parse(candidate)).package;
   const tooYoung = await findUnderageReleases(packages, locked, cutoff);
@@ -84,6 +82,23 @@ async function updateLockfile(crate: string, version: string, lockPath: string, 
   );
   await installCargoLock(lockPath, originalPath, candidatePath);
   console.log(`Locked ${crate}@${version} from crates.io.`);
+}
+
+async function resolveApprovedRelease(
+  stagedUpdate: string[],
+  crate: string,
+  version: string,
+  hasUniqueTarget: boolean
+): Promise<void> {
+  const args = [...stagedUpdate, '--config', 'resolver.incompatible-publish-age="allow"'];
+  if (hasUniqueTarget) {
+    const targeted = await spawnAsync('cargo', [...args, '-p', `${cratesIoSource}#${crate}`, '--precise', version]);
+    if (targeted.status === 0) {
+      process.stderr.write(targeted.stderr);
+      return;
+    }
+  }
+  await runCargo([...args, '--workspace']);
 }
 
 async function installCargoLock(lockPath: string, originalPath: string, candidatePath: string): Promise<void> {
