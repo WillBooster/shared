@@ -178,9 +178,7 @@ async function withCargoCacheLock(publish: () => void, signal: AbortSignal): Pro
     onSpawn(child) {
       const release = child.stdio[3];
       assert.ok(release instanceof Writable);
-      onChildCancellation(child, signal, () => {
-        if (!published && child.pid !== undefined) process.kill(-child.pid, 'SIGTERM');
-      });
+      cancelProcessGroupOnAbort(child, signal);
       child.stdout?.once('data', () => {
         try {
           if (signal.aborted) return;
@@ -200,11 +198,12 @@ async function withCargoCacheLock(publish: () => void, signal: AbortSignal): Pro
   throw new Error('Could not acquire the Cargo package cache lock.');
 }
 
-function onChildCancellation(child: ChildProcess, signal: AbortSignal, stop: () => void): void {
+function cancelProcessGroupOnAbort(child: ChildProcess, signal: AbortSignal): void {
+  const pid = child.pid;
+  assert.ok(pid);
   const cancel = (): void => {
-    if (child.exitCode !== null || child.signalCode !== null) return;
     try {
-      stop();
+      process.kill(-pid, 'SIGTERM');
     } catch (error) {
       if (!isErrnoException(error) || error.code !== 'ESRCH') throw error;
     }
@@ -295,8 +294,9 @@ function cargoHome(): string {
 async function runCargo(args: string[], signal: AbortSignal): Promise<string> {
   signal.throwIfAborted();
   const result = await spawnAsync('cargo', args, {
+    detached: true,
     onSpawn(child) {
-      onChildCancellation(child, signal, () => child.kill());
+      cancelProcessGroupOnAbort(child, signal);
       if (!child.stderr) return;
       createInterface({ input: child.stderr, crlfDelay: Infinity }).on('line', (line) => {
         const diagnostic = line.includes('CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow')
