@@ -69,7 +69,7 @@ async function performApprovedCargoUpdate(crate: string, version: string, signal
   await assertDefaultCargoLockfile();
   const workspacePath = path.dirname(manifestPath);
   const lockPath = path.join(workspacePath, 'Cargo.lock');
-  assert.ok(lstatSync(lockPath).isFile(), 'Expected a regular workspace Cargo.lock.');
+  assert.ok(lstatSync(lockPath, { throwIfNoEntry: false })?.isFile(), 'Expected a regular workspace Cargo.lock.');
   const tmpPath = path.join(workspacePath, '.tmp');
   await mkdir(tmpPath, { recursive: true });
   const stagingPath = await mkdtemp(path.join(tmpPath, 'wbfy-cargo-update-'));
@@ -152,7 +152,7 @@ async function updateLockfile(
   );
   await withCargoCacheLock(() => {
     assert.ok(
-      lstatSync(lockPath).isFile() && readFileSync(lockPath, 'utf8') === original,
+      lstatSync(lockPath, { throwIfNoEntry: false })?.isFile() && readFileSync(lockPath, 'utf8') === original,
       'Cargo.lock changed during the update. Retry with the current lockfile.'
     );
     if (candidate !== original) renameSync(candidatePath, lockPath);
