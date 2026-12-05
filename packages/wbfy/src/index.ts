@@ -103,7 +103,11 @@ async function main(): Promise<void> {
       (command) =>
         command
           .positional('crate', { type: 'string', demandOption: true, describe: 'Approved crates.io crate name' })
-          .positional('release', { type: 'string', demandOption: true, describe: 'Exact version to lock' }),
+          .positional('release', {
+            type: 'string',
+            demandOption: true,
+            describe: 'Exact version to lock. Set the dependency to "=<release>" in Cargo.toml first.',
+          }),
       async ({ crate, release }) => updateApprovedCargoCrate(crate, release)
     )
     .command('$0 [paths..]', 'Make a given project follow the WillBooster standard', (yargs) => {
