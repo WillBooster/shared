@@ -6,6 +6,7 @@ import { ignoreError, ignoreErrorAsync } from '@willbooster/shared-lib/src';
 import { lt } from 'semver';
 import yargs from 'yargs';
 
+import { updateApprovedCargoCrate } from './commands/updateApprovedCargoCrate.js';
 import { fixChakraToaster } from './fixers/chakraToaster.js';
 import { fixNextConfigJson } from './fixers/nextConfig.js';
 import { fixPlaywrightConfig } from './fixers/playwrightConfig.js';
@@ -79,6 +80,7 @@ import { getWorkspaceSubDirPaths } from './utils/workspaceUtil.js';
 const applyReleaseAgeGateCommand = 'apply-release-age-gate';
 /** Same naming rationale as applyReleaseAgeGateCommand. */
 const generateUserAgentConfigsCommand = 'generate-user-agent-configs';
+const cargoUpdateCommand = 'cargo-update-approved';
 // wbfy may process several repositories in one run, and each must start from the caller's PATH.
 const callerPath = process.env.PATH ?? '';
 const callerRustEnvironment = Object.fromEntries(
@@ -94,6 +96,15 @@ async function main(): Promise<void> {
     .command(
       generateUserAgentConfigsCommand,
       "Overwrite this user's agent instruction files (~/.codex/AGENTS.md, ~/.claude/CLAUDE.md, ~/.gemini/GEMINI.md) and status line scripts with the organization's fixed content and merge the organization's settings into ~/.codex/config.toml (or $CODEX_HOME/config.toml when set), ~/.claude/settings.json, ~/.gemini/antigravity-cli/settings.json, ~/.gemini/config/skills.json, and ~/.gemini/settings.json"
+    )
+    .command(
+      `${cargoUpdateCommand} <crate> <release>`,
+      'Update an approved crates.io dependency to an exact version before the minimum publish age',
+      (command) =>
+        command
+          .positional('crate', { type: 'string', demandOption: true, describe: 'Approved crates.io crate name' })
+          .positional('release', { type: 'string', demandOption: true, describe: 'Exact version to lock' }),
+      async ({ crate, release }) => updateApprovedCargoCrate(crate, release)
     )
     .command('$0 [paths..]', 'Make a given project follow the WillBooster standard', (yargs) => {
       yargs.positional('paths', {
@@ -128,6 +139,7 @@ async function main(): Promise<void> {
     .strict().argv;
   options.isVerbose = argv.verbose;
 
+  if (argv._[0] === cargoUpdateCommand) return;
   // Deliberately before the Bun check in willboosterifyPaths(): the gate must be appliable on a
   // machine whose Bun is outdated, which is exactly a machine that still needs gating.
   if (argv._[0] === applyReleaseAgeGateCommand) {
