@@ -55,7 +55,10 @@ export async function updateApprovedCargoCrate(crate: string, version: string): 
 async function updateLockfile(crate: string, version: string, lockPath: string, candidatePath: string): Promise<void> {
   await copyFile(lockPath, candidatePath);
   const original = await readFile(candidatePath, 'utf8');
-  const locked = new Set(lockfileSchema.parse(parse(original)).package.map(packageKey));
+  const originalPackages = lockfileSchema.parse(parse(original)).package;
+  const locked = new Set(originalPackages.map(packageKey));
+  const targetIsLocked = originalPackages.some((entry) => entry.name === crate && entry.source === cratesIoSource);
+  const updateSelection = targetIsLocked ? ['-p', `${cratesIoSource}#${crate}`, '--precise', version] : ['--workspace'];
   const cutoff = Date.now() - releaseAgeGate.days * 86_400_000;
   await runCargo([
     'update',
@@ -63,16 +66,13 @@ async function updateLockfile(crate: string, version: string, lockPath: string, 
     `resolver.lockfile-path=${JSON.stringify(candidatePath)}`,
     '--config',
     'resolver.incompatible-publish-age="allow"',
-    '-p',
-    `${cratesIoSource}#${crate}`,
-    '--precise',
-    version,
+    ...updateSelection,
   ]);
   const candidate = await readFile(candidatePath, 'utf8');
   const packages = lockfileSchema.parse(parse(candidate)).package;
   assert.ok(
     packages.some((entry) => entry.name === crate && entry.version === version && entry.source === cratesIoSource),
-    `Cargo did not lock ${crate}@${version} from crates.io.`
+    `Cargo did not lock ${crate}@${version} from crates.io. Set its version requirement to "=${version}" in Cargo.toml.`
   );
   const changedRegistryPackages = packages.filter(
     (entry) => entry.source && !entry.source.startsWith('git+') && !locked.has(packageKey(entry))
