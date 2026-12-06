@@ -111,6 +111,7 @@
   ],
   "temporaryExcludes": {
     "cross-spawn": "2026-12-07",
+    "minimatch@11.0.10": "2026-12-08",
     "cf": "2026-12-09",
     "miniflare": "2026-12-09",
     "workerd": "2026-12-09",
