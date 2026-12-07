@@ -77,7 +77,7 @@ export async function generateTsconfig(config: PackageConfig): Promise<void> {
     // Package imports should resolve through package exports instead of baseUrl.
     // paths is intentionally preserved so repo-local tooling can keep explicit
     // aliases without relying on baseUrl's broad fallback resolution.
-    delete newSettings.compilerOptions?.baseUrl;
+    Reflect.deleteProperty(newSettings.compilerOptions ?? {}, 'baseUrl');
     if (config.depending.reactNative) {
       delete newSettings.compilerOptions?.verbatimModuleSyntax;
     }
@@ -407,7 +407,7 @@ function normalizeNextTsconfigPathAliases(compilerOptions: TsConfigJson.Compiler
   // tsgolint follows TypeScript 6 validation, where baseUrl is removed and
   // path targets must be explicitly relative. Next.js still accepts the alias
   // shape after each target is written with a leading ./.
-  delete compilerOptions.baseUrl;
+  Reflect.deleteProperty(compilerOptions, 'baseUrl');
   if (!compilerOptions.paths) return;
 
   for (const [alias, targets] of Object.entries(compilerOptions.paths)) {
