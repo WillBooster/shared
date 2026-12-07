@@ -24,7 +24,9 @@ export function shuffleWithSeed<T>(array: T[], seed: string): T[] {
 function shuffleWithRandom<T>(array: T[], random: () => number): T[] {
   for (let index = array.length - 1; index > 0; index--) {
     const index_ = Math.floor(random() * (index + 1));
-    [array[index], array[index_]] = [array[index_], array[index]] as [T, T];
+    const value = array[index]!;
+    array[index] = array[index_]!;
+    array[index_] = value;
   }
   return array;
 }
