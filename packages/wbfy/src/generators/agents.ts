@@ -309,6 +309,7 @@ ${commentInstruction}
 - If lint errors or warnings cannot be fixed, use ignore comments with reasons (e.g., \`// oxlint-disable-next-line <rule> -- <reason>\`).
 - Prefer \`undefined\` over \`null\` unless required by APIs or libraries.
 - Validate JavaScript objects (e.g., parsed JSON, API responses) with \`zod\` whenever possible instead of hand-written checks or type assertions.
+- Read structured text (e.g., JSON, YAML, TOML, Markdown, HTML, shell scripts) with a built-in or well-established parser, never by regular expressions or character scanning over its syntax; split line-based formats with no such parser (e.g., \`.gitignore\`) by line.
 ${
   allConfigs.some((c) => c.depending.willboosterSharedLib)
     ? `- Before writing a general-purpose helper (e.g., concurrency limiting, memoization, retries, timeouts, text processing), check the exports of the \`@willbooster/shared-lib*\` packages this project depends on and use a fitting one instead.`
