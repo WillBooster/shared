@@ -66,7 +66,7 @@ export const FNOX_AGE_PRINCIPALS = [
   {
     // The org-internal CI identity (the FNOX_AGE_KEY organization secret / ~/.config/fnox/age-ci-wb.txt).
     // reviewfixloop is excluded from both CI identities: it does not share WillBooster's credentials,
-    // so a fnox-managed reviewfixloop repository resolves no CI identity and generateFnoxToml fails closed.
+    // and its CI decrypts no fnox secrets.
     name: 'ci',
     publicKeys: ['age1a2c6ef6ahl6mmkhgqtxg0mgtd7ysspntq7rxusv26efxhnuhlcdsr9dpak'],
     repositoryScope: { organizations: ['WillBooster', 'WillBoosterLab'], visibility: 'private' },
@@ -204,9 +204,10 @@ function findFnoxCiIdentityIssue(rootConfig: PackageConfig): string | undefined 
   // Both CI identities are visibility-constrained, so a repository can fall through BOTH (e.g. a
   // public WillBoosterLab repository, whose organization has no PUBLIC_FNOX_AGE_KEY secret).
   // Re-encrypting for a roster without a CI identity would leave CI unable to decrypt anything,
-  // failing only at runtime in Actions; fail loudly here instead.
-  if (!resolveFnoxCiAgeKeySecretName(rootConfig)) {
-    return `no CI identity is scoped to ${rootConfig.repoAuthor}/${rootConfig.repoName} (fnox CI is supported only in WillBooster and in private WillBoosterLab repositories). Provision a CI identity and its secret for this repository and extend the CI scopes in wbfy first.`;
+  // failing only at runtime in Actions; fail loudly here instead. reviewfixloop is exempt: its CI
+  // never decrypts fnox secrets (docs/expected-repository-rules.md), so developer recipients suffice.
+  if (rootConfig.repoAuthor !== 'reviewfixloop' && !resolveFnoxCiAgeKeySecretName(rootConfig)) {
+    return `no CI identity is scoped to ${rootConfig.repoAuthor}/${rootConfig.repoName} (public repositories are not supported in the WillBoosterLab organization). Provision the matching organization secret and extend the CI scopes in wbfy first.`;
   }
   return undefined;
 }
