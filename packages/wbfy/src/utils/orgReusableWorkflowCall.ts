@@ -1,8 +1,9 @@
 import { findWillBoosterOrganization } from '@willbooster/shared-lib/src';
 
 /**
- * Whether the repository follows WillBooster's release conventions: its organization provides the release
- * notification secret, and its custom release callers are kept. WillBoosterLab has neither.
+ * Whether the repository follows WillBooster's release conventions: release callers map the
+ * `DISCORD_WEBHOOK_URL_FOR_RELEASE` secret for notifications, and custom release callers are kept. WillBoosterLab
+ * follows neither.
  */
 export function followsWillBoosterReleaseConventions(repoAuthor: string | undefined): boolean {
   return repoAuthor === 'WillBooster' || repoAuthor === 'reviewfixloop';
