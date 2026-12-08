@@ -710,8 +710,13 @@ function normalizeJob(config: PackageConfig, job: Job, kind: KnownKind): void {
   }
 
   // Reconstruct from the parsed call so a differently cased owner (GitHub is case-insensitive
-  // there) is also normalized to the repository's own organization / mirror.
-  const organization = config.isWillBoosterRepo ? config.repoAuthor : undefined;
+  // there) is also normalized. WillBoosterLab calls its own mirror; reviewfixloop, whose
+  // repositories are all public, calls WillBooster's public repository directly.
+  const organization = !config.isWillBoosterRepo
+    ? undefined
+    : config.repoAuthor === 'WillBoosterLab'
+      ? 'WillBoosterLab'
+      : 'WillBooster';
   if (orgWorkflowCall && organization) {
     job.uses = `${organization}/reusable-workflows/.github/workflows/${orgWorkflowCall.workflowName}.${orgWorkflowCall.extension}@${orgWorkflowCall.ref}`;
   }
