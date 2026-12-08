@@ -141,7 +141,7 @@ export function hasFnoxSyncFailed(): boolean {
 export async function generateFnoxToml(rootConfig: PackageConfig): Promise<void> {
   return logger.functionIgnoringException('generateFnoxToml', async () => {
     // The failure flag is per repository: wbfy can process multiple working directories in one
-    // invocation, and an earlier repository's failure must not veto a later repository's upload.
+    // invocation, and an earlier repository's failure must not suppress a later repository's fnox CI key mapping.
     fnoxSyncFailed = false;
     // A repository outside the WillBooster organizations manages its own recipient set (e.g. a
     // personal repository with its own CI identity), so rewriting it to the org roster would grant
