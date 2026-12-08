@@ -238,8 +238,8 @@ function generateDeployPlatformInstructions(
 }
 
 /**
- * The language a repository is written in: Japanese only in a WillBooster / WillBoosterLab
- * repository confirmed private, where it still applies only to issues, PR bodies, review comments,
+ * The language a repository is written in: Japanese only in a confirmed-private repository of
+ * the WillBooster organizations, where it still applies only to issues, PR bodies, review comments,
  * and documentation for people. An unknown visibility (offline run, failed lookup) yields English so
  * that a Japanese default is never written into a public repository.
  */

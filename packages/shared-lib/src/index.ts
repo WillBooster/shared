@@ -27,7 +27,7 @@ export {
 } from './error.js';
 export { getFileExtension } from './filePath.js';
 export { formatIsoDateInTimeZone } from './formatIsoDate.js';
-export { parseGitHubRepositoryFullName } from './github.js';
+export { findWillBoosterOrganization, parseGitHubRepositoryFullName, WILLBOOSTER_ORGANIZATIONS } from './github.js';
 export { getFormString, parseBearerToken } from './http.js';
 export { detectForeignCjkInJapanese, findForeignCjkCharactersInJapanese } from './foreignCjk.js';
 export { formatDuration, formatElapsedTimeInJapanese, humanizeNumber } from './humanize.js';
@@ -76,6 +76,7 @@ export { yamlStringifyOptions } from './yaml.js';
 export { zenkakuAlphanumericalsToHankaku } from './zenkaku.js';
 
 export type { AppEnv } from './appEnv.js';
+export type { WillBoosterOrganization } from './github.js';
 export type { RetryOptions } from './error.js';
 export type { ForeignCjkLanguage } from './foreignCjk.js';
 export type { CodeBlock, MarkdownSection } from './markdown.js';

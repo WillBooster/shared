@@ -520,10 +520,7 @@ async function generateRepositoryLevelFiles(
   rootConfig: PackageConfig,
   allPackageConfigs: PackageConfig[]
 ): Promise<void> {
-  const shouldRunWorkflows =
-    !isReusableWorkflowsRepo(rootConfig.repository) &&
-    (rootConfig.repository?.startsWith('github:WillBooster/') ||
-      rootConfig.repository?.startsWith('github:WillBoosterLab/'));
+  const shouldRunWorkflows = rootConfig.isWillBoosterRepo && !isReusableWorkflowsRepo(rootConfig.repository);
   // Other owners cannot call the organization's reusable workflows (their secrets and runners
   // do not exist there), so any other GitHub-hosted Node.js repository gets self-contained
   // workflows instead — keyed on repository state, never on the owner's identity.

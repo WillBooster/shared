@@ -14,8 +14,7 @@ import { privateRegistryScopeMapping, repoResolvesPrivatePackages } from '../uti
  * workspace .npmrc symlinks route those temporary writes to the root.
  */
 export async function generateRepositoryNpmrc(configs: PackageConfig[]): Promise<void> {
-  const repoAuthor = configs[0]?.repoAuthor;
-  if (repoAuthor !== 'WillBooster' && repoAuthor !== 'WillBoosterLab') return;
+  if (!configs[0]?.isWillBoosterRepo) return;
 
   const rootConfig = configs.find((config) => config.isRoot);
   if (!rootConfig) return;

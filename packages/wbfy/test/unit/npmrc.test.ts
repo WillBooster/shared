@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { findWillBoosterOrganization } from '@willbooster/shared-lib/src';
+
 import { generateRepositoryNpmrc } from '../../src/generators/npmrc.js';
 import { getPackageConfig, type PackageConfig } from '../../src/packageConfig.js';
 import { fsUtil } from '../../src/utils/fsUtil.js';
@@ -118,5 +120,5 @@ async function makeTempDir(): Promise<string> {
 }
 
 function packageConfig(dirPath: string, repoAuthor: string, isRoot: boolean): PackageConfig {
-  return { dirPath, repoAuthor, isRoot } as PackageConfig;
+  return { dirPath, repoAuthor, isRoot, isWillBoosterRepo: !!findWillBoosterOrganization(repoAuthor) } as PackageConfig;
 }

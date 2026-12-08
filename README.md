@@ -6,7 +6,7 @@ goals:
   - The same command does the same job in every repository, whatever its framework or deploy target.
   - Code that two or more WillBooster projects need exists once.
 nonGoals:
-  - Supporting repositories outside WillBooster and WillBoosterLab beyond best effort.
+  - Supporting repositories outside the WillBooster organizations (WillBooster, WillBoosterLab, and reviewfixloop) beyond best effort.
   - Running on Windows.
 ---
 

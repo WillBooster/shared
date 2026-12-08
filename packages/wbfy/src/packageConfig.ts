@@ -3,7 +3,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 
 import { getGlobIgnore } from '@willbooster/shared-lib-node/src';
-import { escapeRegExp } from '@willbooster/shared-lib/src';
+import { escapeRegExp, findWillBoosterOrganization } from '@willbooster/shared-lib/src';
 import fg from 'fast-glob';
 import { parse as parseToml } from 'smol-toml';
 import type { PackageJson } from 'type-fest';
@@ -218,9 +218,7 @@ export async function getPackageConfig(
       repository,
       repoAuthor,
       repoName,
-      isWillBoosterRepo: Boolean(
-        repository?.startsWith('github:WillBooster/') || repository?.startsWith('github:WillBoosterLab/')
-      ),
+      isWillBoosterRepo: !!repository && !!findWillBoosterOrganization(repoAuthor),
       isCloudflare: detectCloudflare(
         packageJson,
         doesContainWranglerConfig || doesContainCloudflareConfig,
@@ -844,11 +842,11 @@ function targetsGitHub(url: string): boolean {
 
 /**
  * GitHub owner names are case-insensitive, and a remote or manifest URL may spell them any way, but the API's
- * `full_name` always returned the canonical spelling — which the many exact `=== 'WillBooster'` policy checks
- * (organization workflows, author metadata, the WillBoosterLab pre-push guard) depend on. Canonicalize here so
+ * `full_name` always returned the canonical spelling — which the policy checks comparing the exact owner (the
+ * ruleset's admins team lookup, the release conventions, the rewritten reusable-workflow owner, the WillBoosterLab
+ * pre-push guard) depend on. Canonicalize here so
  * the local fallback yields the same identity the API did, instead of silently skipping those policies.
  */
 function canonicalizeOwner(owner: string): string {
-  const canonicalOwners = ['WillBooster', 'WillBoosterLab'];
-  return canonicalOwners.find((candidate) => candidate.toLowerCase() === owner.toLowerCase()) ?? owner;
+  return findWillBoosterOrganization(owner) ?? owner;
 }
