@@ -27,9 +27,8 @@ interface FnoxAgePrincipal {
   publicKeys: readonly string[];
   repositoryScope: FnoxRepositoryScope;
   // Marks the principal as a CI identity and names the GitHub secret holding its private key.
-  // Every fnox-managed repository whose CI decrypts fnox secrets, i.e. outside reviewfixloop, must
-  // resolve one (generateFnoxToml fails closed otherwise: a roster without a CI recipient would
-  // re-encrypt secrets that CI can never decrypt again), and
+  // Every fnox-managed repository must resolve one (generateFnoxToml fails closed otherwise: a
+  // roster without a CI recipient would re-encrypt secrets that CI can never decrypt again), and
   // the workflow generator derives its caller mappings from the same resolution so the two can
   // never disagree on which CI identity applies.
   ciAgeKeySecretName?: 'FNOX_AGE_KEY' | 'PUBLIC_FNOX_AGE_KEY';
@@ -66,8 +65,6 @@ export const FNOX_AGE_PRINCIPALS = [
   },
   {
     // The org-internal CI identity (the FNOX_AGE_KEY organization secret / ~/.config/fnox/age-ci-wb.txt).
-    // reviewfixloop is excluded from both CI identities: it does not share WillBooster's credentials,
-    // and its CI decrypts no fnox secrets.
     name: 'ci',
     publicKeys: ['age1a2c6ef6ahl6mmkhgqtxg0mgtd7ysspntq7rxusv26efxhnuhlcdsr9dpak'],
     repositoryScope: { organizations: ['WillBooster', 'WillBoosterLab'], visibility: 'private' },
@@ -149,6 +146,9 @@ export async function generateFnoxToml(rootConfig: PackageConfig): Promise<void>
     // personal repository with its own CI identity), so rewriting it to the org roster would grant
     // org members access and re-encrypt secrets for a CI key that repository does not use.
     if (!rootConfig.isWillBoosterRepo) return;
+    // reviewfixloop holds only public repositories and uses no age encryption, so its fnox.toml
+    // stays plaintext, without recipients that would let anyone, WillBooster's CI included, decrypt it.
+    if (rootConfig.repoAuthor === 'reviewfixloop') return;
     const ageRecipients = getFnoxAgeRecipients(rootConfig);
     const rootDirPath = path.resolve(rootConfig.dirPath);
     if (!fs.existsSync(path.resolve(rootDirPath, 'fnox.toml'))) {
@@ -205,9 +205,8 @@ function findFnoxCiIdentityIssue(rootConfig: PackageConfig): string | undefined 
   // Both CI identities are visibility-constrained, so a repository can fall through BOTH (e.g. a
   // public WillBoosterLab repository, whose organization has no PUBLIC_FNOX_AGE_KEY secret).
   // Re-encrypting for a roster without a CI identity would leave CI unable to decrypt anything,
-  // failing only at runtime in Actions; fail loudly here instead (see ciAgeKeySecretName for the
-  // reviewfixloop exemption).
-  if (rootConfig.repoAuthor !== 'reviewfixloop' && !resolveFnoxCiAgeKeySecretName(rootConfig)) {
+  // failing only at runtime in Actions; fail loudly here instead.
+  if (!resolveFnoxCiAgeKeySecretName(rootConfig)) {
     return `no CI identity is scoped to ${rootConfig.repoAuthor}/${rootConfig.repoName} (public repositories are not supported in the WillBoosterLab organization). Provision the matching organization secret and extend the CI scopes in wbfy first.`;
   }
   return undefined;
