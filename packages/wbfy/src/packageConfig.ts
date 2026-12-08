@@ -754,11 +754,11 @@ async function requestRepoInfo(urlOrFullName: string): Promise<Record<string, un
 
 async function requestRepo(owner: string, repo: string): Promise<Record<string, unknown>> {
   try {
-    const response = await getOctokit(owner).request('GET /repos/{owner}/{repo}', { owner, repo });
+    const response = await getOctokit().request('GET /repos/{owner}/{repo}', { owner, repo });
     return response.data;
   } catch (error) {
     // A stale or under-scoped token is refused even for a public repository, which anyone can read.
-    if (!hasGitHubToken(owner) || !isGitHubPermissionOrVisibilityError(error)) throw error;
+    if (!hasGitHubToken() || !isGitHubPermissionOrVisibilityError(error)) throw error;
     const response = await getAnonymousOctokit().request('GET /repos/{owner}/{repo}', { owner, repo });
     return response.data;
   }

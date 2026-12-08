@@ -18,9 +18,9 @@ export async function setupLabels(config: PackageConfig): Promise<void> {
   return logger.functionIgnoringException('setupLabels', async () => {
     const { repoAuthor: owner, repoName: repo } = config;
     if (!owner || !repo || !config.isWillBoosterRepo) return;
-    if (!hasGitHubToken(owner)) return;
+    if (!hasGitHubToken()) return;
 
-    const octokit = getOctokit(owner);
+    const octokit = getOctokit();
 
     try {
       for (const [name, color] of priorityLabels) await setupLabel(octokit, owner, repo, name, color);
