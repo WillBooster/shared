@@ -77,8 +77,7 @@ export const FNOX_AGE_PRINCIPALS = [
     // PUBLIC_FNOX_AGE_KEY secret is not registered in that organization; a public
     // WillBoosterLab repository resolves NO CI identity and generateFnoxToml fails closed on it
     // (WillBoosterLab does own public repositories, e.g. its reusable-workflows sync mirror, but
-    // none of them use fnox — register the secret there and move it into
-    // ORGANIZATIONS_WITH_FULL_SETUP if one ever does).
+    // none of them use fnox).
     name: 'ci-public',
     publicKeys: ['age1fhea85xjwp89lwq3jcnwj32swh3v24pwparqh5l7qkgvc4ax3p0ql6du36'],
     repositoryScope: { organizations: ORGANIZATIONS_WITH_FULL_SETUP, visibility: 'public' },
