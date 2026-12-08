@@ -123,9 +123,9 @@ export async function setupRepositoryRulesets(config: PackageConfig): Promise<vo
     // The reusable-workflows repo hosts workflow_call definitions, so the
     // Protect main ruleset would require test/semantic-pr checks that never run there.
     if (isReusableWorkflowsRepo(config.repository)) return;
-    if (!hasGitHubToken(owner)) return;
+    if (!hasGitHubToken()) return;
 
-    const octokit = getOctokit(owner);
+    const octokit = getOctokit();
 
     try {
       await upsertProtectMainRuleset(octokit, owner, repo, buildProtectMainRuleset(config, adminsTeamId));

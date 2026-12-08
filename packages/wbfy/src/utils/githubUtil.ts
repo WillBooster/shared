@@ -1,5 +1,4 @@
 import { Octokit } from '@octokit/core';
-import { findWillBoosterOrganization } from '@willbooster/shared-lib/src';
 
 class GitHubUtil {
   getOrgAndName(urlOrFullName: string): [string, string] {
@@ -19,13 +18,11 @@ export function isGitHubPermissionOrVisibilityError(error: unknown): boolean {
   return status === 401 || status === 403 || status === 404;
 }
 
-const octokitCache = new Map<string, Octokit>();
+let authenticatedOctokit: Octokit | undefined;
 
-export function getOctokit(owner: string): Octokit {
-  // GitHub owner names are case-insensitive, so credential selection (and the cache key) must
-  // not depend on how a remote URL happens to spell the organization.
-  const key = owner.toLowerCase();
-  return octokitCache.getOrInsertComputed(key, () => new Octokit({ auth: getGitHubToken(owner) || undefined }));
+export function getOctokit(): Octokit {
+  authenticatedOctokit ??= new Octokit({ auth: getGitHubToken() });
+  return authenticatedOctokit;
 }
 
 let anonymousOctokit: Octokit | undefined;
@@ -36,22 +33,12 @@ export function getAnonymousOctokit(): Octokit {
   return anonymousOctokit;
 }
 
-export function hasGitHubToken(owner: string): boolean {
-  return !!getGitHubToken(owner);
+export function hasGitHubToken(): boolean {
+  return !!getGitHubToken();
 }
 
-function getGitHubToken(owner: string): string | undefined {
+function getGitHubToken(): string | undefined {
   // Read only the environment, never a CLI session (`gh auth token`): the caller exports the token,
   // which keeps credential lookups out of this published package.
-  // Case-insensitive on purpose: a noncanonically cased remote (e.g. github.com/willboosterlab/…)
-  // must still select the organization's own PAT instead of the generic GH_TOKEN / GITHUB_TOKEN
-  // that any other owner gets.
-  const organization = findWillBoosterOrganization(owner);
-  if (organization) {
-    return (
-      process.env[`GH_BOT_PAT_FOR_${organization.toUpperCase()}`] || process.env.GH_TOKEN || process.env.GITHUB_TOKEN
-    );
-  }
-  // An organization PAT has no access to another owner's repository.
-  return process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
+  return process.env.GH_TOKEN || process.env.GITHUB_TOKEN || undefined;
 }

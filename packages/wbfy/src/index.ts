@@ -367,11 +367,11 @@ function findUnknownVisibilityError(rootConfig: PackageConfig): string | undefin
   if (!rootConfig.isWillBoosterRepo || rootConfig.isRepoVisibilityKnown) return;
   // An unknown visibility would rewrite tracked files into their public variants (e.g. English agent
   // instructions and templates) and skip every workflow.
-  return `wbfy could not read the visibility of ${rootConfig.repoAuthor}/${rootConfig.repoName}, which decides generated files and workflows. Check the network connection and GitHub's rate limit, that the repository exists under that name, and that GH_TOKEN (or GH_BOT_PAT_FOR_<ORG>) is set to a GitHub token that can read it, then re-run.`;
+  return `wbfy could not read the visibility of ${rootConfig.repoAuthor}/${rootConfig.repoName}, which decides generated files and workflows. Check the network connection and GitHub's rate limit, that the repository exists under that name, and that GH_TOKEN is set to a GitHub token that can read it, then re-run.`;
 }
 
 function warnIfGitHubTokenIsMissing(rootConfig: PackageConfig): void {
-  if (!rootConfig.isWillBoosterRepo || !rootConfig.repoAuthor || hasGitHubToken(rootConfig.repoAuthor)) return;
+  if (!rootConfig.isWillBoosterRepo || !rootConfig.repoAuthor || hasGitHubToken()) return;
   console.warn(
     `No GitHub token for ${rootConfig.repoAuthor}, so repository settings, labels, and (where wbfy manages them) rulesets are skipped. Set GH_TOKEN to a GitHub token with administration permission on the repository and re-run with --force to apply them.`
   );

@@ -10,9 +10,9 @@ export async function setupGitHubSettings(config: PackageConfig): Promise<void> 
     const { repoAuthor: owner, repoName: repo } = config;
     if (!owner || !repo) return;
     if (!config.isWillBoosterRepo) return;
-    if (!hasGitHubToken(owner)) return;
+    if (!hasGitHubToken()) return;
 
-    const octokit = getOctokit(owner);
+    const octokit = getOctokit();
 
     try {
       // Repository settings need administration permission, unlike file generation.
