@@ -5,6 +5,7 @@ import { isReusableWorkflowsRepo } from '../generators/workflow.js';
 import { logger } from '../logger.js';
 import type { PackageConfig } from '../packageConfig.js';
 import { getOctokit, hasGitHubToken, isGitHubPermissionOrVisibilityError } from '../utils/githubUtil.js';
+import { getAdminsTeamId } from '../utils/organizationSetup.js';
 
 interface RepositoryRulesetPayload {
   name: string;
@@ -113,17 +114,11 @@ const PROTECT_MAIN_RULESET: RepositoryRulesetPayload = {
   bypass_actors: [],
 };
 
-// The ruleset applies only to organizations listed here; members of their `admins` team bypass it through pull requests.
-const ADMINS_TEAM_ID_BY_ORGANIZATION = new Map([
-  ['WillBooster', 17_777_495],
-  ['reviewfixloop', 21_055_932],
-]);
-
 export async function setupRepositoryRulesets(config: PackageConfig): Promise<void> {
   return logger.functionIgnoringException('setupRepositoryRulesets', async () => {
     const { repoAuthor: owner, repoName: repo } = config;
     if (!owner || !repo) return;
-    const adminsTeamId = ADMINS_TEAM_ID_BY_ORGANIZATION.get(owner);
+    const adminsTeamId = getAdminsTeamId(owner);
     if (!adminsTeamId) return;
     // The reusable-workflows repo hosts workflow_call definitions, so the
     // Protect main ruleset would require test/semantic-pr checks that never run there.

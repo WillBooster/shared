@@ -1,12 +1,14 @@
 import { findWillBoosterOrganization } from '@willbooster/shared-lib/src';
 
+import { getAdminsTeamId } from './organizationSetup.js';
+
 /**
  * Whether the repository follows WillBooster's release conventions: release callers map the
  * `DISCORD_WEBHOOK_URL_FOR_RELEASE` secret for notifications, and custom release callers are kept. WillBoosterLab
  * follows neither.
  */
 export function followsWillBoosterReleaseConventions(repoAuthor: string | undefined): boolean {
-  return repoAuthor === 'WillBooster' || repoAuthor === 'reviewfixloop';
+  return getAdminsTeamId(repoAuthor) !== undefined;
 }
 
 export function isSkippedReleaseCaller(repoAuthor: string | undefined, uses: string | undefined): boolean {
