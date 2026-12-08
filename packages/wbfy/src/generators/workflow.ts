@@ -710,13 +710,8 @@ function normalizeJob(config: PackageConfig, job: Job, kind: KnownKind): void {
   }
 
   // Reconstruct from the parsed call so a differently cased owner (GitHub is case-insensitive
-  // there) is also normalized. WillBoosterLab calls its own mirror; reviewfixloop, whose
-  // repositories are all public, calls WillBooster's public repository directly.
-  const organization = !config.isWillBoosterRepo
-    ? undefined
-    : config.repoAuthor === 'WillBoosterLab'
-      ? 'WillBoosterLab'
-      : 'WillBooster';
+  // there) is also normalized.
+  const organization = findReusableWorkflowsOrganization(config);
   if (orgWorkflowCall && organization) {
     job.uses = `${organization}/reusable-workflows/.github/workflows/${orgWorkflowCall.workflowName}.${orgWorkflowCall.extension}@${orgWorkflowCall.ref}`;
   }
@@ -736,6 +731,12 @@ function normalizeJob(config: PackageConfig, job: Job, kind: KnownKind): void {
     delete job.secrets;
     if (Object.keys(secrets).length > 0) job.secrets = sortKeys(secrets);
   }
+}
+
+/** WillBoosterLab calls its own mirror; reviewfixloop, whose repositories are all public, calls WillBooster's directly. */
+function findReusableWorkflowsOrganization(config: PackageConfig): string | undefined {
+  if (!config.isWillBoosterRepo) return undefined;
+  return config.repoAuthor === 'WillBoosterLab' ? 'WillBoosterLab' : 'WillBooster';
 }
 
 function setCalleeSecrets(
