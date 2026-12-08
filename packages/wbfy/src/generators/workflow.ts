@@ -13,7 +13,11 @@ import { runAllWithConcurrencyLimit } from '../utils/concurrencyLimit.js';
 import { fsUtil } from '../utils/fsUtil.js';
 import { combineMerge } from '../utils/mergeUtil.js';
 import { moveToBottom, sortKeys } from '../utils/objectUtil.js';
-import { isSkippedReleaseCaller, parseOrgReusableWorkflowCall } from '../utils/orgReusableWorkflowCall.js';
+import {
+  followsWillBoosterReleaseConventions,
+  isSkippedReleaseCaller,
+  parseOrgReusableWorkflowCall,
+} from '../utils/orgReusableWorkflowCall.js';
 import { repoPublishesPrivatePackages, repoResolvesPrivatePackages } from '../utils/privatePackages.js';
 import { parseShellCommands } from '../utils/shellParser.js';
 import { dumpYamlOver } from '../utils/yamlUtil.js';
@@ -688,7 +692,7 @@ function normalizeJob(config: PackageConfig, job: Job, kind: KnownKind): void {
   if (
     secrets &&
     kind === 'release' &&
-    config.repoAuthor === 'WillBooster' &&
+    followsWillBoosterReleaseConventions(config.repoAuthor) &&
     calledReusableWorkflow === 'release' &&
     orgWorkflowCall?.extension === 'yml'
   ) {
@@ -710,9 +714,7 @@ function normalizeJob(config: PackageConfig, job: Job, kind: KnownKind): void {
 
   // Reconstruct from the parsed call so a differently cased owner (GitHub is case-insensitive
   // there) is also normalized to the repository's own organization / mirror.
-  const organization = ['WillBooster', 'WillBoosterLab'].find((name) =>
-    config.repository?.startsWith(`github:${name}/`)
-  );
+  const organization = config.isWillBoosterRepo ? config.repoAuthor : undefined;
   if (orgWorkflowCall && organization) {
     job.uses = `${organization}/reusable-workflows/.github/workflows/${orgWorkflowCall.workflowName}.${orgWorkflowCall.extension}@${orgWorkflowCall.ref}`;
   }

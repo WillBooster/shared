@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
+import { WILLBOOSTER_ORGANIZATIONS, type WillBoosterOrganization } from '@willbooster/shared-lib/src';
 import { parse as parseToml } from 'smol-toml';
 
 import { logger } from '../logger.js';
@@ -10,7 +11,6 @@ import type { PackageConfig } from '../packageConfig.js';
 import { fsUtil } from '../utils/fsUtil.js';
 import { spawnOrUndefined } from '../utils/spawnUtil.js';
 
-type WillBoosterOrganization = 'WillBooster' | 'WillBoosterLab';
 type RepositoryFullName = `${WillBoosterOrganization}/${string}`;
 
 export interface FnoxRepositoryScope {
@@ -53,7 +53,7 @@ export const FNOX_AGE_PRINCIPALS = [
   {
     name: 'exkazuu',
     publicKeys: ['age1j2354xhvm3fv9y77t5g6y3q8mexgk2mf00tgrkzgp73tynrvz55s8auayw'],
-    repositoryScope: { organizations: ['WillBooster', 'WillBoosterLab'] },
+    repositoryScope: { organizations: WILLBOOSTER_ORGANIZATIONS },
   },
   {
     name: 'ponharu',
@@ -61,31 +61,31 @@ export const FNOX_AGE_PRINCIPALS = [
       'age18rugldf9htc6um5eplpx27k53ep4zn0lhzwffgnxzhrq0c7zgvyq3zccdy',
       'age1nz2n99crjr7np9xjglwfffc3dud45dhewqzqfzpztkdwu4hj74gq6el533',
     ],
-    repositoryScope: { organizations: ['WillBooster', 'WillBoosterLab'] },
+    repositoryScope: { organizations: WILLBOOSTER_ORGANIZATIONS },
   },
   {
     // The org-internal CI identity (the FNOX_AGE_KEY organization secret / ~/.config/fnox/age-ci-wb.txt).
     name: 'ci',
     publicKeys: ['age1a2c6ef6ahl6mmkhgqtxg0mgtd7ysspntq7rxusv26efxhnuhlcdsr9dpak'],
-    repositoryScope: { organizations: ['WillBooster', 'WillBoosterLab'], visibility: 'private' },
+    repositoryScope: { organizations: WILLBOOSTER_ORGANIZATIONS, visibility: 'private' },
     ciAgeKeySecretName: 'FNOX_AGE_KEY',
   },
   {
     // The CI identity dedicated to public repositories (the PUBLIC_FNOX_AGE_KEY organization
-    // secret / ~/.config/fnox/age-ci-wb-public.txt). Scoped to WillBooster only because the
-    // PUBLIC_FNOX_AGE_KEY secret is registered in that organization alone; a public
+    // secret / ~/.config/fnox/age-ci-wb-public.txt). Excludes WillBoosterLab because the
+    // PUBLIC_FNOX_AGE_KEY secret is not registered in that organization; a public
     // WillBoosterLab repository resolves NO CI identity and generateFnoxToml fails closed on it
     // (WillBoosterLab does own public repositories, e.g. its reusable-workflows sync mirror, but
     // none of them use fnox — register the secret there and extend this scope if one ever does).
     name: 'ci-public',
     publicKeys: ['age1fhea85xjwp89lwq3jcnwj32swh3v24pwparqh5l7qkgvc4ax3p0ql6du36'],
-    repositoryScope: { organizations: ['WillBooster'], visibility: 'public' },
+    repositoryScope: { organizations: ['WillBooster', 'reviewfixloop'], visibility: 'public' },
     ciAgeKeySecretName: 'PUBLIC_FNOX_AGE_KEY',
   },
   {
     name: 'remin',
     publicKeys: ['age1mw4pz9dujy9dmhk0palqawjkj7m4k7zx78yr9fjt63sa5l3e43uq6nw004'],
-    repositoryScope: { organizations: ['WillBooster', 'WillBoosterLab'] },
+    repositoryScope: { organizations: WILLBOOSTER_ORGANIZATIONS },
   },
   {
     name: 'aries',
@@ -142,7 +142,7 @@ export async function generateFnoxToml(rootConfig: PackageConfig): Promise<void>
     // The failure flag is per repository: wbfy can process multiple working directories in one
     // invocation, and an earlier repository's failure must not veto a later repository's upload.
     fnoxSyncFailed = false;
-    // A repository outside WillBooster/WillBoosterLab manages its own recipient set (e.g. a
+    // A repository outside the WillBooster organizations manages its own recipient set (e.g. a
     // personal repository with its own CI identity), so rewriting it to the org roster would grant
     // org members access and re-encrypt secrets for a CI key that repository does not use.
     // setupSecrets never uploads secrets for such repositories either, so skip entirely.
@@ -207,7 +207,7 @@ function findFnoxCiIdentityIssue(rootConfig: PackageConfig): string | undefined 
   // Re-encrypting for a roster without a CI identity would leave CI unable to decrypt anything,
   // failing only at runtime in Actions; fail loudly here instead.
   if (!resolveFnoxCiAgeKeySecretName(rootConfig)) {
-    return `no CI identity is scoped to ${rootConfig.repoAuthor}/${rootConfig.repoName} (public repositories are supported only in the WillBooster organization). Provision the matching organization secret and extend the CI scopes in wbfy first.`;
+    return `no CI identity is scoped to ${rootConfig.repoAuthor}/${rootConfig.repoName} (public repositories are not supported in the WillBoosterLab organization). Provision the matching organization secret and extend the CI scopes in wbfy first.`;
   }
   return undefined;
 }

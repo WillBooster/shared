@@ -8,3 +8,20 @@ export function parseGitHubRepositoryFullName(fullName: string): { owner: string
   const [, owner, repo] = match as unknown as [string, string, string];
   return repo === '.' || repo === '..' ? undefined : { owner, repo };
 }
+
+/**
+ * The GitHub organizations whose repositories WillBooster manages: they follow the same conventions, `wbfy` configures
+ * them, and each organization hosts its own `reusable-workflows` repository and organization secrets.
+ */
+export const WILLBOOSTER_ORGANIZATIONS = ['WillBooster', 'WillBoosterLab', 'reviewfixloop'] as const;
+
+export type WillBoosterOrganization = (typeof WILLBOOSTER_ORGANIZATIONS)[number];
+
+/**
+ * Returns the canonical spelling of `owner` when it names one of {@link WILLBOOSTER_ORGANIZATIONS}, comparing
+ * case-insensitively as GitHub does, or undefined otherwise.
+ */
+export function findWillBoosterOrganization(owner: string | undefined): WillBoosterOrganization | undefined {
+  const normalizedOwner = owner?.toLowerCase();
+  return WILLBOOSTER_ORGANIZATIONS.find((organization) => organization.toLowerCase() === normalizedOwner);
+}

@@ -1,4 +1,5 @@
 import { Octokit } from '@octokit/core';
+import { findWillBoosterOrganization } from '@willbooster/shared-lib/src';
 
 class GitHubUtil {
   getOrgAndName(urlOrFullName: string): [string, string] {
@@ -45,12 +46,11 @@ function getGitHubToken(owner: string): string | undefined {
   // Case-insensitive on purpose: a noncanonically cased remote (e.g. github.com/willboosterlab/…)
   // must still select the organization's own PAT instead of the generic GH_TOKEN / GITHUB_TOKEN
   // that any other owner gets.
-  const normalizedOwner = owner.toLowerCase();
-  if (normalizedOwner === 'willbooster') {
-    return process.env.GH_BOT_PAT_FOR_WILLBOOSTER || process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
-  }
-  if (normalizedOwner === 'willboosterlab') {
-    return process.env.GH_BOT_PAT_FOR_WILLBOOSTERLAB || process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
+  const organization = findWillBoosterOrganization(owner);
+  if (organization) {
+    return (
+      process.env[`GH_BOT_PAT_FOR_${organization.toUpperCase()}`] || process.env.GH_TOKEN || process.env.GITHUB_TOKEN
+    );
   }
   // An organization PAT has no access to another owner's repository.
   return process.env.GH_TOKEN || process.env.GITHUB_TOKEN;

@@ -5,7 +5,7 @@ goals:
   - Applying `wbfy` again changes nothing.
   - The agent instructions `wbfy` generates are all the guidance an AI agent needs to work in the repository.
 nonGoals:
-  - Supporting repositories outside WillBooster and WillBoosterLab beyond best effort.
+  - Supporting repositories outside the WillBooster organizations (WillBooster, WillBoosterLab, and reviewfixloop) beyond best effort.
   - Accepting hand-written, legacy, or third-party variants of the files `wbfy` generates.
   - Running on Windows.
 ---

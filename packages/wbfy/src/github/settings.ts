@@ -9,7 +9,7 @@ export async function setupGitHubSettings(config: PackageConfig): Promise<void> 
   return logger.functionIgnoringException('setupGitHubSettings', async () => {
     const { repoAuthor: owner, repoName: repo } = config;
     if (!owner || !repo) return;
-    if (owner !== 'WillBooster' && owner !== 'WillBoosterLab') return;
+    if (!config.isWillBoosterRepo) return;
     if (!hasGitHubToken(owner)) return;
 
     const octokit = getOctokit(owner);
@@ -34,7 +34,6 @@ export async function setupGitHubSettings(config: PackageConfig): Promise<void> 
             headers: {
               'X-GitHub-Api-Version': '2022-11-28',
             },
-            ...(config.repository?.startsWith('github:WillBooster/') ? { allow_auto_merge: true } : {}),
           }),
         {
           shouldRetry: (error) => !isGitHubPermissionOrVisibilityError(error),

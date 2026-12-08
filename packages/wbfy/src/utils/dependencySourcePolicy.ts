@@ -1,9 +1,11 @@
 import path from 'node:path';
 
+import { WILLBOOSTER_ORGANIZATIONS } from '@willbooster/shared-lib/src';
+
 import type { PackageConfig } from '../packageConfig.js';
 
 const dependencySectionKeys = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'] as const;
-const allowedGitHubOrganizationPattern = String.raw`(?:WillBooster|WillBoosterLab)`;
+const allowedGitHubOrganizationPattern = `(?:${WILLBOOSTER_ORGANIZATIONS.join('|')})`;
 const allowedGitDependencyPatterns = [
   new RegExp(`^${allowedGitHubOrganizationPattern}/[^#\\s]+(?:#\\S+)?$`, 'u'),
   new RegExp(`^github:${allowedGitHubOrganizationPattern}/[^#\\s]+(?:#\\S+)?$`, 'u'),
@@ -37,7 +39,7 @@ export function assertSafeDependencySources(configs: PackageConfig[]): void {
     .join('\n');
 
   throw new Error(
-    `Disallowed Git dependency sources found.\nOnly WillBooster and WillBoosterLab GitHub dependencies are allowed.\n${details}`
+    `Disallowed Git dependency sources found.\nOnly GitHub dependencies of ${WILLBOOSTER_ORGANIZATIONS.join(', ')} are allowed.\n${details}`
   );
 }
 

@@ -110,20 +110,21 @@ const PROTECT_MAIN_RULESET: RepositoryRulesetPayload = {
       },
     },
   ],
-  bypass_actors: [
-    {
-      actor_id: 17_777_495,
-      actor_type: 'Team',
-      bypass_mode: 'pull_request',
-    },
-  ],
+  bypass_actors: [],
+};
+
+// The ruleset applies only to organizations listed here; members of their `admins` team bypass it through pull requests.
+const ADMINS_TEAM_ID_BY_ORGANIZATION: Partial<Record<string, number>> = {
+  WillBooster: 17_777_495,
+  reviewfixloop: 21_055_932,
 };
 
 export async function setupRepositoryRulesets(config: PackageConfig): Promise<void> {
   return logger.functionIgnoringException('setupRepositoryRulesets', async () => {
     const { repoAuthor: owner, repoName: repo } = config;
     if (!owner || !repo) return;
-    if (owner !== 'WillBooster') return;
+    const adminsTeamId = ADMINS_TEAM_ID_BY_ORGANIZATION[owner];
+    if (!adminsTeamId) return;
     // The reusable-workflows repo hosts workflow_call definitions, so the
     // Protect main ruleset would require test/semantic-pr checks that never run there.
     if (isReusableWorkflowsRepo(config.repository)) return;
@@ -132,7 +133,7 @@ export async function setupRepositoryRulesets(config: PackageConfig): Promise<vo
     const octokit = getOctokit(owner);
 
     try {
-      await upsertProtectMainRuleset(octokit, owner, repo, buildProtectMainRuleset(config));
+      await upsertProtectMainRuleset(octokit, owner, repo, buildProtectMainRuleset(config, adminsTeamId));
     } catch (error) {
       if (!isGitHubPermissionOrVisibilityError(error)) throw error;
 
@@ -143,8 +144,9 @@ export async function setupRepositoryRulesets(config: PackageConfig): Promise<vo
   });
 }
 
-function buildProtectMainRuleset(config: PackageConfig): RepositoryRulesetPayload {
+function buildProtectMainRuleset(config: PackageConfig, adminsTeamId: number): RepositoryRulesetPayload {
   const ruleset = structuredClone(PROTECT_MAIN_RULESET);
+  ruleset.bypass_actors = [{ actor_id: adminsTeamId, actor_type: 'Team', bypass_mode: 'pull_request' }];
   if (config.cargoTomlDirPaths.length > 0) {
     for (const rule of ruleset.rules) {
       if (rule.type !== 'required_status_checks') continue;

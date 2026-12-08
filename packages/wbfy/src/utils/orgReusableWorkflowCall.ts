@@ -1,5 +1,15 @@
+import { findWillBoosterOrganization } from '@willbooster/shared-lib/src';
+
+/**
+ * Whether the repository follows WillBooster's release conventions: its organization provides the release
+ * notification secret, and its custom release callers are kept. WillBoosterLab has neither.
+ */
+export function followsWillBoosterReleaseConventions(repoAuthor: string | undefined): boolean {
+  return repoAuthor === 'WillBooster' || repoAuthor === 'reviewfixloop';
+}
+
 export function isSkippedReleaseCaller(repoAuthor: string | undefined, uses: string | undefined): boolean {
-  if (repoAuthor !== 'WillBooster') return false;
+  if (!followsWillBoosterReleaseConventions(repoAuthor)) return false;
   const call = parseOrgReusableWorkflowCall(uses);
   return call?.workflowName !== 'release' || call.ref !== 'main';
 }
@@ -10,8 +20,7 @@ export function parseOrgReusableWorkflowCall(
 ): { workflowName: string; extension: string; ref: string } | undefined {
   const match = /^([^/]+)\/([^/]+)\/\.github\/workflows\/([^/@]+?)\.(ya?ml)@(.+)$/u.exec(uses ?? '');
   if (!match) return undefined;
-  const owner = match[1]!.toLowerCase();
-  if ((owner !== 'willbooster' && owner !== 'willboosterlab') || match[2]!.toLowerCase() !== 'reusable-workflows') {
+  if (!findWillBoosterOrganization(match[1]) || match[2]!.toLowerCase() !== 'reusable-workflows') {
     return undefined;
   }
   return { workflowName: match[3]!, extension: match[4]!, ref: match[5]! };

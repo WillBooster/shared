@@ -1,3 +1,5 @@
+import { findWillBoosterOrganization } from '@willbooster/shared-lib/src';
+
 import type { PackageConfig } from '../../src/packageConfig.js';
 
 export function createConfig(overrides: Partial<PackageConfig> = {}): PackageConfig {
@@ -14,7 +16,7 @@ export function createConfig(overrides: Partial<PackageConfig> = {}): PackageCon
     repository: 'github:WillBooster/example',
     repoAuthor,
     repoName,
-    isWillBoosterRepo: true,
+    isWillBoosterRepo: !!repository && !!findWillBoosterOrganization(repoAuthor),
     isCloudflare: false,
     doesContainWranglerConfig: false,
     doesContainCloudflareConfig: false,

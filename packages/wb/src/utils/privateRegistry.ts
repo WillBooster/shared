@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { WILLBOOSTER_ORGANIZATIONS } from '@willbooster/shared-lib/src';
 import semver from 'semver';
 
 /**
@@ -35,7 +36,9 @@ const nonRegistrySpecifierPrefixes = [
 // The single source of truth for which git specifiers the private-package tooling supports:
 // `wb setup-private-packages` materializes exactly these, and `wb optimizeForDockerBuild` must
 // rewrite exactly these (rewriting other orgs' SSH URLs would point at never-materialized paths).
-const privateGitDependencyPattern = /^git@github\.com:(?:WillBooster|WillBoosterLab)\/[^/#]+(?:\.git)?(?:#.*)?$/;
+const privateGitDependencyPattern = new RegExp(
+  String.raw`^git@github\.com:(?:${WILLBOOSTER_ORGANIZATIONS.join('|')})/[^/#]+(?:\.git)?(?:#.*)?$`
+);
 
 // Returns boolean (not a `value is string` predicate): a predicate would narrow the negative
 // branch to `undefined` and break `else if` chains over `string | undefined` dependency values.

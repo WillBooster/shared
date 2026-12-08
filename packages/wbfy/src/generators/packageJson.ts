@@ -781,8 +781,7 @@ async function normalizePackageMetadata(
     // `npm publish` with 405 (shared#1072). `??=` keeps a deliberately different registry.
     jsonObj.publishConfig.registry ??= 'https://registry.npmjs.org/';
   }
-  const owner = config.repoAuthor;
-  if (owner === 'WillBooster' || owner === 'WillBoosterLab') {
+  if (config.isWillBoosterRepo) {
     jsonObj.author = 'WillBooster Inc.';
   }
   await normalizePublishedConfigPackageMetadata(config, jsonObj);

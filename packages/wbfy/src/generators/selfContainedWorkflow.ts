@@ -14,7 +14,7 @@ import { runAllWithConcurrencyLimit } from '../utils/concurrencyLimit.js';
 import { fsUtil } from '../utils/fsUtil.js';
 
 /**
- * Repositories outside WillBooster / WillBoosterLab cannot call the organization's reusable
+ * Repositories outside the WillBooster organizations cannot call the organization's reusable
  * workflows: those workflows depend on organization secrets (VERDACCIO_TOKEN, Discord webhooks)
  * and self-hosted runners that other owners do not have. This generator instead emits
  * self-contained workflows built only from what any repository owner can provide: the repository

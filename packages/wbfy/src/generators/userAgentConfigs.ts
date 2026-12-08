@@ -4,6 +4,7 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
+import { WILLBOOSTER_ORGANIZATIONS } from '@willbooster/shared-lib/src';
 import { parse as parseToml } from 'smol-toml';
 import { z } from 'zod';
 
@@ -34,7 +35,7 @@ const userAgentInstructionContent = `- Be honest in your responses.
 - Repos live under \`~/ghq/github.com\`; always clone with \`ghq get -p\`, never \`git clone\`.
 - LLM/AI agent responses may take 1–2 hours; wait patiently, don't assume failure.
 - No AI attribution (e.g., \`Co-Authored-By\` trailers, "Generated with ..." footers) in commits, issues, or PRs unless explicitly requested. This hides nothing: if asked which AI agent did the work, answer truthfully.
-- Outside \`~/ghq/github.com/{WillBooster,WillBoosterLab}/\`, follow the repository's contribution guide (e.g., CONTRIBUTING.md, \`.github/\`) and issue/PR templates, match its commit and code conventions, and honor its rules on AI-assisted contributions. Write its issues and PRs with only what a reviewer unfamiliar with the work needs to understand and assess it, as concisely as that context allows.
+- Outside \`~/ghq/github.com/{${WILLBOOSTER_ORGANIZATIONS.join(',')}}/\`, follow the repository's contribution guide (e.g., CONTRIBUTING.md, \`.github/\`) and issue/PR templates, match its commit and code conventions, and honor its rules on AI-assisted contributions. Write its issues and PRs with only what a reviewer unfamiliar with the work needs to understand and assess it, as concisely as that context allows.
 - Cite a third-party issue or PR from outside its repository only in a code span (e.g., \`owner/repo#123\`), never as a link, unless explicitly requested: GitHub creates a backlink on the cited thread.
 - In anything written to a public repository (e.g., issues, PRs, comments, commits, branch names, code), never reveal a private repository's name, URL, issue/PR numbers, code, logs, or customer names unless already public or explicitly requested; state the need in general terms with a freshly written minimal reproduction instead. If visibility is unknown, run \`gh repo view <owner>/<repo> --json visibility\`.
 `;
@@ -93,8 +94,8 @@ const agentSettings: readonly {
      * Claude Code injects its own attribution directive (a `Co-Authored-By` trailer, a "Generated
      * with" footer, and a session link) into the tool descriptions and mid-session reminders, and
      * that directive declares itself to replace earlier guidance, so the instruction file alone
-     * cannot suppress it. Only this setting removes the directive at its source. WillBooster and
-     * WillBoosterLab repositories override the commit attribution with their co-author trailer in
+     * cannot suppress it. Only this setting removes the directive at its source. Repositories of the
+     * WillBooster organizations override the commit attribution with their co-author trailer in
      * their own `.claude/settings.json` (see `claudeProjectSettings.ts`). Auto memory is on by
      * default, so it must be turned off explicitly.
      */
