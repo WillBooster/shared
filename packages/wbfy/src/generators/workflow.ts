@@ -13,11 +13,7 @@ import { runAllWithConcurrencyLimit } from '../utils/concurrencyLimit.js';
 import { fsUtil } from '../utils/fsUtil.js';
 import { combineMerge } from '../utils/mergeUtil.js';
 import { moveToBottom, sortKeys } from '../utils/objectUtil.js';
-import {
-  followsWillBoosterReleaseConventions,
-  isSkippedReleaseCaller,
-  parseOrgReusableWorkflowCall,
-} from '../utils/orgReusableWorkflowCall.js';
+import { isSkippedReleaseCaller, parseOrgReusableWorkflowCall } from '../utils/orgReusableWorkflowCall.js';
 import { repoPublishesPrivatePackages, repoResolvesPrivatePackages } from '../utils/privatePackages.js';
 import { parseShellCommands } from '../utils/shellParser.js';
 import { dumpYamlOver } from '../utils/yamlUtil.js';
@@ -692,7 +688,8 @@ function normalizeJob(config: PackageConfig, job: Job, kind: KnownKind): void {
   if (
     secrets &&
     kind === 'release' &&
-    followsWillBoosterReleaseConventions(config.repoAuthor) &&
+    // The secret belongs to the WillBooster organization, whose credentials the other organizations do not share.
+    config.repoAuthor === 'WillBooster' &&
     calledReusableWorkflow === 'release' &&
     orgWorkflowCall?.extension === 'yml'
   ) {
