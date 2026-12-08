@@ -10,8 +10,8 @@ export function parseGitHubRepositoryFullName(fullName: string): { owner: string
 }
 
 /**
- * The GitHub organizations whose repositories WillBooster manages: they follow the same conventions, `wbfy` configures
- * them, and each organization hosts its own `reusable-workflows` repository and organization secrets.
+ * The GitHub organizations whose repositories WillBooster manages: they follow the same conventions, and `wbfy`
+ * configures them to call their own organization's `reusable-workflows` repository.
  */
 export const WILLBOOSTER_ORGANIZATIONS = ['WillBooster', 'WillBoosterLab', 'reviewfixloop'] as const;
 
