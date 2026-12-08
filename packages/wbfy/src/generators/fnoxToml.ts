@@ -129,7 +129,7 @@ let fnoxSyncFailed = false;
 let migrationMarkerPath: string | undefined;
 let migrationMarkerOwned = false;
 
-/** Whether any fnox recipient synchronization failed in the current repository; setupSecrets must not upload then. */
+/** Whether any fnox recipient synchronization failed in the current repository. */
 export function hasFnoxSyncFailed(): boolean {
   return fnoxSyncFailed;
 }
@@ -146,7 +146,6 @@ export async function generateFnoxToml(rootConfig: PackageConfig): Promise<void>
     // A repository outside the WillBooster organizations manages its own recipient set (e.g. a
     // personal repository with its own CI identity), so rewriting it to the org roster would grant
     // org members access and re-encrypt secrets for a CI key that repository does not use.
-    // setupSecrets never uploads secrets for such repositories either, so skip entirely.
     if (!rootConfig.isWillBoosterRepo) return;
     const ageRecipients = getFnoxAgeRecipients(rootConfig);
     const rootDirPath = path.resolve(rootConfig.dirPath);
@@ -180,8 +179,7 @@ export async function generateFnoxToml(rootConfig: PackageConfig): Promise<void>
   });
 }
 
-// A nested-only fnox layout is unsupported: setupSecrets would take the dotenv path and
-// delete FNOX_AGE_KEY even though the nested config's CI still needs it.
+// A nested-only fnox layout is unsupported: fail instead of silently skipping its recipient synchronization.
 async function failOnAgeConfigsWithoutRootFnoxToml(rootDirPath: string): Promise<void> {
   try {
     // Only age-using configs carry that risk. Without a root providing the age provider, a
@@ -196,8 +194,7 @@ async function failOnAgeConfigsWithoutRootFnoxToml(rootDirPath: string): Promise
       );
     }
   } catch (error) {
-    // Fail closed: without git information a nested-only fnox layout cannot be ruled out, and
-    // setupSecrets would otherwise take the dotenv path and delete FNOX_AGE_KEY.
+    // Fail closed: without git information a nested-only fnox layout cannot be ruled out.
     failFnoxSync(`Failed to check for nested fnox configs due to: ${(error as Error | undefined)?.message ?? error}`);
   }
 }
@@ -445,8 +442,8 @@ async function synchronizeFnoxAgeRecipients(
 
   if (!(await reencryptFnoxSecrets(dirPath, rootDirPath, profileNames))) {
     // Restore the original config: keeping the new recipients with old ciphertexts would make
-    // this generator skip re-encryption forever and let setupSecrets upload a CI key that
-    // cannot decrypt anything. The old ciphertexts remain valid for the old recipients.
+    // this generator skip re-encryption forever, leaving ciphertexts the new recipients cannot
+    // decrypt. The old ciphertexts remain valid for the old recipients.
     await fsUtil.generateFile(fnoxTomlPath, originalContent);
     failFnoxSync(
       `Failed to re-encrypt fnox secrets in ${dirPath} for the updated recipients. Fix the error and rerun wbfy.`
@@ -874,8 +871,7 @@ async function listFnoxLikeFilePaths(rootDirPath: string): Promise<string[]> {
     ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', '*fnox*.toml'],
     { cwd: rootDirPath }
   );
-  // Fail closed: treating a git failure as "no fnox configs" would skip synchronization and let
-  // setupSecrets upload a key that was never verified against the repository's ciphertexts.
+  // Fail closed: treating a git failure as "no fnox configs" would silently skip synchronization.
   if (proc.status !== 0) {
     throw new Error(`git ls-files failed in ${rootDirPath}: ${proc.stderr.trim()}`);
   }
