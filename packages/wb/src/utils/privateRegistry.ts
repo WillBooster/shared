@@ -35,6 +35,8 @@ const nonRegistrySpecifierPrefixes = [
 // The single source of truth for which git specifiers the private-package tooling supports:
 // `wb setup-private-packages` materializes exactly these, and `wb optimizeForDockerBuild` must
 // rewrite exactly these (rewriting other orgs' SSH URLs would point at never-materialized paths).
+// Deliberately not `WILLBOOSTER_ORGANIZATIONS`: the materializer supports only `@willbooster/*` packages, which live
+// in these two organizations, and widening it makes other organizations' Git dependencies fail setup.
 const privateGitDependencyPattern = /^git@github\.com:(?:WillBooster|WillBoosterLab)\/[^/#]+(?:\.git)?(?:#.*)?$/;
 
 // Returns boolean (not a `value is string` predicate): a predicate would narrow the negative
