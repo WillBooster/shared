@@ -9,7 +9,6 @@ import { parse as parseToml } from 'smol-toml';
 import { logger } from '../logger.js';
 import type { PackageConfig } from '../packageConfig.js';
 import { fsUtil } from '../utils/fsUtil.js';
-import { ORGANIZATIONS_WITH_FULL_SETUP } from '../utils/organizationSetup.js';
 import { spawnOrUndefined } from '../utils/spawnUtil.js';
 
 type RepositoryFullName = `${WillBoosterOrganization}/${string}`;
@@ -66,9 +65,11 @@ export const FNOX_AGE_PRINCIPALS = [
   },
   {
     // The org-internal CI identity (the FNOX_AGE_KEY organization secret / ~/.config/fnox/age-ci-wb.txt).
+    // reviewfixloop is excluded from both CI identities: it does not share WillBooster's credentials,
+    // so a fnox-managed reviewfixloop repository resolves no CI identity and generateFnoxToml fails closed.
     name: 'ci',
     publicKeys: ['age1a2c6ef6ahl6mmkhgqtxg0mgtd7ysspntq7rxusv26efxhnuhlcdsr9dpak'],
-    repositoryScope: { organizations: WILLBOOSTER_ORGANIZATIONS, visibility: 'private' },
+    repositoryScope: { organizations: ['WillBooster', 'WillBoosterLab'], visibility: 'private' },
     ciAgeKeySecretName: 'FNOX_AGE_KEY',
   },
   {
@@ -80,7 +81,7 @@ export const FNOX_AGE_PRINCIPALS = [
     // none of them use fnox).
     name: 'ci-public',
     publicKeys: ['age1fhea85xjwp89lwq3jcnwj32swh3v24pwparqh5l7qkgvc4ax3p0ql6du36'],
-    repositoryScope: { organizations: ORGANIZATIONS_WITH_FULL_SETUP, visibility: 'public' },
+    repositoryScope: { organizations: ['WillBooster'], visibility: 'public' },
     ciAgeKeySecretName: 'PUBLIC_FNOX_AGE_KEY',
   },
   {
@@ -205,7 +206,7 @@ function findFnoxCiIdentityIssue(rootConfig: PackageConfig): string | undefined 
   // Re-encrypting for a roster without a CI identity would leave CI unable to decrypt anything,
   // failing only at runtime in Actions; fail loudly here instead.
   if (!resolveFnoxCiAgeKeySecretName(rootConfig)) {
-    return `no CI identity is scoped to ${rootConfig.repoAuthor}/${rootConfig.repoName} (public repositories are not supported in the WillBoosterLab organization). Provision the matching organization secret and extend the CI scopes in wbfy first.`;
+    return `no CI identity is scoped to ${rootConfig.repoAuthor}/${rootConfig.repoName} (fnox CI is supported only in WillBooster and in private WillBoosterLab repositories). Provision a CI identity and its secret for this repository and extend the CI scopes in wbfy first.`;
   }
   return undefined;
 }

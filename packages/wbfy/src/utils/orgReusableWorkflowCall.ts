@@ -2,17 +2,9 @@ import { findWillBoosterOrganization } from '@willbooster/shared-lib/src';
 
 import { getAdminsTeamId } from './organizationSetup.js';
 
-/**
- * Whether the repository follows WillBooster's release conventions: release callers map the
- * `DISCORD_WEBHOOK_URL_FOR_RELEASE` secret for notifications, and custom release callers are kept. WillBoosterLab
- * follows neither.
- */
-export function followsWillBoosterReleaseConventions(repoAuthor: string | undefined): boolean {
-  return getAdminsTeamId(repoAuthor) !== undefined;
-}
-
+/** Whether wbfy keeps the repository's custom release caller, which only organizations with an `admins` team do. */
 export function isSkippedReleaseCaller(repoAuthor: string | undefined, uses: string | undefined): boolean {
-  if (!followsWillBoosterReleaseConventions(repoAuthor)) return false;
+  if (getAdminsTeamId(repoAuthor) === undefined) return false;
   const call = parseOrgReusableWorkflowCall(uses);
   return call?.workflowName !== 'release' || call.ref !== 'main';
 }
