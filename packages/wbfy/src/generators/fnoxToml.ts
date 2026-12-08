@@ -42,8 +42,9 @@ interface FnoxAgeRecipient {
 // The age principals authorized to decrypt each fnox-managed repository. To grant access, add the
 // principal's public keys and repository scope here. Organization scopes include every current and
 // future repository in that organization; use repositories for exact owner/repository grants. The
-// next wbfy run on each matching repository rewrites every managed fnox.toml and re-encrypts its
-// committed secrets for the resulting recipient set. A scope's optional visibility constraint
+// next wbfy run on each matching repository (except reviewfixloop ones, which generateFnoxToml
+// skips) rewrites every managed fnox.toml and re-encrypts its committed secrets for the resulting
+// recipient set. A scope's optional visibility constraint
 // selects only public or only private repositories (used to keep the org-internal and the
 // public-repository CI identities apart). Removing a scope cannot revoke ciphertext
 // already available from Git history, so rotate the secret values that principal could decrypt.
