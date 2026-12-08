@@ -27,8 +27,9 @@ interface FnoxAgePrincipal {
   publicKeys: readonly string[];
   repositoryScope: FnoxRepositoryScope;
   // Marks the principal as a CI identity and names the GitHub secret holding its private key.
-  // Every fnox-managed repository must resolve one (generateFnoxToml fails closed otherwise: a
-  // roster without a CI recipient would re-encrypt secrets that CI can never decrypt again), and
+  // Every fnox-managed repository whose CI decrypts fnox secrets, i.e. outside reviewfixloop, must
+  // resolve one (generateFnoxToml fails closed otherwise: a roster without a CI recipient would
+  // re-encrypt secrets that CI can never decrypt again), and
   // the workflow generator derives its caller mappings from the same resolution so the two can
   // never disagree on which CI identity applies.
   ciAgeKeySecretName?: 'FNOX_AGE_KEY' | 'PUBLIC_FNOX_AGE_KEY';
@@ -204,8 +205,8 @@ function findFnoxCiIdentityIssue(rootConfig: PackageConfig): string | undefined 
   // Both CI identities are visibility-constrained, so a repository can fall through BOTH (e.g. a
   // public WillBoosterLab repository, whose organization has no PUBLIC_FNOX_AGE_KEY secret).
   // Re-encrypting for a roster without a CI identity would leave CI unable to decrypt anything,
-  // failing only at runtime in Actions; fail loudly here instead. reviewfixloop is exempt: its CI
-  // never decrypts fnox secrets (docs/expected-repository-rules.md), so developer recipients suffice.
+  // failing only at runtime in Actions; fail loudly here instead (see ciAgeKeySecretName for the
+  // reviewfixloop exemption).
   if (rootConfig.repoAuthor !== 'reviewfixloop' && !resolveFnoxCiAgeKeySecretName(rootConfig)) {
     return `no CI identity is scoped to ${rootConfig.repoAuthor}/${rootConfig.repoName} (public repositories are not supported in the WillBoosterLab organization). Provision the matching organization secret and extend the CI scopes in wbfy first.`;
   }

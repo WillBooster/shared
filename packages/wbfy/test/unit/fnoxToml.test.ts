@@ -1,9 +1,11 @@
 import { expect, test } from 'bun:test';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
 import {
+  FNOX_AGE_PRINCIPALS,
   generateFnoxToml,
   getFnoxAgeRecipients,
   hasFnoxSyncFailed,
@@ -160,6 +162,30 @@ recipients = [
     fs.rmSync(dirPath, { force: true, recursive: true });
   }
 });
+
+test('keeps WillBooster CI identities out of reviewfixloop fnox.toml', async () => {
+  const ciPublicKeys = FNOX_AGE_PRINCIPALS.filter((principal) => 'ciAgeKeySecretName' in principal).flatMap(
+    ({ publicKeys }) => publicKeys
+  );
+  for (const isPublicRepo of [false, true]) {
+    const dirPath = fs.mkdtempSync(path.join(os.tmpdir(), 'wbfy-fnox-'));
+    try {
+      fs.writeFileSync(path.join(dirPath, 'fnox.toml'), '[secrets]\nAPP_NAME = { default = "app" }\n');
+      spawnSync('git', ['init', '-q'], { cwd: dirPath });
+      spawnSync('git', ['add', 'fnox.toml'], { cwd: dirPath });
+      await generateFnoxToml(
+        createConfig({ dirPath, isRoot: true, repository: 'github:reviewfixloop/example', isPublicRepo })
+      );
+
+      const content = fs.readFileSync(path.join(dirPath, 'fnox.toml'), 'utf8');
+      expect(hasFnoxSyncFailed()).toBe(false);
+      expect(content).toContain('age1j2354xhvm3fv9y77t5g6y3q8mexgk2mf00tgrkzgp73tynrvz55s8auayw');
+      for (const publicKey of ciPublicKeys) expect(content).not.toContain(publicKey);
+    } finally {
+      fs.rmSync(dirPath, { force: true, recursive: true });
+    }
+  }
+}, 60_000);
 
 test('exempts fnox configs only under test-fixture trees', () => {
   expect(isTestFixtureFnoxPath('test/fixtures/app/fnox.toml')).toBe(true);
