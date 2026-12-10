@@ -16,6 +16,7 @@ const commonContent = `
 __generated__/
 .aider*
 .antigravitycli/
+.build/
 .claude/*.local.*
 .claude/scheduled_tasks.lock
 .devcontainer/
