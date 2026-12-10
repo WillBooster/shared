@@ -65,7 +65,7 @@
     "@willbooster/oxlint-config": "1.4.9",
     "@willbooster/shared-lib": "workspace:*",
     "@willbooster/wb": "workspace:*",
-    "build-ts": "21.0.41",
+    "build-ts": "21.0.42",
     "lefthook": "2.2.4",
     "oxlint": "1.96.0",
     "oxlint-tsgolint": "7.0.2009",

@@ -71,7 +71,7 @@
     "@types/semver": "7.8.0",
     "@types/yargs": "17.0.35",
     "@willbooster/oxlint-config": "1.4.9",
-    "build-ts": "21.0.41",
+    "build-ts": "21.0.42",
     "cf": "1.0.0-rc.6",
     "oxlint": "1.96.0",
     "oxlint-tsgolint": "7.0.2009",
