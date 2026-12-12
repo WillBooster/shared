@@ -182,7 +182,7 @@
       },
       "dependencies": {
         "@octokit/core": "7.0.8",
-        "@willbooster/tree-sitter-bash": "19.2.2",
+        "@willbooster/tree-sitter-bash": "20.0.0",
         "@willbooster/web-tree-sitter": "33.3.10",
         "deepmerge": "4.3.1",
         "fast-glob": "3.3.3",
@@ -1082,7 +1082,7 @@
 
     "@willbooster/shared-lib-react": ["@willbooster/shared-lib-react@workspace:packages/shared-lib-react"],
 
-    "@willbooster/tree-sitter-bash": ["@willbooster/tree-sitter-bash@19.2.2", "", { "peerDependencies": { "@willbooster/web-tree-sitter": "^26.3.0 || ^27.0.0 || ^28.0.0 || ^32.0.0 || ^33.3.1" }, "optionalPeers": ["@willbooster/web-tree-sitter"] }, "sha512-HxgznfwF/EIForGX0Ig2pMtLcTBLqBp+eEo3HGIKn+sx/DzNZ3BGPlhCUv3hX9mtehg88MCMUlNO8UioDns6Tw=="],
+    "@willbooster/tree-sitter-bash": ["@willbooster/tree-sitter-bash@20.0.0", "", { "peerDependencies": { "@willbooster/web-tree-sitter": "^33.4.0" }, "optionalPeers": ["@willbooster/web-tree-sitter"] }, "sha512-rRPHE1hECqQqvb37vU7zNZ6Aa3GRs7I03Erc+8RxuCwz8gVSNKq4nt6D2eCST1t0/wmiugrGIQlBwekmmm/Lsg=="],
 
     "@willbooster/wb": ["@willbooster/wb@workspace:packages/wb"],
 
