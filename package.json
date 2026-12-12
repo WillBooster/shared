@@ -52,14 +52,14 @@
   },
   "overrides": {
     "@blitzjs/generator": {
-      "cross-spawn": "7.1.2"
+      "cross-spawn": "8.0.0"
     },
     "@types/glob": "9.0.0",
     "blitz": {
-      "cross-spawn": "7.1.2"
+      "cross-spawn": "8.0.0"
     },
     "username": {
-      "cross-spawn": "7.1.2"
+      "cross-spawn": "8.0.0"
     }
   },
   "engines": {
