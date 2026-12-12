@@ -183,7 +183,7 @@
       "dependencies": {
         "@octokit/core": "7.0.8",
         "@willbooster/tree-sitter-bash": "19.2.2",
-        "@willbooster/web-tree-sitter": "28.0.1",
+        "@willbooster/web-tree-sitter": "33.3.10",
         "deepmerge": "4.3.1",
         "fast-glob": "3.3.3",
         "js-yaml": "5.5.0",
@@ -1088,7 +1088,7 @@
 
     "@willbooster/wbfy": ["@willbooster/wbfy@workspace:packages/wbfy"],
 
-    "@willbooster/web-tree-sitter": ["@willbooster/web-tree-sitter@28.0.1", "", { "dependencies": { "@types/emscripten": "^1.41.5" } }, "sha512-aEX7ay3Xr7ilNIcf7KoR4QqrJ4poLggZkegxeag9O+z7RPPMG0NCNfd1wmxVoFbGv3yoghNzMtIwLppFUkaB2w=="],
+    "@willbooster/web-tree-sitter": ["@willbooster/web-tree-sitter@33.3.10", "", { "dependencies": { "@types/emscripten": "^1.41.5" } }, "sha512-t6IcnoWBuC/cnlzPpGxzHgbAbrG1xQuFPeSp2Y6GGF85edi+cid4HeXn34pZWXRjamE7+PIbIe7QxMZ/k037CA=="],
 
     "abort-controller": ["abort-controller@3.0.0", "", { "dependencies": { "event-target-shim": "^5.0.0" } }, "sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg=="],
 
