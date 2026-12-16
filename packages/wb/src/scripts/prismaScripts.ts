@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import type { Project } from '../project.js';
 import { FILE_SCHEMA, getFileDatabaseUrlPath } from '../project.js';
-import { getLitestreamConfigOption } from './litestream.js';
+import { buildListBackupsCommand, getLitestreamConfigOption } from './litestream.js';
 
 const POSSIBLE_PRISMA_PATHS = [
   { schemaPath: path.join('prisma', 'schema.prisma'), dbPath: 'prisma' },
@@ -45,7 +45,7 @@ class PrismaScripts {
 
   listBackups(project: Project, configPath?: string): string {
     const dirPath = getMountDirPath(project);
-    return `litestream ltx ${getLitestreamConfigOption(project, configPath)} ${dirPath}/prod.sqlite3`;
+    return buildListBackupsCommand(project, `${dirPath}/prod.sqlite3`, configPath);
   }
 
   migrate(project: Project, additionalOptions = ''): string {
