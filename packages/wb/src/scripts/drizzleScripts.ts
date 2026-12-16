@@ -5,7 +5,7 @@ import { getAbsoluteFileDatabaseUrlPath, isProjectEnvironment, type Project } fr
 import { buildMaterializeLocalD1Command, findLocalD1Database, getLocalStateDir } from '../utils/cloudflare.js';
 import { resolveCloudflareMode } from '../utils/cloudflareConfig.js';
 import { buildShellCommand } from '../utils/shell.js';
-import { getLitestreamConfigOption } from './litestream.js';
+import { buildListBackupsCommand, getLitestreamConfigOption } from './litestream.js';
 
 class DrizzleScripts {
   cleanUpLitestream(project: Project): string {
@@ -64,7 +64,7 @@ class DrizzleScripts {
 
   listBackups(project: Project, configPath?: string): string {
     const dbPath = getAbsoluteSqliteDbPath(project, 'list-backups');
-    return `litestream ltx ${getLitestreamConfigOption(project, configPath)} "${dbPath}"`;
+    return buildListBackupsCommand(project, dbPath, configPath);
   }
 
   restore(project: Project, outputPath: string, configPath?: string): string {
