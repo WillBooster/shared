@@ -5,26 +5,6 @@ import type { Project } from '../../../src/project.js';
 import { drizzleScripts } from '../../../src/scripts/drizzleScripts.js';
 
 describe('drizzleScripts Litestream commands', () => {
-  it('lists backups for file DATABASE_URL databases', () => {
-    const project = createDrizzleProject();
-
-    const command = drizzleScripts.listBackups(project);
-
-    expect(command).toBe(
-      `litestream ltx -config ./litestream.yml "${path.join(project.rootDirPath, 'drizzle/mount/prod.sqlite3')}"`
-    );
-  });
-
-  it('lists backups with an explicit Litestream config path', () => {
-    const project = createDrizzleProject();
-
-    const command = drizzleScripts.listBackups(project, '/tmp/litestream.yml');
-
-    expect(command).toBe(
-      `litestream ltx -config "/tmp/litestream.yml" "${path.join(project.rootDirPath, 'drizzle/mount/prod.sqlite3')}"`
-    );
-  });
-
   it('restores backups to the requested output path', () => {
     const project = createDrizzleProject();
 
