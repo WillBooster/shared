@@ -17,6 +17,7 @@
     {
       "matchManagers": ["custom.regex"],
       "matchPackageNames": ["benbjohnson/litestream"],
+      "allowedVersions": "!/^0\\.5\\.21$/",
       "semanticCommitType": "fix",
       "groupName": "litestream",
       "groupSlug": "litestream",
