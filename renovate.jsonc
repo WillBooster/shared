@@ -17,8 +17,6 @@
     {
       "matchManagers": ["custom.regex"],
       "matchPackageNames": ["benbjohnson/litestream"],
-      // Skip 0.5.21 because of a suspected regression in that release.
-      "allowedVersions": "!/^0\\.5\\.21$/",
       "semanticCommitType": "fix",
       "groupName": "litestream",
       "groupSlug": "litestream",
