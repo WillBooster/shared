@@ -82,7 +82,7 @@ describe('lint', () => {
   it('treats explicit directories as lint targets', async () => {
     const dirPath = await fs.mkdtemp(path.join(os.tmpdir(), 'wb-lint-dir-'));
 
-    expect(getLintTargetFileKind(dirPath)).resolves.toBe('directory');
+    expect(await getLintTargetFileKind(dirPath)).toBe('directory');
   });
 
   it('does not treat regular files as directories', async () => {
@@ -91,7 +91,7 @@ describe('lint', () => {
 
     await fs.writeFile(filePath, '# test\n');
 
-    expect(getLintTargetFileKind(filePath)).resolves.toBe('other');
+    expect(await getLintTargetFileKind(filePath)).toBe('other');
   });
 
   it('fans out parent directory targets to descendant projects', () => {

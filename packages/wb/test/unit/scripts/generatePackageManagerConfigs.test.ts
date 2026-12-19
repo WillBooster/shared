@@ -34,7 +34,7 @@ it('drops the [test] sections and forces globalStore off', async () => {
     const ret = await spawnAsync('bash', [scriptPath], { cwd: workDirPath, stdio: 'inherit' });
     expect(ret.status).toBe(0);
 
-    expect(fs.readFile(path.join(workDirPath, 'bunfig.toml'), 'utf8')).resolves.toBe(
+    expect(await fs.readFile(path.join(workDirPath, 'bunfig.toml'), 'utf8')).toBe(
       `env = false
 telemetry = false
 

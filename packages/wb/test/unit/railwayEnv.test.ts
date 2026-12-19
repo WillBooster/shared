@@ -39,7 +39,7 @@ describe('prepareRailwayCli', () => {
 
       expect(result.status).toBe(127);
       expect(await fs.readFile(fakeBunx.statePath, 'utf8')).toBe('1');
-      expect(fs.stat(unrelatedDirPath)).resolves.toBeDefined();
+      expect(await fs.stat(unrelatedDirPath)).toBeDefined();
     } finally {
       await fs.rm(fakeBunx.dirPath, { force: true, recursive: true });
       await fs.rm(unrelatedDirPath, { force: true, recursive: true });
