@@ -21,11 +21,10 @@ const projectDirectionSchema = z.strictObject({
 
 export type ProjectDirection = z.infer<typeof projectDirectionSchema>;
 
-/** Whether `README.md` opens with front matter, where `writeProjectDirectionComment` defines its keys. */
-export async function hasReadmeFrontMatter(rootDirPath: string): Promise<boolean> {
+/** Whether `writeProjectDirectionComment` defines the keys in the front matter of `README.md`. */
+export async function hasProjectDirectionComment(rootDirPath: string): Promise<boolean> {
   const readme = await fsUtil.readFileConfinedIfExists(path.resolve(rootDirPath, 'README.md'));
-  // A README that opens with a byte order mark gets no comment, so it keeps the inline definitions.
-  return !!matchFrontMatter(readme ?? '');
+  return !!parseCommentableFrontMatter(readme ?? '');
 }
 
 /** Throws when the front matter of `README.md` is invalid, which the CLI reports before changing anything. */
@@ -54,15 +53,16 @@ Each list holds at most five items.`;
  * front matter is returned unchanged.
  */
 export function writeProjectDirectionComment(readme: string, isPublicRepo: boolean): string {
-  const frontMatter = matchFrontMatter(readme);
-  if (!frontMatter) return readme;
-  const document = parseDocument(frontMatter.body);
-  if (document.errors.length > 0 || document.directives.docStart) {
-    console.warn(
-      'Skipped writing the comment of the front matter of README.md because it is not a single YAML mapping.'
-    );
+  const parsed = parseCommentableFrontMatter(readme);
+  if (!parsed) {
+    if (matchFrontMatter(readme)) {
+      console.warn(
+        'Skipped writing the comment of the front matter of README.md because it is not a single YAML mapping.'
+      );
+    }
     return readme;
   }
+  const { document, frontMatter } = parsed;
   const bodyStart = frontMatter.block.indexOf('\n') + 1;
   const firstKeyOffset = document.contents?.range?.[0] ?? frontMatter.body.length;
   const lineEnding = readme.includes('\r\n') ? '\r\n' : '\n';
@@ -72,4 +72,17 @@ export function writeProjectDirectionComment(readme: string, isPublicRepo: boole
       .map((line) => `# ${line}${lineEnding}`)
       .join('');
   return readme.slice(0, bodyStart) + comment + readme.slice(bodyStart + firstKeyOffset);
+}
+
+/**
+ * The front matter that `writeProjectDirectionComment` comments: one without a byte order mark
+ * before it, YAML errors, or a document marker inside it.
+ */
+function parseCommentableFrontMatter(
+  readme: string
+): { document: ReturnType<typeof parseDocument>; frontMatter: { block: string; body: string } } | undefined {
+  const frontMatter = matchFrontMatter(readme);
+  if (!frontMatter) return undefined;
+  const document = parseDocument(frontMatter.body);
+  return document.errors.length > 0 || document.directives.docStart ? undefined : { document, frontMatter };
 }
