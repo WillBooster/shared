@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
+import { TEST_WRITING_RULES } from '@willbooster/shared-lib/src';
 import chalk from 'chalk';
 import type { Argv, CommandModule, InferredOptionTypes } from 'yargs';
 import { z } from 'zod';
@@ -100,7 +101,7 @@ const VIOLATION_HANDLING_INSTRUCTIONS = `How to handle these violations:
 - In code your change touches, fix every error other than the share of test code, and each warning whose fix makes the code easier to read, with behavior-preserving changes (e.g., extract a helper, flatten branching, reuse the code it duplicates).
 - Leave a violation whose only fix moves complexity elsewhere (e.g., splitting a function mechanically), restructures far more code than your change touches, or removes an intentional duplicate (e.g., a file mirroring another by design).
 - Allow each warning left with a \`code-gauge-allow <metric> -- <reason>\` comment on its own line right above the function's reported start line; for a duplicated block, above the start line of its enclosing function, separately for each copy (\`code-gauge-allow-file\` for the whole file or a block outside a function), where <metric> is the camelCase metric name (e.g., functionParameterCount). For a directive reported as an error, correct its syntax or placement, keeping its reason, when the code it covers still has the warning it was written for; remove it when no such warning remains.
-- No comment can allow the share of test code (the test NCSS of a directory, \`.\` for the whole project) at either level. When it is reported in code this branch changed, the change touched a test: keep a test it adds only when the project's test rule justifies it, and delete or merge the others in the same change; leave the report otherwise.
+- No comment can allow the share of test code (the test NCSS of a directory, \`.\` for the whole project) at either level. When it is reported in code this branch changed, the change touched a test: keep a test it adds only when the test rule printed below justifies it, and delete or merge the others in the same change; leave the report otherwise.
 - List each error left, which no comment can allow, with the reason, in the PR body's Notes, proposing a \`code-gauge.config.json\` exclusion there for an intentional duplicate. Never edit \`code-gauge.config.json\` to silence a violation unless asked.
 - When a violation measures the code incorrectly (e.g., misparsed syntax, unrelated code reported as duplicated), search the issues of WillBooster/code-gauge and, if none covers it, create one with a freshly written minimal reproduction, the command, and its output.`;
 
@@ -125,7 +126,7 @@ export const codeGaugeCommand: CommandModule<unknown, CodeGaugeCommandOptions> =
       )
     );
     if (report) {
-      console.info(report);
+      console.info(withTestRule(report, check.report?.violations ?? []));
     } else if (argv.target !== undefined && argv.base === undefined && check.report?.summary.checkedFileCount === 0) {
       // Silence would read as a clean result, while nothing under the path was checked at all.
       // With --base the count is of changed files, so zero does not tell an unchanged path from one
@@ -179,7 +180,7 @@ export async function checkCodeGaugeForVerify(project: Project): Promise<string 
     ? describeBranchViolations(branchLines.length)
     : `not ordered by this branch's changes (no report for --base ${VERIFY_BASE_REF})`;
   const report = formatReport(check, lines, branchSummary);
-  return allLines.length > 0 ? `${report}\n${VIOLATION_HANDLING_INSTRUCTIONS}` : report;
+  return allLines.length > 0 ? withTestRule(`${report}\n${VIOLATION_HANDLING_INSTRUCTIONS}`, violations) : report;
 }
 
 export function printCodeGaugeCommandsForVerify(project: Project): void {
@@ -292,6 +293,11 @@ function formatReport(check: CodeGaugeCheck, lines: string[], branchSummary?: st
   return sections.filter(Boolean).join('\n') || undefined;
 }
 
+/** Appends the rule that decides which tests to keep when the report holds a share of test code. */
+function withTestRule(report: string, violations: Violation[]): string {
+  return violations.some(({ kind }) => kind === 'project') ? `${report}\nTest rule:\n${TEST_WRITING_RULES}` : report;
+}
+
 /**
  * The share of test code first whatever its level, then the errors with the directive problems
  * (errors too), then the warnings, so that a cut list keeps errors. A branch's share asks to review
@@ -318,8 +324,8 @@ function describeViolation(violation: Violation, inBranch: boolean): string {
     return (
       `${violation.file}: ${exceeded}, test NCSS ${violation.testNcss} of production NCSS ${violation.productionNcss}` +
       (inBranch
-        ? `; this change edits tests while test code exceeds ${violation.exceeded[0]?.limit}% of production code: keep a test it adds only when the project's test rule justifies it, and delete or merge the others`
-        : `, ${violation.excessTestNcss} above the strictest limit; review the tests against the project's test rule and delete or merge those it does not justify`)
+        ? `; this change edits tests while test code exceeds ${violation.exceeded[0]?.limit}% of production code: keep a test it adds only when the test rule below justifies it, and delete or merge the others`
+        : `, ${violation.excessTestNcss} above the strictest limit; review the tests against the test rule below and delete or merge those it does not justify`)
     );
   }
   if (violation.kind === 'file') return `${violation.file}: ${exceeded}`;
