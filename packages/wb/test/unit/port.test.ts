@@ -46,7 +46,7 @@ async function occupyPort(port: number, host = '127.0.0.1'): Promise<Server | un
 describe('ensurePort', () => {
   it('respects an explicitly configured PORT and derives NEXT_PUBLIC_BASE_URL from it', async () => {
     const project = createFakeProject({ PORT: '3456' });
-    expect(ensurePort(project)).resolves.toBe(3456);
+    expect(await ensurePort(project)).toBe(3456);
     expect(project.env.NEXT_PUBLIC_BASE_URL).toBe('http://localhost:3456');
   });
 
@@ -59,7 +59,7 @@ describe('ensurePort', () => {
     expect(project.env.NEXT_PUBLIC_BASE_URL).toBe(`http://localhost:${port}`);
     expect(getEnsuredPort(project)).toBe(String(port));
 
-    expect(ensurePort(createFakeProject())).resolves.toBe(port);
+    expect(await ensurePort(createFakeProject())).toBe(port);
   });
 
   it('fails fast on a NEXT_PUBLIC_BASE_URL pinning its port without a matching PORT', async () => {
@@ -75,7 +75,8 @@ describe('ensurePort', () => {
     ];
     for (const baseUrl of pinnedBaseUrls) {
       const project = createFakeProject({ NEXT_PUBLIC_BASE_URL: baseUrl });
-      expect(ensurePort(project)).rejects.toThrow('pins its port while PORT is undefined');
+      // oxlint-disable-next-line typescript/await-thenable -- Bun's async matcher has a synchronous type.
+      await expect(ensurePort(project)).rejects.toThrow('pins its port while PORT is undefined');
     }
   });
 

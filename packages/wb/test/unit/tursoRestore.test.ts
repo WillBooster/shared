@@ -80,7 +80,8 @@ COMMIT;
     const outputPath = await createOutputPath();
     await fs.promises.writeFile(outputPath, 'previous database');
 
-    expect(
+    // oxlint-disable-next-line typescript/await-thenable -- Bun's async matcher has a synchronous type.
+    await expect(
       restoreTursoDatabase({
         authToken: 'test-database-token',
         databaseUrl: getServerUrl(server),

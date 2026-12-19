@@ -42,6 +42,7 @@ describe('spawn', () => {
   });
 
   it('failed to spawn "lll"', async () => {
-    expect(spawnAsync('lll')).rejects.toThrow();
+    // oxlint-disable-next-line typescript/await-thenable -- Bun's async matcher has a synchronous type.
+    await expect(spawnAsync('lll')).rejects.toThrow();
   });
 });

@@ -69,7 +69,8 @@ describe('materializePrivatePackages', () => {
       });
 
       const projects = await findDescendantProjects({}, false, rootDirPath);
-      expect(materializePrivatePackages(projects!.root.dirPath, collectManifests(projects!))).rejects.toThrow();
+      // oxlint-disable-next-line typescript/await-thenable -- Bun's async matcher has a synchronous type.
+      await expect(materializePrivatePackages(projects!.root.dirPath, collectManifests(projects!))).rejects.toThrow();
 
       // The pre-existing materialization is untouched (staging never swapped in).
       expect(await readName(materializedDirPath)).toBe('@willbooster/broken');
@@ -114,7 +115,8 @@ describe('materializePrivatePackages', () => {
       });
 
       const projects = await findDescendantProjects({}, false, rootDirPath);
-      expect(materializePrivatePackages(projects!.root.dirPath, collectManifests(projects!))).rejects.toThrow(
+      // oxlint-disable-next-line typescript/await-thenable -- Bun's async matcher has a synchronous type.
+      await expect(materializePrivatePackages(projects!.root.dirPath, collectManifests(projects!))).rejects.toThrow(
         /ENOTFOUND/
       );
 
@@ -161,7 +163,8 @@ test('restores the tree whose staged replacement fails to move in', async () => 
     await fs.mkdir(toStagedPath(firstOutDirPath), { recursive: true });
     await fs.writeFile(path.join(toStagedPath(firstOutDirPath), 'marker.txt'), 'staged');
 
-    expect(
+    // oxlint-disable-next-line typescript/await-thenable -- Bun's async matcher has a synchronous type.
+    await expect(
       swapMaterializedTrees([firstOutDirPath, secondOutDirPath], toStagedPath, path.join(rootDirPath, '.tmp', 'backup'))
     ).rejects.toThrow();
 

@@ -175,7 +175,7 @@ describe('runConcurrently', () => {
       process.emit('SIGINT', 'SIGINT');
     }, 50);
 
-    expect(concurrentRun).resolves.toBe(130);
+    expect(await concurrentRun).toBe(130);
   });
 
   it('normalizes placeholder commands before spawning children', async () => {
@@ -234,14 +234,14 @@ describe('runConcurrently', () => {
     }) as typeof child_process.spawn);
 
     expect(
-      runConcurrently({
+      await runConcurrently({
         commands: ['ignored'],
         project,
         killOthers: false,
         killOthersOnFail: false,
         success: 'all',
       })
-    ).resolves.toBe(1);
+    ).toBe(1);
   });
 });
 
