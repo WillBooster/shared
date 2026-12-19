@@ -44,7 +44,7 @@ const PULL_REQUEST_TEMPLATE_RULE_PREFIX =
 
 const ISSUE_CLOSING_RULE = '- Start the body with `Close #<n>` only when the PR resolves an existing issue.';
 
-const REQUIREMENTS_SOURCE_RULES = `- Take the Requirements section's requested lines from the requester's instructions (issue, PR messages, requesting conversation) in their terms, each a statement this PR's merged diff and behavior decide; follow, but never record, instructions on doing the work (e.g., which or how many PRs to open, which workflow to run). Never infer a requirement from the diff: if none states the request, write \`required: not recorded — ask the requester\` as the only request-derived line (besides \`required\` lines for existing contracts) and say so in Notes. Never drop or weaken a \`required\` line the diff does not satisfy: keep it and say so in Notes.`;
+const REQUIREMENTS_SOURCE_RULES = `- Take the Requirements section's requested lines from the requester's instructions (issue, PR messages, requesting conversation) in their terms, each a statement this PR's merged diff and behavior decide; follow, but never record, instructions on doing the work (e.g., which or how many PRs to open, which workflow to run). Never infer a requirement from the diff: if none states the request, write \`required: not recorded — ask the requester\` as the only request-derived line (besides \`required\` lines for existing contracts) and say so in Notes. Never drop or weaken a \`required\` line to fit the diff: keep an unsatisfied one and say so in Notes.`;
 
 const REQUIREMENTS_UPDATE_RULE_PREFIX = '- When updating a Requirements section, ';
 
