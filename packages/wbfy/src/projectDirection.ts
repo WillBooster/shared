@@ -64,14 +64,17 @@ export function writeProjectDirectionComment(readme: string, isPublicRepo: boole
   }
   const { document, frontMatter } = parsed;
   const bodyStart = frontMatter.block.indexOf('\n') + 1;
-  const firstKeyOffset = document.contents?.range?.[0] ?? frontMatter.body.length;
+  const firstKeyOffset = document.contents?.range?.[0];
+  // Replace whole lines only: the first key's own indentation must stay with it.
+  const commentEnd =
+    firstKeyOffset === undefined ? frontMatter.body.length : frontMatter.body.lastIndexOf('\n', firstKeyOffset - 1) + 1;
   const lineEnding = readme.includes('\r\n') ? '\r\n' : '\n';
   const comment =
     `${PROJECT_DIRECTION_COMMENT}${isPublicRepo ? '\nThis repository is public: write here only what may be public.' : ''}`
       .split('\n')
       .map((line) => `# ${line}${lineEnding}`)
       .join('');
-  return readme.slice(0, bodyStart) + comment + readme.slice(bodyStart + firstKeyOffset);
+  return readme.slice(0, bodyStart) + comment + readme.slice(bodyStart + commentEnd);
 }
 
 /**
