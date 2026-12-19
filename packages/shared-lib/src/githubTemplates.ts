@@ -40,15 +40,15 @@ export const PULL_REQUEST_SECTIONS: readonly TemplateSection[] = [
 ];
 
 const PULL_REQUEST_TEMPLATE_RULE_PREFIX =
-  "- Base the PR body on `.github/pull_request_template.md` when creating or updating a PR, even when a skill or workflow supplies its own skeleton: keep the template's headings in order";
+  "- Base every PR body on `.github/pull_request_template.md`, even when a skill or workflow supplies its own skeleton: keep the template's headings in order";
 
 const ISSUE_CLOSING_RULE = '- Start the body with `Close #<n>` only when the PR resolves an existing issue.';
 
-const REQUIREMENTS_SOURCE_RULES = `- Take the Requirements section's requested lines from the requester's instructions in the requester's terms (the issue, the conversation that asked for the change). Never infer a requirement from the diff: when no issue, PR message, or conversation states the request, write \`required: not recorded — ask the requester\` as the only request-derived line (\`required\` lines for existing contracts may still be listed) and say so in Notes. Never drop or weaken a \`required\` line to fit what was implemented: when the diff does not satisfy one, keep it and say so in Notes.`;
+const REQUIREMENTS_SOURCE_RULES = `- Take the Requirements section's requested lines from the requester's instructions (issue, PR messages, requesting conversation) in their terms, each a statement this PR's merged diff and behavior decide; follow, but never record, instructions on doing the work (e.g., which or how many PRs to open, which workflow to run). Never infer a requirement from the diff: if none states the request, write \`required: not recorded — ask the requester\` as the only request-derived line (besides \`required\` lines for existing contracts) and say so in Notes. Never drop or weaken a \`required\` line to fit the diff: keep an unsatisfied one and say so in Notes.`;
 
-const REQUIREMENTS_UPDATE_RULE_PREFIX = '- When updating an existing Requirements section, ';
+const REQUIREMENTS_UPDATE_RULE_PREFIX = '- When updating a Requirements section, ';
 
-const REQUIREMENTS_UPDATE_DETAILS = `never mark when a line was added (e.g., "(added)"), and with no instructions available, keep the requester-derived lines unchanged. When the current design cannot be understood without the change of direction, state it in one sentence in Notes. Write afresh a section that merely describes the implementation or holds only the template's placeholder or a \`required: not recorded\` line.`;
+const REQUIREMENTS_UPDATE_DETAILS = `never mark when a line was added (e.g., "(added)"), and without instructions, keep requester-derived lines unchanged. In Notes, state in one sentence a change of direction needed to understand the current design. Write afresh a section that merely describes the implementation or holds only the placeholder or a \`required: not recorded\` line.`;
 
 /**
  * How a tool that writes or rewrites a PR body fills the Requirements section of
