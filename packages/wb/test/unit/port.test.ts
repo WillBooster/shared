@@ -110,6 +110,7 @@ describe('ensurePort', () => {
     const port = await ensurePort(project);
     const server = await occupyPort(port);
     try {
+      // oxlint-disable-next-line typescript/await-thenable -- Bun's async matcher has a synchronous type.
       await expect(ensurePort(project)).rejects.toThrow(
         `PORT ${port}, selected as free (WB_SELECTED_PORT), is now in use`
       );
@@ -127,6 +128,7 @@ describe('ensurePort', () => {
     // A forced mode's fnox profile replaces the exported PORT but leaves WB_SELECTED_PORT as exported.
     const project = createFakeProject({ PORT: String(port), WB_SELECTED_PORT: String(port + 1) });
     try {
+      // oxlint-disable-next-line typescript/await-thenable -- Bun's async matcher has a synchronous type.
       await expect(ensurePort(project)).rejects.toThrow(`PORT ${port} differs from WB_SELECTED_PORT ${port + 1}`);
       expect(processUtils.killPortProcessImmediatelyAndOnExit).not.toHaveBeenCalledWith(port, project);
     } finally {
