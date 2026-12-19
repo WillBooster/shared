@@ -54,7 +54,7 @@ export async function generateAgentInstructions(
     fitsLimit = false;
     const extraBytes = Buffer.byteLength((await readAgentsExtraContent(rootConfig.dirPath)) ?? '');
     console.error(
-      `${path.resolve(rootConfig.dirPath, 'AGENTS.md')} is ${totalBytes} bytes (generated part: ${totalBytes - extraBytes}, AGENTS_EXTRA.md: ${extraBytes}), over the limit of ${AGENTS_MD_MAX_BYTES}. Shorten AGENTS_EXTRA.md by at least ${totalBytes - AGENTS_MD_MAX_BYTES} bytes, e.g., by moving rules that only some tasks need into project skills under .agents/skills, and re-run wbfy.`
+      `${path.resolve(rootConfig.dirPath, 'AGENTS.md')} is ${totalBytes} bytes (generated part: ${totalBytes - extraBytes}, AGENTS_EXTRA.md: ${extraBytes}), over the limit of ${AGENTS_MD_MAX_BYTES}. Shorten AGENTS_EXTRA.md by at least ${totalBytes - AGENTS_MD_MAX_BYTES} bytes, e.g., by moving rules that only some tasks need into project skills under .agents/skills, and re-run wbfy with --force, since this run already recorded its version.`
     );
   });
   return fitsLimit;
