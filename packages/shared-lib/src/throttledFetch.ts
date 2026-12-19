@@ -21,7 +21,7 @@ export function createThrottledFetch({
   rateLimitFallbackMilliseconds,
 }: ThrottledFetchOptions): (input: string | URL | Request, init?: RequestInit) => Promise<Response> {
   let nextRequestAt = 0;
-  let admission = Promise.resolve();
+  let admission: Promise<unknown> = Promise.resolve();
 
   return async (input, init) => {
     const previousAdmission = admission;
@@ -31,12 +31,14 @@ export function createThrottledFetch({
       while (nextRequestAt > performance.now()) {
         await sleep(Math.min(nextRequestAt - performance.now(), MAX_TIMER_MILLISECONDS));
       }
+      const response = fetch(input, init);
       nextRequestAt = performance.now() + intervalMilliseconds;
+      return { response };
     })();
-    admission = ready;
-    await ready;
+    admission = ready.catch(() => {});
 
-    const response = await fetch(input, init);
+    const started = await ready;
+    const response = await started.response;
     if (response.status === 429) {
       const waitMilliseconds = parseRetryAfterMilliseconds(response.headers.get('retry-after'));
       nextRequestAt = Math.max(nextRequestAt, performance.now() + (waitMilliseconds ?? rateLimitFallbackMilliseconds));
