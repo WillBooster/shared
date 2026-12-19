@@ -26,5 +26,23 @@
       "matchPackageNames": ["type-fest"],
       "allowedVersions": "!/^6\\.0\\.3$/",
     },
+    // 1.1.0: Every update of PR #1779 was reverted.
+    {
+      "enabled": false,
+      "matchDepNames": ["cf"],
+      "matchJsonata": [
+        "$matchRegexOrGlob(newVersion, '/^v?(1[.]1[.]0)$/')",
+        "newValue != currentValue and $matchRegexOrGlob(newValue, '/^[~^=<>]*v?(1[.]1[.]0)$/')",
+      ],
+    },
+    // 4.173.1: Every update of PR #1779 was reverted.
+    {
+      "enabled": false,
+      "matchDepNames": ["wrangler"],
+      "matchJsonata": [
+        "$matchRegexOrGlob(newVersion, '/^v?(4[.]173[.]1)$/')",
+        "newValue != currentValue and $matchRegexOrGlob(newValue, '/^[~^=<>]*v?(4[.]173[.]1)$/')",
+      ],
+    },
   ],
 }
