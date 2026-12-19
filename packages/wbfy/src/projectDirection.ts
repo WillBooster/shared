@@ -24,7 +24,8 @@ export type ProjectDirection = z.infer<typeof projectDirectionSchema>;
 /** Whether `README.md` opens with front matter, where `writeProjectDirectionComment` defines its keys. */
 export async function hasReadmeFrontMatter(rootDirPath: string): Promise<boolean> {
   const readme = await fsUtil.readFileConfinedIfExists(path.resolve(rootDirPath, 'README.md'));
-  return !!matchFrontMatter(readme?.replace(/^\uFEFF/u, '') ?? '');
+  // A README that opens with a byte order mark gets no comment, so it keeps the inline definitions.
+  return !!matchFrontMatter(readme ?? '');
 }
 
 /** Throws when the front matter of `README.md` is invalid, which the CLI reports before changing anything. */
