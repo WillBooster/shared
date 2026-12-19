@@ -299,6 +299,7 @@ export function generateAgentCodingStyle(
   return `
 ## Coding Style
 
+- Use camelCase file names for JavaScript/TypeScript (PascalCase for React components).
 - In code your change touches, eliminate redundancy without changing behavior.
 - Place calling functions above the functions they call (top-down order), including functions assigned to a const unless referenced during module evaluation; place other variable and type declarations above their usage.
 ${commentInstruction}
