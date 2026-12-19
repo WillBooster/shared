@@ -286,10 +286,20 @@ ${osCompatibilityInstruction}
 }
 
 /**
- * The React and server-runtime coding rules, which agents read in the web application and
- * Cloudflare guideline skills; only the Gemini style guide, whose reviewer loads no skill, states them.
+ * The coding standards of the Gemini style guide: those of `AGENTS.md` plus the React and
+ * server-runtime rules, which agents read in the guideline skills but its reviewer, which loads no
+ * skill, can read only here.
  */
-export function generateStackCodingStyle(allConfigs: PackageConfig[], isReactCompilerEnabled: boolean): string {
+export function generateReviewerCodingStyle(
+  rootConfig: PackageConfig,
+  allConfigs: PackageConfig[],
+  isReactCompilerEnabled: boolean
+): string {
+  const stackCodingStyle = generateStackCodingStyle(allConfigs, isReactCompilerEnabled);
+  return `${generateAgentCodingStyle(rootConfig, allConfigs)}${stackCodingStyle && `\n${stackCodingStyle}`}`;
+}
+
+function generateStackCodingStyle(allConfigs: PackageConfig[], isReactCompilerEnabled: boolean): string {
   const serverInstanceInstruction = generateServerInstanceInstruction(allConfigs);
   return `
 ${

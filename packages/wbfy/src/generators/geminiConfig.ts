@@ -9,8 +9,7 @@ import { runAllWithConcurrencyLimit } from '../utils/concurrencyLimit.js';
 import { fsUtil } from '../utils/fsUtil.js';
 import { overwriteMerge } from '../utils/mergeUtil.js';
 import {
-  generateAgentCodingStyle,
-  generateStackCodingStyle,
+  generateReviewerCodingStyle,
   getDefaultProseLanguage,
   readAgentsExtraContent,
   usesReactCompiler,
@@ -58,13 +57,7 @@ export async function generateGeminiConfig(config: PackageConfig, allConfigs: Pa
 
     const extraContent = await readAgentsExtraContent(config.dirPath);
     const codingRuleExtraContent = extraContent?.trimStart().startsWith('#') ? undefined : extraContent;
-    const codingStyle = [
-      generateAgentCodingStyle(config, allConfigs),
-      generateStackCodingStyle(allConfigs, await usesReactCompiler(allConfigs)),
-    ]
-      .filter(Boolean)
-      .join('\n');
-    const styleguideContent = `Review in ${getDefaultProseLanguage(config)} based on the following coding standards.\n\n${codingStyle}${
+    const styleguideContent = `Review in ${getDefaultProseLanguage(config)} based on the following coding standards.\n\n${generateReviewerCodingStyle(config, allConfigs, await usesReactCompiler(allConfigs))}${
       codingRuleExtraContent ? `\n${codingRuleExtraContent.trimEnd()}` : ''
     }`;
 
