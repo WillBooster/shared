@@ -48,7 +48,8 @@ export async function generateAgentInstructions(
       () => fsUtil.removeConfined(path.resolve(rootConfig.dirPath, 'GEMINI.md')),
       () => fsUtil.removeConfined(path.resolve(rootConfig.dirPath, '.cursor/rules/general.mdc')),
     ]);
-    const totalBytes = Buffer.byteLength(agentsMdContent);
+    // generateFile writes the trimmed content with a final newline.
+    const totalBytes = Buffer.byteLength(`${agentsMdContent.trim()}\n`);
     if (totalBytes <= AGENTS_MD_MAX_BYTES) return;
 
     fitsLimit = false;
