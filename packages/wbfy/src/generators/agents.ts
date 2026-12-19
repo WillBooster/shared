@@ -47,16 +47,17 @@ export async function generateAgentInstructions(rootConfig: PackageConfig, allCo
 const AGENTS_MD_MAX_BYTES = 20_000;
 
 /**
- * Returns false, after reporting the sizes, when the root's `AGENTS.md` on disk exceeds
+ * Returns false, after reporting the sizes on disk, when the root's `AGENTS.md` exceeds
  * `AGENTS_MD_MAX_BYTES`; call it after every step that may rewrite the file (e.g., formatting).
  */
-export async function checkAgentsMdSize(rootDirPath: string): Promise<boolean> {
-  const agentsMdPath = path.resolve(rootDirPath, 'AGENTS.md');
-  const stats = await fs.promises.stat(agentsMdPath).catch(() => {});
-  const totalBytes = stats?.size ?? 0;
+export async function checkAgentsMdSize(rootConfig: PackageConfig): Promise<boolean> {
+  if (!rootConfig.isRoot) return true;
+
+  const agentsMdPath = path.resolve(rootConfig.dirPath, 'AGENTS.md');
+  const totalBytes = await readFileSize(agentsMdPath);
   if (totalBytes <= AGENTS_MD_MAX_BYTES) return true;
 
-  const extraBytes = Buffer.byteLength((await readAgentsExtraContent(rootDirPath)) ?? '');
+  const extraBytes = await readFileSize(path.resolve(rootConfig.dirPath, 'AGENTS_EXTRA.md'));
   console.error(
     `${agentsMdPath} is ${totalBytes} bytes (generated part: ${totalBytes - extraBytes}, AGENTS_EXTRA.md: ${extraBytes}), over the limit of ${AGENTS_MD_MAX_BYTES}. Shorten it by at least ${totalBytes - AGENTS_MD_MAX_BYTES} bytes, in AGENTS_EXTRA.md (e.g., by moving rules that only some tasks need into project skills under .agents/skills) or in the purpose and goals of the README.md front matter, and re-run wbfy with --force, since this run already recorded its version.`
   );
@@ -130,6 +131,11 @@ ${codingStyle}
       : '\n' + extraContent
     : '';
   return baseContent + normalizedExtraContent;
+}
+
+async function readFileSize(filePath: string): Promise<number> {
+  const stats = await fs.promises.stat(filePath).catch(() => {});
+  return stats?.size ?? 0;
 }
 
 const agentsExtraContentCache = new Map<string, string | undefined>();

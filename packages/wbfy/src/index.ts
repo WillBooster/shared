@@ -317,7 +317,7 @@ async function willboosterifyRepository(rootDirPath: string, skipDeps: boolean):
   const isBunLockUpToDate = await refreshAndNormalizeBunLock(rootDirPath);
   await spawnAndReturnStatus('bun', ['cleanup'], rootDirPath);
   // After cleanup, whose formatting may change the size of AGENTS.md.
-  const agentsMdFitsLimit = await checkAgentsMdSize(rootDirPath);
+  const agentsMdFitsLimit = await checkAgentsMdSize(rootConfig);
   return isBunLockUpToDate && agentsMdFitsLimit;
 }
 
