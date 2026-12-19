@@ -23,6 +23,7 @@ test('errorify converts instead of throwing when no representation works', () =>
 test('withRetry waits as long as getSleepMilliseconds decides while advancing its own backoff', async () => {
   const decided: number[] = [];
   const startedAt = Date.now();
+  // oxlint-disable-next-line typescript/await-thenable -- Bun's rejection matcher is asynchronous despite its type.
   await expect(
     withRetry(
       () => {
