@@ -27,16 +27,8 @@ interface DeployFacts {
 export const LANGUAGE_BOUND_TEXT_EXCEPTION =
   'except text whose language is part of what the code handles (e.g., UI strings, test inputs)';
 
-/** The owners' limit on the size of `AGENTS.md`, generated part and `AGENTS_EXTRA.md` together. */
-const AGENTS_MD_MAX_BYTES = 20_000;
-
-/** Returns false, after reporting the sizes, when the written `AGENTS.md` exceeds `AGENTS_MD_MAX_BYTES`. */
-export async function generateAgentInstructions(
-  rootConfig: PackageConfig,
-  allConfigs: PackageConfig[]
-): Promise<boolean> {
-  let fitsLimit = true;
-  await logger.functionIgnoringException('generateAgentInstructions', async () => {
+export async function generateAgentInstructions(rootConfig: PackageConfig, allConfigs: PackageConfig[]): Promise<void> {
+  return logger.functionIgnoringException('generateAgentInstructions', async () => {
     if (!rootConfig.isRoot) return;
 
     const agentsMdContent = await buildAgentsMd(rootConfig, allConfigs);
@@ -48,17 +40,27 @@ export async function generateAgentInstructions(
       () => fsUtil.removeConfined(path.resolve(rootConfig.dirPath, 'GEMINI.md')),
       () => fsUtil.removeConfined(path.resolve(rootConfig.dirPath, '.cursor/rules/general.mdc')),
     ]);
-    // generateFile writes the trimmed content with a final newline.
-    const totalBytes = Buffer.byteLength(`${agentsMdContent.trim()}\n`);
-    if (totalBytes <= AGENTS_MD_MAX_BYTES) return;
-
-    fitsLimit = false;
-    const extraBytes = Buffer.byteLength((await readAgentsExtraContent(rootConfig.dirPath)) ?? '');
-    console.error(
-      `${path.resolve(rootConfig.dirPath, 'AGENTS.md')} is ${totalBytes} bytes (generated part: ${totalBytes - extraBytes}, AGENTS_EXTRA.md: ${extraBytes}), over the limit of ${AGENTS_MD_MAX_BYTES}. Shorten it by at least ${totalBytes - AGENTS_MD_MAX_BYTES} bytes, in AGENTS_EXTRA.md (e.g., by moving rules that only some tasks need into project skills under .agents/skills) or in the purpose and goals of the README.md front matter, and re-run wbfy with --force, since this run already recorded its version.`
-    );
   });
-  return fitsLimit;
+}
+
+/** The owners' limit on the size of `AGENTS.md`, generated part and `AGENTS_EXTRA.md` together. */
+const AGENTS_MD_MAX_BYTES = 20_000;
+
+/**
+ * Returns false, after reporting the sizes, when the root's `AGENTS.md` on disk exceeds
+ * `AGENTS_MD_MAX_BYTES`; call it after every step that may rewrite the file (e.g., formatting).
+ */
+export async function checkAgentsMdSize(rootDirPath: string): Promise<boolean> {
+  const agentsMdPath = path.resolve(rootDirPath, 'AGENTS.md');
+  const stats = await fs.promises.stat(agentsMdPath).catch(() => {});
+  const totalBytes = stats?.size ?? 0;
+  if (totalBytes <= AGENTS_MD_MAX_BYTES) return true;
+
+  const extraBytes = Buffer.byteLength((await readAgentsExtraContent(rootDirPath)) ?? '');
+  console.error(
+    `${agentsMdPath} is ${totalBytes} bytes (generated part: ${totalBytes - extraBytes}, AGENTS_EXTRA.md: ${extraBytes}), over the limit of ${AGENTS_MD_MAX_BYTES}. Shorten it by at least ${totalBytes - AGENTS_MD_MAX_BYTES} bytes, in AGENTS_EXTRA.md (e.g., by moving rules that only some tasks need into project skills under .agents/skills) or in the purpose and goals of the README.md front matter, and re-run wbfy with --force, since this run already recorded its version.`
+  );
+  return false;
 }
 
 /** The content of the root's `AGENTS.md`: the generated instructions followed by `AGENTS_EXTRA.md`. */

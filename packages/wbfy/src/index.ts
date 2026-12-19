@@ -12,7 +12,7 @@ import { fixNextConfigJson } from './fixers/nextConfig.js';
 import { fixPlaywrightConfig } from './fixers/playwrightConfig.js';
 import { fixTypos } from './fixers/typos.js';
 import { fixViteConfig } from './fixers/viteConfig.js';
-import { generateAgentInstructions } from './generators/agents.js';
+import { checkAgentsMdSize, generateAgentInstructions } from './generators/agents.js';
 import {
   generateBunfigToml,
   hasCurrentBunReleaseAgeExcludes,
@@ -309,13 +309,15 @@ async function willboosterifyRepository(rootDirPath: string, skipDeps: boolean):
   await generateRepositoryLevelFiles(rootConfig, allPackageConfigs);
   // After the workflow generator (and its pooled writes) so the instruction files describe the
   // finalized workflow files instead of lagging one run behind.
-  const agentsMdFitsLimit = await generateAgentInstructions(rootConfig, allPackageConfigs);
+  await generateAgentInstructions(rootConfig, allPackageConfigs);
   await generatePackageLevelFiles(rootConfig, allPackageConfigs, skipDeps);
   // Run after every pooled generator write so normalization cannot overwrite a concurrent
   // update, and before cleanup so formatter metadata caches observe the changed files.
   await renormalizeTrackedTextFiles(rootDirPath);
   const isBunLockUpToDate = await refreshAndNormalizeBunLock(rootDirPath);
   await spawnAndReturnStatus('bun', ['cleanup'], rootDirPath);
+  // After cleanup, whose formatting may change the size of AGENTS.md.
+  const agentsMdFitsLimit = await checkAgentsMdSize(rootDirPath);
   return isBunLockUpToDate && agentsMdFitsLimit;
 }
 
