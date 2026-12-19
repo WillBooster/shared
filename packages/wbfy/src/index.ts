@@ -12,7 +12,12 @@ import { fixNextConfigJson } from './fixers/nextConfig.js';
 import { fixPlaywrightConfig } from './fixers/playwrightConfig.js';
 import { fixTypos } from './fixers/typos.js';
 import { fixViteConfig } from './fixers/viteConfig.js';
-import { checkAgentsMdSize, generateAgentInstructions } from './generators/agents.js';
+import {
+  AGENTS_MD_MAX_BYTES,
+  checkAgentsMdSize,
+  generateAgentInstructions,
+  readAgentsMdBytes,
+} from './generators/agents.js';
 import {
   generateBunfigToml,
   hasCurrentBunReleaseAgeExcludes,
@@ -200,11 +205,13 @@ async function willboosterifyPaths(paths: string[], skipDeps: boolean, force: bo
     // would only rewrite what is already there. Skipping is a deliberate trade: the parts of a run
     // that depend on state OUTSIDE the repository (GitHub settings, dependency updates, the fetched
     // .gitignore) do get skipped too, which is what --force is for. The release-age exemptions are
-    // the exception: they expire by date, and restoring the gate must not wait for a new build.
+    // the exception: they expire by date, and restoring the gate must not wait for a new build. An
+    // over-limit AGENTS.md is regenerated (from a shortened AGENTS_EXTRA.md) and checked again.
     if (
       skippableVersionLabel &&
       (await readAppliedWbfyVersionLabel(rootDirPath)) === skippableVersionLabel &&
-      hasCurrentBunReleaseAgeExcludes(rootDirPath)
+      hasCurrentBunReleaseAgeExcludes(rootDirPath) &&
+      (await readAgentsMdBytes(rootDirPath)) <= AGENTS_MD_MAX_BYTES
     ) {
       console.info(`Skip ${rootDirPath}: wbfy ${skippableVersionLabel} is already applied. Pass --force to re-apply.`);
       continue;
