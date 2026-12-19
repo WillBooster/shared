@@ -13,7 +13,7 @@ import { logger } from '../logger.js';
 import type { PackageConfig } from '../packageConfig.js';
 import { generatesCfWorkerTypes } from '../packageConfig.js';
 import type { ProjectDirection } from '../projectDirection.js';
-import { readProjectDirection } from '../projectDirection.js';
+import { hasReadmeFrontMatter, readProjectDirection } from '../projectDirection.js';
 import { runAllWithConcurrencyLimit } from '../utils/concurrencyLimit.js';
 import { fsUtil } from '../utils/fsUtil.js';
 import { hasCloudflareDeployWorkflow, invokesWbDeploy } from './workflow.js';
@@ -27,51 +27,106 @@ interface DeployFacts {
 export const LANGUAGE_BOUND_TEXT_EXCEPTION =
   'except text whose language is part of what the code handles (e.g., UI strings, test inputs)';
 
-export async function generateAgentInstructions(rootConfig: PackageConfig, allConfigs: PackageConfig[]): Promise<void> {
-  return logger.functionIgnoringException('generateAgentInstructions', async () => {
+/** The owners' limit on the size of `AGENTS.md`, generated part and `AGENTS_EXTRA.md` together. */
+const AGENTS_MD_MAX_BYTES = 20_000;
+
+/** Returns false, after reporting the sizes, when the written `AGENTS.md` exceeds `AGENTS_MD_MAX_BYTES`. */
+export async function generateAgentInstructions(
+  rootConfig: PackageConfig,
+  allConfigs: PackageConfig[]
+): Promise<boolean> {
+  let fitsLimit = true;
+  await logger.functionIgnoringException('generateAgentInstructions', async () => {
     if (!rootConfig.isRoot) return;
 
-    const extraContent = await readAgentsExtraContent(rootConfig.dirPath);
-    const ownsCloudflareConfig = allConfigs.some((config) => config.doesContainCloudflareConfig);
-    const usesWbDeploy = ownsCloudflareConfig && (await hasWbDeployScript(allConfigs));
-    // Only claim the types are generated where they actually are: telling an agent to run
-    // `wb gen-code` where nothing is generated would send it after a file that never appears.
-    const deployFacts = {
-      ownsCloudflareConfig,
-      ownsGeneratedCfWorkerTypes: allConfigs.some((config) => generatesCfWorkerTypes(config)),
-      usesWbDeploy,
-    };
-    const codingStyle = generateAgentCodingStyle(rootConfig, allConfigs, await usesReactCompiler(allConfigs));
-
-    const agentsMdPath = path.resolve(rootConfig.dirPath, 'AGENTS.md');
-    const agentsMdContent = generateAgentInstruction(
-      rootConfig,
-      allConfigs,
-      deployFacts,
-      codingStyle,
-      await readProjectDirection(rootConfig.dirPath),
-      extraContent
-    );
+    const agentsMdContent = await buildAgentsMd(rootConfig, allConfigs);
     // Cursor reads AGENTS.md itself, and its CLI applies it alongside `.cursor/rules`, so the
     // former copy in `.cursor/rules/general.mdc` only duplicated these instructions.
     await runAllWithConcurrencyLimit([
-      () => fsUtil.generateFile(agentsMdPath, agentsMdContent),
+      () => fsUtil.generateFile(path.resolve(rootConfig.dirPath, 'AGENTS.md'), agentsMdContent),
       () => fsUtil.removeConfined(path.resolve(rootConfig.dirPath, 'CLAUDE.md')),
       () => fsUtil.removeConfined(path.resolve(rootConfig.dirPath, 'GEMINI.md')),
       () => fsUtil.removeConfined(path.resolve(rootConfig.dirPath, '.cursor/rules/general.mdc')),
     ]);
+    const totalBytes = Buffer.byteLength(agentsMdContent);
+    if (totalBytes <= AGENTS_MD_MAX_BYTES) return;
+
+    fitsLimit = false;
+    const extraBytes = Buffer.byteLength((await readAgentsExtraContent(rootConfig.dirPath)) ?? '');
+    console.error(
+      `${path.resolve(rootConfig.dirPath, 'AGENTS.md')} is ${totalBytes} bytes (generated part: ${totalBytes - extraBytes}, AGENTS_EXTRA.md: ${extraBytes}), over the limit of ${AGENTS_MD_MAX_BYTES}. Shorten AGENTS_EXTRA.md by at least ${totalBytes - AGENTS_MD_MAX_BYTES} bytes, e.g., by moving rules that only some tasks need into project skills under .agents/skills, and re-run wbfy.`
+    );
   });
+  return fitsLimit;
 }
 
-async function hasWbDeployScript(allConfigs: PackageConfig[]): Promise<boolean> {
-  for (const config of allConfigs) {
-    const scripts = config.packageJson?.scripts ?? {};
-    const deployScript = scripts['deploy'];
-    if (typeof deployScript === 'string' && (await invokesWbDeploy(deployScript, new Set(Object.keys(scripts))))) {
-      return true;
-    }
-  }
-  return false;
+/** The content of the root's `AGENTS.md`: the generated instructions followed by `AGENTS_EXTRA.md`. */
+export async function buildAgentsMd(rootConfig: PackageConfig, allConfigs: PackageConfig[]): Promise<string> {
+  const ownsCloudflareConfig = allConfigs.some((config) => config.doesContainCloudflareConfig);
+  // Only claim the types are generated where they actually are: telling an agent to run
+  // `wb gen-code` where nothing is generated would send it after a file that never appears.
+  const deployFacts = {
+    ownsCloudflareConfig,
+    ownsGeneratedCfWorkerTypes: allConfigs.some((config) => generatesCfWorkerTypes(config)),
+    usesWbDeploy: ownsCloudflareConfig && (await hasWbDeployScript(allConfigs)),
+  };
+  const codingStyle = generateAgentCodingStyle(rootConfig, allConfigs, await usesReactCompiler(allConfigs));
+  const direction = await readProjectDirection(rootConfig.dirPath);
+  const hasFrontMatter = await hasReadmeFrontMatter(rootConfig.dirPath);
+  const extraContent = await readAgentsExtraContent(rootConfig.dirPath);
+  const packageManager = 'bun';
+  const description = rootConfig.packageJson?.description;
+  const renderedDirection = renderProjectDirection(direction);
+  const coAuthorInstruction = rootConfig.isWillBoosterRepo
+    ? ` End the commit message with a blank line followed by \`${getWillBoosterCoAuthorTrailer('AGENT_NAME')}\`, replacing only \`AGENT_NAME\` with your agent name (e.g., \`Claude Code\`), the only AI attribution to add.`
+    : '';
+  const languageInstruction =
+    getDefaultProseLanguage(rootConfig) === 'Japanese'
+      ? `\n- Unless instructed otherwise, write issues, PR bodies, review comments, and documentation for people (README, \`docs/\`) in Japanese, and every other artifact (including commit messages, PR titles, identifiers, code comments, JSDoc, and agent instructions) in English, ${LANGUAGE_BOUND_TEXT_EXCEPTION}.`
+      : `\n- Write every artifact in English, ${LANGUAGE_BOUND_TEXT_EXCEPTION}.`;
+  const workspaceOption = allConfigs.length > 1 ? '; `-w packages/example` for a workspace' : '';
+  const projectName = rootConfig.packageJson?.name || path.basename(path.resolve(rootConfig.dirPath));
+  // wbfy generates the PR and issue templates in the same run, and their comments state the rest.
+  const baseContent = `
+## Project Information
+
+- Name: \`${projectName}\`${description ? `\n- Description: ${description}` : ''}
+- Package Manager: ${packageManager}${renderedDirection}
+- This codebase is yours: how it's built is your call, and you'll keep building on it; what it's for is set by ${renderedDirection ? 'the Project Information above and ' : ''}the requester.
+
+## General Instructions
+
+- If on \`main\`, create a new branch; otherwise work on the current branch.
+- Run \`git\` commands one at a time to avoid \`index.lock\` conflicts.${languageInstruction}
+${TEST_WRITING_RULES}
+- Investigate the root cause of an issue (including a test failure), e.g. via debug logs or screenshots, and fix it instead of working around it.
+- Before raising a concern, a conditional ("if X, ..."), or a question to the user, settle its premise yourself from the code, documentation, issues, and primary sources, and cite that evidence. Decide what those cannot settle (e.g., between readings of the requester's intent, between designs, or whether to file an issue; not a fact the task needs, such as a contracted value) yourself by ${renderedDirection ? 'the Project Information above and ' : ''}the request, without taking on work or permissions the task did not give you, and proceed: the requester reviews the decision afterwards, so state what you chose, the alternative you rejected, and how to reverse it in your final response and, when the decision shaped a PR's change, in a \`chosen\` line of its Requirements section.
+- Use any tool available, including logged-in CLIs (e.g., \`railway\`, \`cf\`). Ask the user only when you cannot proceed on your own (e.g., a login is required), and always before a hard-to-reverse action the user did not explicitly request on a deployed environment's resources you did not create in the task (e.g., deleting data, variables, volumes, or services).
+- After making changes, run locally only \`${packageManager} run verify\` (type checking and linting; up to 10 minutes) and the relevant tests (e.g., \`${packageManager} wb test test/unit/example.test.ts --grep 'case name'\`${workspaceOption}); leave the full suite (\`${packageManager} run verify-full\`; up to 1 hour) to the PR's CI, or run it locally if PR CI does not. Fix errors your change caused, including CI failures, until they pass; report a failure that also occurs on the base branch or comes from infrastructure, with its evidence, instead of working around it.
+  - Wait for a command to finish without restarting it, by completion notification or the longest permitted wait; no output does not mean it has stopped. Read the log file it names before rerunning. If the environment kills long-running commands, run them detached with a saved log and exit status.
+  - \`verify\` prints \`code-gauge\` violations without failing; follow the handling instructions printed after them.
+- Once verified, commit and push to the current branch, and create a PR via \`gh\` if none exists for the branch, unless the user asked only for an investigation, an experiment, or a local change. Use Conventional Commits and create new commits instead of amending.${coAuthorInstruction}
+${GENERATED_TEMPLATE_PULL_REQUEST_BODY_RULES}
+${GENERATED_TEMPLATE_ISSUE_RULES}
+- In explanatory text (commit messages, PR bodies, documentation, code comments, etc.) other than the PR body's Requirements section, the front matter of \`README.md\`, and files that record history by design (e.g., a changelog), describe only the current implementation: name only identifiers, features, and concepts you confirm exist in the final diff or the current codebase, and mention a past state only where needed to understand the current design or when explicitly asked. Delete or rewrite such text that no longer matches, even in files you are not otherwise changing.
+- Use heredoc for multi-line command input (e.g., \`git commit -F -\`, \`gh pr create --body-file -\`).
+- Put temporary files in \`.tmp\`; use \`/tmp\` only for files that must live outside the repo.
+- Before finishing, without asking, delete every temporary file, backup, and external resource (e.g., databases, deployed Workers, branches) you created for experiments or verification, after recording findings worth keeping in your final response or a file you keep. Keep one only when a next step the user requested needs it or it holds the only copy of pre-task data the task was not meant to discard (e.g., a backup a tool kept because restoring it conflicted), and then state in your final response why and the command that deletes it.
+- \`AGENTS.md\` and \`.gemini/styleguide.md\` are generated by \`wbfy\`: edit agent instructions only in \`AGENTS_EXTRA.md\`, and ${hasFrontMatter ? "the project's purpose, goals, non-goals, and milestones only in the front matter of `README.md`, following the comment at its top." : `the following only in the YAML front matter of \`README.md\`, from what the project's owners have stated, never inferred from the code: \`purpose\` (text: whose situation the project exists to change, and how), \`goals\` (list: the conditions under which the purpose is realized, highest priority first), \`nonGoals\` (list: what is deliberately left out), and \`milestones\` (list: the checkpoints on the way to the goals, each a capability to ship or a business result to reach that can be decided as reached or not, as a target without its current value, in the order to reach them). Each list holds at most five items.${rootConfig.isPublicRepo ? ' This repository is public: write there only what may be public.' : ''}`}${generateStackInstructions(rootConfig, allConfigs, deployFacts, packageManager)}
+
+${codingStyle}
+`
+    .replaceAll(/\.\n\n+-/g, '.\n-')
+    .replaceAll(/\n{3,}/g, '\n\n')
+    .trim();
+
+  const hasNewSection = extraContent?.trim().startsWith('#');
+  const normalizedExtraContent = extraContent
+    ? hasNewSection
+      ? '\n\n' + extraContent.trim()
+      : '\n' + extraContent
+    : '';
+  return baseContent + normalizedExtraContent;
 }
 
 const agentsExtraContentCache = new Map<string, string | undefined>();
@@ -89,86 +144,29 @@ export async function readAgentsExtraContent(rootDirPath: string): Promise<strin
   return agentsExtraContentCache.get(agentsExtraPath);
 }
 
-function generateAgentInstruction(
-  rootConfig: PackageConfig,
-  allConfigs: PackageConfig[],
-  deployFacts: DeployFacts,
-  codingStyle: string,
-  direction: ProjectDirection,
-  extraContent?: string
-): string {
-  const packageManager = 'bun';
-  const description = rootConfig.packageJson?.description;
-  const renderedDirection = renderProjectDirection(direction);
-  const publicDirectionInstruction = rootConfig.isPublicRepo
-    ? ' This repository is public: write there only what may be public.'
-    : '';
-  const goalsInstruction = direction.goals?.length
-    ? '\n- Use `Goals` under Project Information to choose between alternatives, an earlier goal outweighing a later one; they never widen what a task requests.'
-    : '';
-  const milestonesInstruction = direction.milestones?.length
-    ? '\n- `Milestones` under Project Information are not yet reached: never present one as an existing feature or an achieved result (e.g., in announcements), implement one only when a task requests it, and delete it from `README.md` once it is reached.'
-    : '';
-  const coAuthorInstruction = rootConfig.isWillBoosterRepo
-    ? `\n  - End your commit message with a blank line followed by \`${getWillBoosterCoAuthorTrailer('AGENT_NAME')}\`, replacing only \`AGENT_NAME\` with your agent name (e.g., \`Claude Code\`), the only AI attribution to add.`
-    : '';
-  // wbfy generates the PR and issue templates in the same run, so the rules omit what those templates state.
-  const prTemplateInstruction = `\n${GENERATED_TEMPLATE_PULL_REQUEST_BODY_RULES.replaceAll(/^/gm, '  ')}`;
-  const languageInstruction =
-    getDefaultProseLanguage(rootConfig) === 'Japanese'
-      ? `\n- Unless instructed otherwise, write issues, PR bodies, review comments, and documentation for people (README, \`docs/\`) in Japanese, and every other artifact (including commit messages, PR titles, identifiers, code comments, JSDoc, and agent instructions) in English, ${LANGUAGE_BOUND_TEXT_EXCEPTION}.`
-      : `\n- Write every artifact in English, ${LANGUAGE_BOUND_TEXT_EXCEPTION}.`;
-  const workspaceOption = allConfigs.length > 1 ? '; use `-w packages/example` for a workspace' : '';
-  const projectName = rootConfig.packageJson?.name || path.basename(path.resolve(rootConfig.dirPath));
-  const baseContent = `
-## Project Information
-
-- Name: \`${projectName}\`${description ? `\n- Description: ${description}` : ''}
-- Package Manager: ${packageManager}${renderedDirection}
-- This codebase is yours: how it's built is your call, and you'll keep building on it; what it's for is set by ${renderedDirection ? 'the Project Information above and ' : ''}the requester.
-
-## General Instructions
-
-- If on \`main\`, create a new branch; otherwise work on the current branch.
-- Run \`git\` commands one at a time to avoid \`index.lock\` conflicts.${languageInstruction}
-${TEST_WRITING_RULES}
-- When fixing issues (including test failures), investigate the root cause first (e.g., via debug logs or screenshots) and fix it instead of applying workarounds.
-- Before raising a concern, a conditional ("if X, ..."), or a question to the user, settle its premise yourself from the code, documentation, issues, and primary sources, and cite that evidence. Make a choice those cannot settle (e.g., between readings of the requester's intent, between designs, or whether to file an issue; not a fact the task needs, such as a contracted value) yourself, by ${renderedDirection ? 'the Project Information above and ' : ''}the request and without taking on work or permissions the task did not give you, and proceed: the requester may not be there to answer and reviews the decision afterwards, so state what you chose, the alternative you rejected, and how to reverse it in your final response and, when the decision shaped a PR's change, in a \`chosen\` line of its Requirements section.
-- Use any tool available in the development environment, including CLIs already logged in (e.g., \`railway\`, \`cf\`). Ask the user only when you cannot proceed on your own (e.g., a login is required), and always before a hard-to-reverse action the user did not explicitly request on a deployed environment's resources you did not create in the task (e.g., deleting data, variables, volumes, or services).
-- After making changes, run locally only \`${packageManager} run verify\` (type checking and linting; up to 10 minutes) and the relevant tests; leave the full suite (\`${packageManager} run verify-full\`; up to 1 hour) to the PR's CI, or run it locally if PR CI does not. Fix errors your change caused, including CI failures, and re-run until they pass. Report a failure that also occurs on the base branch or comes from infrastructure, with its evidence, instead of working around it.
-  - Run relevant tests with \`${packageManager} wb test test/unit/example.test.ts --grep 'case name'\` (omit \`--grep\` for the whole file${workspaceOption}). \`${packageManager} wb verify --full <test-path> --grep 'case name'\` combines verification with selected tests.
-  - Wait for it to finish without restarting it: prefer completion notifications, otherwise the longest permitted wait; no output does not mean it has stopped. If the displayed excerpt is insufficient, read the indicated log file before rerunning. If the environment kills long-running commands, run them detached with a saved log and exit status.
-  - \`verify\` prints \`code-gauge\` violations without failing; follow the handling instructions printed after them.
-- Once verified, commit and push to the current branch, and create a PR via \`gh\` if none exists for the branch, unless the user asked only for an investigation, an experiment, or a local change.
-  - Use the Conventional Commits format.${coAuthorInstruction}
-  - Create new commits instead of amending.${prTemplateInstruction}
-${GENERATED_TEMPLATE_ISSUE_RULES}
-- In explanatory text (commit messages, PR bodies, documentation, code comments, etc.) other than the PR body's Requirements section, the front matter of \`README.md\`, and files that record history by design (e.g., a changelog), describe only the current implementation: name only identifiers, features, and concepts you confirm exist in the final diff or the current codebase, and mention a past state only where needed to understand the current design or when explicitly asked. Delete or rewrite such documentation and comments that no longer match the current implementation, even in files you are not otherwise changing.
-- Use heredoc for multi-line command input (e.g., \`git commit -F -\`, \`gh pr create --body-file -\`).
-- Put temporary files in \`.tmp\`; use \`/tmp\` only for files that must live outside the repo.
-- Before finishing, without asking, delete every temporary file, backup, and external resource (e.g., databases, deployed Workers, branches) you created during the task for experiments or verification, after recording findings worth keeping in your final response or a file you keep. Keep an item only when a next step the user requested needs it or it holds the only copy of pre-task data the task was not meant to discard (e.g., a backup a tool kept because restoring it conflicted), and then state in your final response why and the command that deletes it.
-- \`AGENTS.md\` and \`.gemini/styleguide.md\` are generated by \`wbfy\`; edit agent instructions only in \`AGENTS_EXTRA.md\`, and the following only in the YAML front matter of \`README.md\`, from what the project's owners have stated, never inferred from the code: \`purpose\` (text: whose situation the project exists to change, and how), \`goals\` (list: the conditions under which the purpose is realized, highest priority first), \`nonGoals\` (list: what is deliberately left out), and \`milestones\` (list: the checkpoints on the way to the goals, each a capability to ship or a business result to reach that can be decided as reached or not, as a target without its current value, in the order to reach them). Each list holds at most five items.${publicDirectionInstruction}${goalsInstruction}${milestonesInstruction}${generateStackInstructions(rootConfig, allConfigs, deployFacts, packageManager)}
-
-${codingStyle}
-`
-    .replaceAll(/\.\n\n+-/g, '.\n-')
-    .replaceAll(/\n{3,}/g, '\n\n')
-    .trim();
-
-  const hasNewSection = extraContent?.trim().startsWith('#');
-  const normalizedExtraContent = extraContent
-    ? hasNewSection
-      ? '\n\n' + extraContent.trim()
-      : '\n' + extraContent
-    : '';
-  return baseContent + normalizedExtraContent;
+async function hasWbDeployScript(allConfigs: PackageConfig[]): Promise<boolean> {
+  for (const config of allConfigs) {
+    const scripts = config.packageJson?.scripts ?? {};
+    const deployScript = scripts['deploy'];
+    if (typeof deployScript === 'string' && (await invokesWbDeploy(deployScript, new Set(Object.keys(scripts))))) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function renderProjectDirection({ purpose, goals, nonGoals, milestones }: ProjectDirection): string {
-  const lists = Object.entries({ Goals: goals, 'Non-goals': nonGoals, Milestones: milestones }).map(([label, items]) =>
-    items?.length ? `\n- ${label}:\n${items.map((item) => `  - ${toSingleLine(item)}`).join('\n')}` : ''
-  );
-  return `${purpose ? `\n- Purpose: ${toSingleLine(purpose)}` : ''}${lists.join('')}`;
+  const renderedGoals = goals?.length
+    ? `\n- Goals (an earlier goal outweighs a later one when choosing between alternatives; goals never widen what a task requests):\n${goals.map((goal) => `  - ${toSingleLine(goal)}`).join('\n')}`
+    : '';
+  // Non-goals and milestones stay in README.md, which an agent reads only when they bear on its task.
+  const otherLists = [nonGoals?.length ? 'non-goals' : '', milestones?.length ? 'milestones' : '']
+    .filter(Boolean)
+    .join(' and ');
+  const otherListsPointer = otherLists
+    ? `\n- The front matter of \`README.md\` also lists ${otherLists}: read them before deciding what is in scope and before writing about what the project does or has achieved.${milestones?.length ? ' Milestones are not yet reached: never present one as an existing feature or an achieved result (e.g., in announcements), and implement one only when a task requests it.' : ''}`
+    : '';
+  return `${purpose ? `\n- Purpose: ${toSingleLine(purpose)}` : ''}${renderedGoals}${otherListsPointer}`;
 }
 
 function toSingleLine(text: string): string {
@@ -300,14 +298,11 @@ export function generateAgentCodingStyle(
   return `
 ## Coding Style
 
-- Use camelCase file names for JavaScript/TypeScript (PascalCase for React components).
 - In code your change touches, eliminate redundancy without changing behavior.
-- Design modules and directories with high cohesion and low coupling; split large modules when needed.
 - Place calling functions above the functions they call (top-down order), including functions assigned to a const unless referenced during module evaluation; place other variable and type declarations above their usage.
 ${commentInstruction}
 - Never explain how WillBooster's in-house tools (e.g., \`wb\`, \`wbfy\`) work in code comments or documents outside the tool's own package, except in instructions for AI agents (e.g., do not note that \`PORT\` is unset because \`wb\` picks a free port).
 - If lint errors or warnings cannot be fixed, use ignore comments with reasons (e.g., \`// oxlint-disable-next-line <rule> -- <reason>\`).
-- Prefer \`undefined\` over \`null\` unless required by APIs or libraries.
 - Validate JavaScript objects (e.g., parsed JSON, API responses) with \`zod\` whenever possible instead of hand-written checks or type assertions.
 - Read structured text (e.g., JSON, YAML, TOML, Markdown, HTML, shell scripts) with a built-in or well-established parser, never with regular expressions or character scanning over its syntax; to edit it while keeping comments and formatting, locate the affected nodes or insertion points with a parser that reports source ranges (or use its editing API) and patch only that text.
 ${

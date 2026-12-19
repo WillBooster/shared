@@ -1,12 +1,20 @@
 /**
  * A section of a PR or issue body: its heading and what the section must state. `requirement`
  * starts lowercase and ends without punctuation, so that it reads both as a placeholder sentence
- * (capitalized, with a period appended) and as a checklist clause after the heading.
+ * (capitalized, with a period appended) and as a checklist clause after the heading. `guidance`
+ * holds whole sentences that only the template's placeholder comment adds after the requirement.
  */
 export interface TemplateSection {
   readonly heading: string;
   readonly requirement: string;
+  readonly guidance?: string;
 }
+
+const REQUIREMENTS_SOURCE_RULES = `Take the Requirements section's requested lines from the requester's instructions (issue, PR messages, requesting conversation) in their terms, each a statement this PR's merged diff and behavior decide; follow, but never record, instructions on doing the work (e.g., which or how many PRs to open, which workflow to run). Never infer a requirement from the diff: if none states the request, write \`required: not recorded — ask the requester\` as the only request-derived line (besides \`required\` lines for existing contracts) and say so in Notes. Never drop or weaken a \`required\` line to fit the diff: keep an unsatisfied one and say so in Notes.`;
+
+const REQUIREMENTS_UPDATE_RULE_PREFIX = 'When updating a Requirements section, ';
+
+const REQUIREMENTS_UPDATE_DETAILS = `never mark when a line was added (e.g., "(added)"), and without instructions, keep requester-derived lines unchanged. In Notes, state in one sentence a change of direction needed to understand the current design. Write afresh a section that merely describes the implementation or holds only the placeholder or a \`required: not recorded\` line.`;
 
 /** Sections of a pull request body, in the order they appear in the PR template. */
 export const PULL_REQUEST_SECTIONS: readonly TemplateSection[] = [
@@ -18,6 +26,7 @@ export const PULL_REQUEST_SECTIONS: readonly TemplateSection[] = [
     heading: 'Requirements',
     requirement:
       "the requirements in force now, one per line, each marked `required` (asked for by the requester, or an existing contract callers depend on) or `chosen` (the implementer's own decision with the reason that decided it, which a simpler design may replace), in the requester's terms; when the instruction or decision behind a line changes, rewrite or remove that line in place instead of adding one beside it",
+    guidance: `${REQUIREMENTS_SOURCE_RULES} ${REQUIREMENTS_UPDATE_RULE_PREFIX}${REQUIREMENTS_UPDATE_DETAILS}`,
   },
   {
     heading: 'Customer Summary',
@@ -44,12 +53,6 @@ const PULL_REQUEST_TEMPLATE_RULE_PREFIX =
 
 const ISSUE_CLOSING_RULE = '- Start the body with `Close #<n>` only when the PR resolves an existing issue.';
 
-const REQUIREMENTS_SOURCE_RULES = `- Take the Requirements section's requested lines from the requester's instructions (issue, PR messages, requesting conversation) in their terms, each a statement this PR's merged diff and behavior decide; follow, but never record, instructions on doing the work (e.g., which or how many PRs to open, which workflow to run). Never infer a requirement from the diff: if none states the request, write \`required: not recorded — ask the requester\` as the only request-derived line (besides \`required\` lines for existing contracts) and say so in Notes. Never drop or weaken a \`required\` line to fit the diff: keep an unsatisfied one and say so in Notes.`;
-
-const REQUIREMENTS_UPDATE_RULE_PREFIX = '- When updating a Requirements section, ';
-
-const REQUIREMENTS_UPDATE_DETAILS = `never mark when a line was added (e.g., "(added)"), and without instructions, keep requester-derived lines unchanged. In Notes, state in one sentence a change of direction needed to understand the current design. Write afresh a section that merely describes the implementation or holds only the placeholder or a \`required: not recorded\` line.`;
-
 /**
  * How a tool that writes or rewrites a PR body fills the Requirements section of
  * `PULL_REQUEST_SECTIONS`, as markdown bullets for an agent's instructions. Skills that draft PR
@@ -57,8 +60,8 @@ const REQUIREMENTS_UPDATE_DETAILS = `never mark when a line was added (e.g., "(a
  * section as the boundary a fix must keep never disagree on what a line means.
  */
 export const PULL_REQUEST_REQUIREMENTS_RULES = `- Requirements section: one line per requirement in force now, each marked \`required\` (asked for, or an existing contract callers depend on) or \`chosen\` (your own decision with the reason that decided it, which a simpler design may replace), placed where the template puts it; when the template has no such heading, right after the issue-closing line, or at the top of the body when there is none.
-${REQUIREMENTS_SOURCE_RULES}
-${REQUIREMENTS_UPDATE_RULE_PREFIX}keep each line until the requester overrides or withdraws the instruction behind it or the decision behind it changes, then rewrite or remove that line in place instead of adding one beside it; ${REQUIREMENTS_UPDATE_DETAILS}`;
+- ${REQUIREMENTS_SOURCE_RULES}
+- ${REQUIREMENTS_UPDATE_RULE_PREFIX}keep each line until the requester overrides or withdraws the instruction behind it or the decision behind it changes, then rewrite or remove that line in place instead of adding one beside it; ${REQUIREMENTS_UPDATE_DETAILS}`;
 
 /**
  * The complete rules for writing a PR body, as markdown bullets for an agent's instructions. Stated
@@ -71,14 +74,11 @@ ${PULL_REQUEST_REQUIREMENTS_RULES}`;
 
 /**
  * `PULL_REQUEST_BODY_RULES` for a repository whose PR template wbfy generates from
- * `PULL_REQUEST_SECTIONS`: that template's comments state the section lengths, the deletion of the
- * comments and an empty Notes section, and the Requirements marks and their in-place rewriting, and
- * it always has a Requirements heading, so only what the template does not state remains.
+ * `PULL_REQUEST_SECTIONS`: that template's comments state everything else, including the
+ * issue-closing line and the Requirements rules, so only the pointer to the template remains.
  */
-export const GENERATED_TEMPLATE_PULL_REQUEST_BODY_RULES = `${PULL_REQUEST_TEMPLATE_RULE_PREFIX} and follow its comments.
-${ISSUE_CLOSING_RULE}
-${REQUIREMENTS_SOURCE_RULES}
-${REQUIREMENTS_UPDATE_RULE_PREFIX}${REQUIREMENTS_UPDATE_DETAILS}`;
+export const GENERATED_TEMPLATE_PULL_REQUEST_BODY_RULES =
+  "- Base every PR body, also when updating one, on `.github/pull_request_template.md`, even when a skill or workflow supplies its own skeleton: keep the template's headings in order and follow its comments.";
 
 /**
  * How a tool that creates an issue derives it from the repository's issue templates, as markdown
@@ -92,10 +92,11 @@ export const ISSUE_TEMPLATE_RULES = `- Follow the closest template under \`.gith
 
 /**
  * `ISSUE_TEMPLATE_RULES` as one bullet for a repository whose issue templates wbfy generates: each
- * template's front matter (`about`) says which issues it fits.
+ * template's front matter (`about`) says which issues it fits, and its comments state the title
+ * and body rules.
  */
 export const GENERATED_TEMPLATE_ISSUE_RULES =
-  "- When creating an issue, follow the closest template under `.github/ISSUE_TEMPLATE/` (none for a question or note that fits no template), title it with the Conventional Commits prefix that fits the change, and submit only the content below the template's front matter as the body.";
+  '- Base each issue on the closest template under `.github/ISSUE_TEMPLATE/` (none for a question or note that fits no template) and follow its comments.';
 
 /** Sections of a bug report, in the order they appear in the issue template. */
 export const BUG_ISSUE_SECTIONS: readonly TemplateSection[] = [
@@ -154,12 +155,12 @@ export function renderSectionChecklist(sections: readonly TemplateSection[]): st
   return sections.map((section) => `- **${section.heading}**: ${section.requirement}`).join('\n');
 }
 
-/** Renders sections as markdown headings, each followed by its requirement as a placeholder comment. */
+/** Renders sections as markdown headings, each followed by its requirement and guidance as a placeholder comment. */
 export function renderSectionTemplate(sections: readonly TemplateSection[]): string {
   return sections
     .map(
       (section) =>
-        `## ${section.heading}\n\n<!-- ${section.requirement.charAt(0).toUpperCase()}${section.requirement.slice(1)}. -->`
+        `## ${section.heading}\n\n<!-- ${section.requirement.charAt(0).toUpperCase()}${section.requirement.slice(1)}.${section.guidance ? ` ${section.guidance}` : ''} -->`
     )
     .join('\n\n');
 }

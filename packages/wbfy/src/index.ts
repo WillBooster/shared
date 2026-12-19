@@ -309,14 +309,14 @@ async function willboosterifyRepository(rootDirPath: string, skipDeps: boolean):
   await generateRepositoryLevelFiles(rootConfig, allPackageConfigs);
   // After the workflow generator (and its pooled writes) so the instruction files describe the
   // finalized workflow files instead of lagging one run behind.
-  await generateAgentInstructions(rootConfig, allPackageConfigs);
+  const agentsMdFitsLimit = await generateAgentInstructions(rootConfig, allPackageConfigs);
   await generatePackageLevelFiles(rootConfig, allPackageConfigs, skipDeps);
   // Run after every pooled generator write so normalization cannot overwrite a concurrent
   // update, and before cleanup so formatter metadata caches observe the changed files.
   await renormalizeTrackedTextFiles(rootDirPath);
   const isBunLockUpToDate = await refreshAndNormalizeBunLock(rootDirPath);
   await spawnAndReturnStatus('bun', ['cleanup'], rootDirPath);
-  return isBunLockUpToDate;
+  return isBunLockUpToDate && agentsMdFitsLimit;
 }
 
 async function setUpMiseTools(config: PackageConfig, rustVersion: string | undefined): Promise<boolean> {

@@ -15,11 +15,14 @@ import type { PackageConfig } from '../packageConfig.js';
 import { runAllWithConcurrencyLimit } from '../utils/concurrencyLimit.js';
 import { fsUtil } from '../utils/fsUtil.js';
 
+const ISSUE_SUBMISSION_NOTE =
+  'Title the issue with the Conventional Commits prefix that fits the change, and submit only the content below the front matter as the body.';
+
 const generateTemplates = (prLanguageNote: string, issueLanguageNote: string): Record<string, string> => ({
   'pull_request_template.md': `
 Close #<IssueNumber>
 
-<!-- Write for a reviewer who has not followed the work.${prLanguageNote} Scale each section to the change, from a sentence to numbered subsections, and delete these comments. -->
+<!-- Keep the Close line only when this PR resolves an existing issue. Write for a reviewer who has not followed the work.${prLanguageNote} Scale each section to the change, from a sentence to numbered subsections, and delete these comments. -->
 
 ${renderSectionTemplate(PULL_REQUEST_SECTIONS)}
 `.trim(),
@@ -30,7 +33,7 @@ about: Something behaves wrongly
 title: 'fix: '
 ---
 
-<!-- Keep Problem and Proposal; delete Evidence or Impact when they add nothing.${issueLanguageNote} Delete these comments. -->
+<!-- ${ISSUE_SUBMISSION_NOTE} Keep Problem and Proposal; delete Evidence or Impact when they add nothing.${issueLanguageNote} Delete these comments. -->
 
 ${renderSectionTemplate(BUG_ISSUE_SECTIONS)}
 `.trim(),
@@ -41,7 +44,7 @@ about: Propose a change that a third party could implement without asking a ques
 title: 'feat: '
 ---
 
-<!-- Keep the first three sections for any change and add the others as the change grows; a large change fills all of them (spec-booster reviews against this list).${issueLanguageNote} Delete these comments. -->
+<!-- ${ISSUE_SUBMISSION_NOTE} Keep the first three sections for any change and add the others as the change grows; a large change fills all of them (spec-booster reviews against this list).${issueLanguageNote} Delete these comments. -->
 
 ${renderSectionTemplate(CHANGE_ISSUE_SECTIONS)}
 `.trim(),

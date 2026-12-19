@@ -99,7 +99,7 @@ test('describes wb deploy only when the package script invokes it', async () => 
   }
 });
 
-test('lists the purpose, goals, non-goals, and milestones of the README front matter under Project Information', async () => {
+test('lists the purpose and goals of the README front matter under Project Information and points to its other lists', async () => {
   const tempRootPath = path.join(process.cwd(), '.tmp');
   await fs.promises.mkdir(tempRootPath, { recursive: true });
   const dirPath = await fs.promises.mkdtemp(path.join(tempRootPath, 'project-direction-'));
@@ -132,13 +132,10 @@ nonGoals:
     expect(await fs.promises.readFile(path.join(dirPath, 'AGENTS.md'), 'utf8')).toContain(
       `- Package Manager: bun
 - Purpose: Anyone can learn English in a short time.
-- Goals:
+- Goals (an earlier goal outweighs a later one when choosing between alternatives; goals never widen what a task requests):
   - Learners finish a lesson in five minutes
   - Lessons adapt to each learner
-- Non-goals:
-  - Teaching other languages
-- Milestones:
-  - 10,000 users
+- The front matter of \`README.md\` also lists non-goals and milestones: read them before deciding what is in scope and before writing about what the project does or has achieved. Milestones are not yet reached: never present one as an existing feature or an achieved result (e.g., in announcements), and implement one only when a task requests it.
 - This codebase is yours: how it's built is your call, and you'll keep building on it; what it's for is set by the Project Information above and the requester.
 
 ## General Instructions`
@@ -170,7 +167,7 @@ test.each([
 
     const content = await fs.promises.readFile(path.join(dirPath, 'AGENTS.md'), 'utf8');
     expect(content).toContain('- Package Manager: bun\n- This codebase is yours');
-    expect(content).not.toContain('under Project Information');
+    expect(content).not.toContain('Goals (');
   } finally {
     fsUtil.setRootDirPath(undefined);
     await fs.promises.rm(dirPath, { force: true, recursive: true });
