@@ -3,7 +3,7 @@ purpose: Every WillBooster repository stays on the organization's current conven
 goals:
   - Applying `wbfy` to a repository leaves nothing to fix by hand.
   - Applying `wbfy` again changes nothing.
-  - The agent instructions `wbfy` generates are all the guidance an AI agent needs to work in the repository.
+  - The agent instructions `wbfy` generates state everything an AI agent would not do as expected in the repository without being told, and nothing else.
 nonGoals:
   - Supporting repositories outside the WillBooster organizations (WillBooster, WillBoosterLab, and reviewfixloop) beyond best effort.
   - Accepting hand-written, legacy, or third-party variants of the files `wbfy` generates.
