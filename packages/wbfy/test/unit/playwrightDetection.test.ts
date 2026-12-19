@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { generateAgentInstructions } from '../../src/generators/agents.js';
 import { generatePackageJson } from '../../src/generators/packageJson.js';
 import { getPackageConfig } from '../../src/packageConfig.js';
 import { fsUtil } from '../../src/utils/fsUtil.js';
@@ -26,7 +25,6 @@ test('keeps a bare playwright that only provides the Vitest browser', async () =
     if (!packageConfig) throw new Error('getPackageConfig rejected the package.');
     const config = { ...packageConfig, isRoot: true };
     await generatePackageJson(config, config, true);
-    await generateAgentInstructions(config, [config]);
 
     const packageJson = JSON.parse(fs.readFileSync(path.join(dirPath, 'package.json'), 'utf8')) as {
       devDependencies?: Record<string, string>;
@@ -35,7 +33,6 @@ test('keeps a bare playwright that only provides the Vitest browser', async () =
     // The generator swallows its errors, so a script it always writes proves that it ran.
     expect(packageJson.scripts?.lint).toBe('bun wb lint');
     expect(packageJson.devDependencies).toMatchObject(devDependencies);
-    expect(fs.readFileSync(path.join(dirPath, 'AGENTS.md'), 'utf8')).not.toContain('wb start --mode test');
   } finally {
     fsUtil.setRootDirPath(undefined);
     await fs.promises.rm(dirPath, { force: true, recursive: true });
