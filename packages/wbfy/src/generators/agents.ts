@@ -236,7 +236,7 @@ function containsComponents(config: PackageConfig): boolean {
   return fg.globSync('{app,src}/**/*.{jsx,tsx}', { cwd: config.dirPath }).length > 0;
 }
 
-export function generateAgentCodingStyle(rootConfig: PackageConfig, allConfigs: PackageConfig[]): string {
+function generateAgentCodingStyle(rootConfig: PackageConfig, allConfigs: PackageConfig[]): string {
   // Tauri desktop apps ship Windows builds, and the boundary between app code and shared code is
   // too fuzzy to scope the macOS/Linux-only rule per package, so such repositories target all
   // three OSes instead.
