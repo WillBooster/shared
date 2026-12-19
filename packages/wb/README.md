@@ -293,9 +293,10 @@ violations after the recap: the totals per level, how many are in code changed s
 with `origin/HEAD`, and at most 10 violations and directive errors: those in the changed code first,
 then the rest, each group with the share of test code first whatever its level, then its errors,
 then its directive errors, then its warnings. A branch's share of test code asks to keep a test the
-change adds only when the project's test rule justifies it and to delete or merge the others;
+change adds only when the test rule justifies it and to delete or merge the others;
 elsewhere it states the test NCSS above the strictest limit and asks to review the tests against
-that rule. A limit milder than its line's level names its own, as in
+that rule. Any report with a share of test code ends with that rule (`TEST_WRITING_RULES` of
+`@willbooster/shared-lib`). A limit milder than its line's level names its own, as in
 `error: ... function cognitive complexity 56 (max 30; largest parts L12-31 19, L33-40 isLegacy 8), function ncss 41 (warning max 30)`,
 where the largest parts are the lines adding the most to the cognitive complexity. After the
 violations come the instructions for handling them. The step never fails verification.
