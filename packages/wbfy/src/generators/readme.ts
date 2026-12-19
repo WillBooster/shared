@@ -6,7 +6,6 @@ import { fromMarkdown } from 'mdast-util-from-markdown';
 
 import { logger } from '../logger.js';
 import type { PackageConfig } from '../packageConfig.js';
-import { writeProjectDirectionComment } from '../projectDirection.js';
 import { runWithConcurrencyLimit } from '../utils/concurrencyLimit.js';
 import { matchFrontMatter } from '../utils/frontMatter.js';
 import { fsUtil } from '../utils/fsUtil.js';
@@ -91,7 +90,7 @@ export async function generateReadme(config: PackageConfig): Promise<void> {
     // The block is written in one pass from the badges wbfy manages right now. A badge that is no
     // longer wanted — a superseded version, or one whose workflow is gone — simply is not in the
     // list, so nothing has to remove it.
-    newContent = writeProjectDirectionComment(writeBadgeBlock(newContent, badges), config.isPublicRepo);
+    newContent = writeBadgeBlock(newContent, badges);
 
     await runWithConcurrencyLimit(() => fsUtil.generateFile(filePath, newContent, getLineEnding(newContent)));
   });

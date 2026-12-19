@@ -5,7 +5,6 @@ import path from 'node:path';
 
 import { generateReadme, readAppliedWbfyVersionLabel, writeBadgeBlock } from '../../src/generators/readme.js';
 import { getPackageConfig } from '../../src/packageConfig.js';
-import { readProjectDirection } from '../../src/projectDirection.js';
 import { fsUtil } from '../../src/utils/fsUtil.js';
 import * as version from '../../src/utils/version.js';
 import { createConfig } from '../helpers/testConfig.js';
@@ -150,6 +149,11 @@ test.each([
     name: 'content that does not open with a title',
     input: '```md\n# Example\n```\n\n# Project\n\nDescription.\n',
     expected: `${badgeOf('1.2.3')}\n\n\`\`\`md\n# Example\n\`\`\`\n\n# Project\n\nDescription.\n`,
+  },
+  {
+    name: 'front matter before the title',
+    input: '---\ntitle: Project\n---\n\n# Project\n\nDescription.\n',
+    expected: `---\ntitle: Project\n---\n\n# Project\n\n${badgeOf('1.2.3')}\n\nDescription.\n`,
   },
   {
     name: 'no title at all',
@@ -371,27 +375,6 @@ test('separates front matter ending at EOF from the badge block', async () => {
   });
 });
 
-test('defines the front matter keys in a comment without changing their values', async () => {
-  await withTempDir(async (dirPath) => {
-    const values = `purpose: >
-  Anyone can learn
-  quickly.
-goals:
-  - Fast lessons # keep this comment
-nonGoals: []
-`;
-    fs.writeFileSync(path.resolve(dirPath, 'README.md'), `---\n# An outdated comment\n\n${values}---\n\n# example\n`);
-    const before = await readProjectDirection(dirPath);
-
-    const content = await runGenerateReadme(dirPath, '1.2.3', { isPublicRepo: true });
-    expect(content).toStartWith('---\n# Maintained by wbfy.');
-    expect(content).toContain(`# This repository is public: write here only what may be public.\n${values}---\n`);
-    expect(content).not.toContain('outdated');
-    expect(await readProjectDirection(dirPath)).toEqual(before);
-    expect(await runGenerateReadme(dirPath, '1.2.3', { isPublicRepo: true })).toBe(content);
-  });
-});
-
 // mdast reports a node's offset AFTER CommonMark's optional one-to-three-space indentation, so
 // slicing from it would silently reindent content this generator promises to copy verbatim.
 // Asserted on writeBadgeBlock directly: generateFile separately trims the file's leading whitespace,
@@ -405,12 +388,6 @@ test.each([
   for (const line of input.split('\n').filter((candidate) => candidate.trim())) {
     expect(result).toContain(line);
   }
-});
-
-test('places the badge block below front matter before the title', () => {
-  expect(writeBadgeBlock('---\ntitle: Project\n---\n\n# Project\n\nDescription.\n', [badgeOf('1.2.3')])).toBe(
-    `---\ntitle: Project\n---\n\n# Project\n\n${badgeOf('1.2.3')}\n\nDescription.\n`
-  );
 });
 
 // A title-less README's leading block is the badge block itself, not something to skip past.

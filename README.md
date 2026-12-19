@@ -1,11 +1,4 @@
 ---
-# Maintained by wbfy. Write these keys only from what the project's owners have stated, never inferred from the code:
-# - purpose (text): whose situation the project exists to change, and how
-# - goals (list): the conditions under which the purpose is realized, highest priority first
-# - nonGoals (list): what is deliberately left out
-# - milestones (list): the checkpoints on the way to the goals, each a capability to ship or a business result to reach that can be decided as reached or not, as a target without its current value, in the order to reach them; delete a milestone once it is reached
-# Each list holds at most five items.
-# This repository is public: write here only what may be public.
 purpose: People and AI agents work on any WillBooster repository without learning it first, because every repository follows the same conventions, runs the same commands, and shares the same code.
 goals:
   - An AI agent develops, verifies, and releases in any WillBooster repository without repository-specific guidance from a person.
