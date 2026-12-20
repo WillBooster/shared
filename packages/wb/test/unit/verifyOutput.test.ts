@@ -486,9 +486,11 @@ test('large stream', () => {
 }, 60_000);
 
 async function createFixture(scripts: Record<string, string> = {}, workspaces?: string[]): Promise<string> {
-  const tmp = path.resolve('.tmp');
+  // Project.rootDirPath treats a package two levels up as the workspace root. Inheriting
+  // wb's lint config would subject Bun's config loader to the log test's file-size limit.
+  const tmp = path.resolve('.tmp', 'verify-output');
   await fs.mkdir(tmp, { recursive: true });
-  const dir = await fs.mkdtemp(path.join(tmp, 'verify-output-'));
+  const dir = await fs.mkdtemp(path.join(tmp, 'fixture-'));
   fixturePaths.push(dir);
   // A repository of its own: this repository ignores `.tmp/`, which would hide the fixture's decks.
   await spawnAsync('git', ['init', '--quiet'], { cwd: dir });
