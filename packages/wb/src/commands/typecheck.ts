@@ -99,15 +99,18 @@ function buildTypeScriptTypeCheckCommands(project: Project, projects: Project[])
     return command ? [command] : [];
   }
   if (!compilesItself(project)) return [];
-  if (isCI(project.env.CI)) return [`${bunCheckCommand} --force`];
+  const ci = isCI(project.env.CI);
 
   // Bun applies a CLI cache path to every referenced project, causing their writes to collide.
   const configPath = path.join(project.dirPath, 'tsconfig.json');
   const config = fs.existsSync(configPath) && parseTree(fs.readFileSync(configPath, 'utf8'));
-  if (!config || findNodeAtLocation(config, ['references'])) return [bunCheckCommand];
+  if (!config || findNodeAtLocation(config, ['references']))
+    return [ci ? `${bunCheckCommand} --force` : bunCheckCommand];
 
   // A cache in outDir would make buildIfNeeded mistake it for an existing build.
-  return [`${bunCheckCommand} --incremental --tsBuildInfoFile node_modules/.cache/wb.tsbuildinfo`];
+  return [
+    `${bunCheckCommand} ${ci ? '--force' : '--incremental'} --tsBuildInfoFile node_modules/.cache/wb.tsbuildinfo`,
+  ];
 }
 
 function compilesItself(project: Project): boolean {
