@@ -13,7 +13,7 @@ beforeAll(buildWb, 120_000);
 
 describe('typecheck', () => {
   it(
-    'type-checks a monorepo without failing on root lint errors',
+    'uses the built-in tools despite package scripts and keeps lint errors out of typecheck',
     async () => {
       const dirPath = path.join(tempDir, 'monorepo');
       await initializeProjectDirectory(dirPath);

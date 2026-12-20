@@ -2,18 +2,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import chalk from 'chalk';
+import { findNodeAtLocation, parseTree } from 'jsonc-parser';
 import type { ArgumentsCamelCase, CommandModule, InferredOptionTypes } from 'yargs';
 
 import { findDescendantProjects } from '../project.js';
 import type { Project } from '../project.js';
 import { runWithSpawnInParallel } from '../scripts/run.js';
 import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { isCI } from '../utils/ci.js';
 import { buildLintCommand, buildWorkspaceIgnorePatterns } from './lint.js';
 
 const builder = {} as const;
 
-// Not `BUN check`: normalizeScript rewrites `BUN ` to `bun run `, which would look up a `check` script.
-const bunCheckCommand = 'bun check';
+const bunCheckCommand = 'bun check --no-script';
 
 type TypeCheckCommandOptions = InferredOptionTypes<typeof builder & typeof sharedOptionsBuilder>;
 export type TypeCheckCommandArgv = ArgumentsCamelCase<TypeCheckCommandOptions>;
@@ -45,8 +46,8 @@ export async function typeCheck(argv: TypeCheckCommandArgv): Promise<number> {
       });
 
       const nextDirPath = path.join(project.dirPath, '.next');
-      // Only the compiler reads Next.js's generated types; deleting the cache cannot fix an oxlint error.
-      if (exitCode && commands.includes(bunCheckCommand) && fs.existsSync(nextDirPath)) {
+      // Only the compiler reads Next.js's generated types; deleting the cache cannot fix a lint error.
+      if (exitCode && commands.some((command) => command.startsWith(bunCheckCommand)) && fs.existsSync(nextDirPath)) {
         fs.rmSync(nextDirPath, { force: true, recursive: true });
         console.info(chalk.yellow('Removed `.next` directory. We will re-try type checking.'));
         removedNextDir = true;
@@ -87,22 +88,29 @@ export function buildTypeCheckCommands(project: Project, projects: Project[]): s
 
 function buildTypeScriptTypeCheckCommands(project: Project, projects: Project[]): string[] {
   if (project.packageJson.workspaces && !project.hasSourceCode) {
-    // Not `bun check`: the tsconfig.json of a workspace root without sources of its own also
-    // includes its workspaces' sources, which type-check only under each workspace's own compiler
-    // options, and `bun check <files>` still reports errors in every file they import. Oxlint
-    // reports diagnostics only for the files it visits, each under its nearest tsconfig.json, so
-    // the root checks through it the files that no workspace compiles (e.g. `test/`, `scripts/`,
-    // `*.config.ts`). Oxlint applies config overrides after `-A all`, so override lint errors can
-    // still fail this check.
+    // The root tsconfig includes workspace sources that need their own compiler options.
+    // Bun lint limits diagnostics to the files left after excluding those workspaces.
     const command = buildLintCommand(
       project,
       { fix: false, format: false, quiet: true, allowAllRules: true },
       undefined,
       buildWorkspaceIgnorePatterns(project, projects, compilesItself)
     );
-    return command?.includes('--type-check') ? [command] : [];
+    return command ? [command] : [];
   }
-  return compilesItself(project) ? [bunCheckCommand] : [];
+  if (!compilesItself(project)) return [];
+  const ci = isCI(project.env.CI);
+
+  // Bun applies a CLI cache path to every referenced project, causing their writes to collide.
+  const configPath = path.join(project.dirPath, 'tsconfig.json');
+  const config = fs.existsSync(configPath) && parseTree(fs.readFileSync(configPath, 'utf8'));
+  if (!config || findNodeAtLocation(config, ['references']))
+    return [ci ? `${bunCheckCommand} --force` : bunCheckCommand];
+
+  // A cache in outDir would make buildIfNeeded mistake it for an existing build.
+  return [
+    `${bunCheckCommand} ${ci ? '--force' : '--incremental'} --tsBuildInfoFile node_modules/.cache/wb.tsbuildinfo`,
+  ];
 }
 
 function compilesItself(project: Project): boolean {

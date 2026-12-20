@@ -146,11 +146,7 @@ async function verifyCode(
       } as unknown as LintCommandArgv)
     )
   );
-  // Type-aware lint reports TypeScript diagnostics only for the files oxlint actually lints, and
-  // the shared config ignores directories the compiler still checks (e.g. `__generated__`, `@types`,
-  // `dist`). Keep the typecheck command so `verify` stays equivalent to "the repository compiles".
-  // The overlap with lint is deliberate: `--type-aware` also powers type-aware lint rules, and
-  // dropping only `--type-check` from lint saves ~0.1s, far less than the coverage it would cost.
+  // Lint ignores files such as generated declarations that the compiler still checks.
   await runStep(progress, { detail: stepDetails.typecheck, name: 'typecheck' }, () =>
     runInProcessCommand('typecheck', () => typeCheck({ ...argv, _: ['typecheck'] } as unknown as TypeCheckCommandArgv))
   );
@@ -217,16 +213,6 @@ function findTestProject(project: Project, argv: TestCommandArgv): Project {
   return testProject;
 }
 
-/**
- * Names the tools behind the `cleanup` and `typecheck` steps.
- *
- * Both steps type-check, which reads as redundant until the recap says how they differ: `cleanup`
- * type-checks through oxlint, which sees only the files it lints (the shared config ignores
- * `__generated__`, `@types`, `dist`, ...), while `typecheck` runs the compiler over the whole
- * tsconfig program (a workspace root without sources of its own has no such program and goes
- * through oxlint there too). Every label is derived from the resolved projects rather than hard-coded, so a
- * repository whose `cleanup` runs flake8 or `dart analyze` is never told it ran oxlint.
- */
 async function buildStepDetails(argv: VerifyCodeCommandArgv): Promise<{ cleanup: string; typecheck?: string }> {
   const cleanup = 'lint --fix --format';
   // Deliberately resolved with no explicit dirPath, exactly as `lint` (lint.ts) and `typeCheck`
@@ -249,14 +235,14 @@ async function buildStepDetails(argv: VerifyCodeCommandArgv): Promise<{ cleanup:
     ),
   ];
   return {
-    cleanup: runsTypeAwareLint ? `${cleanup} (oxlint --type-aware --type-check)` : cleanup,
+    cleanup: runsTypeAwareLint ? `${cleanup} (bun lint --no-script --type-aware --type-check)` : cleanup,
     typecheck: typeCheckCommands.length > 0 ? typeCheckCommands.join(' + ') : undefined,
   };
 }
 
 /**
  * Drops the package-manager placeholder `runWithSpawn` expands and the targets of a workspace
- * root's oxlint run, leaving the tool call to show.
+ * root's lint run, leaving the tool call to show.
  */
 function toDisplayCommand(command: string): string {
   return command.replace(/^(?:BUN|YARN) /u, '').replace(/ \.(?: --ignore-pattern \S+)*$/u, '');

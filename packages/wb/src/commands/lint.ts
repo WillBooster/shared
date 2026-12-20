@@ -157,10 +157,9 @@ interface LintPlan {
 }
 
 function planWholeLintRun(argv: LintCommandArgv, projects: FoundProjects): LintPlan {
-  const formatterCommands: LintRunCommand[] = [];
   const linterCommands: LintRunCommand[] = [];
-  for (const project of projects.descendants) {
-    if (shouldRunLinters(argv)) {
+  if (shouldRunLinters(argv)) {
+    for (const project of projects.descendants) {
       const lintCommand = buildLintCommand(
         project,
         argv,
@@ -168,28 +167,32 @@ function planWholeLintRun(argv: LintCommandArgv, projects: FoundProjects): LintP
         buildWorkspaceIgnorePatterns(
           project,
           projects.descendants,
-          // The same command: a workspace that lints without the root's type check stays covered.
-          (workspace) => buildLintCommand(workspace, argv) === buildLintCommand(project, argv)
+          (workspace) => workspace.preferredLinter === project.preferredLinter
         )
       );
       if (lintCommand) linterCommands.push({ command: lintCommand, project });
       if (project.hasPoetryLock) linterCommands.push({ command: buildPoetryLintCommand(argv), project });
       if (project.hasPubspecYaml) linterCommands.push({ command: buildDartLintCommand(), project });
     }
-    if (shouldRunFormatters(argv)) {
-      if (project.hasPoetryLock) formatterCommands.push({ command: buildPoetryFormatCommand(), project });
-      if (project.hasPubspecYaml) formatterCommands.push({ command: buildDartFormatCommand(), project });
-      if (project.hasCargoToml) formatterCommands.push({ command: buildCargoFormatCommand(), project });
-    }
   }
-  // One run from the invoked project covers its workspaces, since `bun fmt` resolves the repository's single config.
-  if (shouldRunFormatters(argv)) formatterCommands.push({ command: buildBunFmtCommand(), project: projects.self });
   return {
-    formatterCommands,
+    formatterCommands: shouldRunFormatters(argv) ? buildFormatterCommands(projects) : [],
     linterCommands,
     prettierArgs: [buildPrettierOnlyPattern('.'), prettierFixtureIgnorePattern],
     missingLintTool: false,
   };
+}
+
+function buildFormatterCommands(projects: FoundProjects): LintRunCommand[] {
+  const commands: LintRunCommand[] = [];
+  for (const project of projects.descendants) {
+    if (project.hasPoetryLock) commands.push({ command: buildPoetryFormatCommand(), project });
+    if (project.hasPubspecYaml) commands.push({ command: buildDartFormatCommand(), project });
+    if (project.hasCargoToml) commands.push({ command: buildCargoFormatCommand(), project });
+  }
+  // Bun resolves the repository's single config, so one invocation covers all workspaces.
+  commands.push({ command: buildBunFmtCommand(), project: projects.self });
+  return commands;
 }
 
 interface ExplicitLintTargets {
@@ -454,7 +457,7 @@ function shouldSuppressSuccessfulVerifyOutput(command: string): boolean {
 }
 
 export function buildLintCommand(
-  project: Pick<Project, 'preferredLinter' | 'hasTypeAwareOxlint'>,
+  project: Pick<Project, 'preferredLinter'>,
   argv: Pick<LintCommandOptions, 'fix' | 'format'> &
     Partial<Pick<LintCommandOptions, 'quiet'>> & { allowAllRules?: boolean },
   files?: string[],
@@ -462,13 +465,12 @@ export function buildLintCommand(
 ): string | undefined {
   if (project.preferredLinter === 'oxlint') {
     return buildShellCommand([
-      'YARN',
-      'oxlint',
+      'bun',
+      'lint',
+      '--no-script',
       '--no-error-on-unmatched-pattern',
-      // Type-aware mode makes oxlint report type-check diagnostics. Pass the flags explicitly
-      // because oxlint rejects the equivalent options in non-root configs, so per-package runs
-      // in monorepos would otherwise miss type errors.
-      ...(project.hasTypeAwareOxlint ? ['--type-aware', '--type-check'] : []),
+      '--type-aware',
+      '--type-check',
       ...(argv.quiet ? ['--quiet'] : []),
       ...(argv.allowAllRules ? ['-A', 'all'] : []),
       ...(argv.fix ? ['--fix'] : []),
@@ -480,7 +482,7 @@ export function buildLintCommand(
 }
 
 /**
- * Oxlint ignore patterns that keep a workspace root's run out of the workspaces that run the same
+ * Ignore patterns that keep a workspace root's run out of the workspaces that run the same
  * check themselves, so the root covers exactly the files no workspace covers: its own (e.g.
  * `test/`, `scripts/`, `*.config.ts`) and those of workspaces without the tool.
  */

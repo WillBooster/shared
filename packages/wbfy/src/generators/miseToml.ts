@@ -15,11 +15,8 @@ interface MiseToml {
   tools?: Record<string, unknown>;
 }
 
-// The oldest Bun runtime wbfy supports: the generated scripts and hooks run `bun fmt`, added in 1.4.4.
-export const minimumBunVersion = '1.4.4';
-
-// Pinned even while `mise latest` still hides it behind its release-age filter.
-export const minimumPinnedBunVersion = '1.4.4';
+// Enforce the same floor even when mise's release-age filter hides the latest Bun.
+export const minimumBunVersion = '1.5.0';
 
 export const minimumPinnedNodeVersion = '26.15.1';
 
@@ -37,7 +34,7 @@ export async function generateMiseToml(config: PackageConfig): Promise<void> {
         config.dirPath,
         minimumPinnedNodeVersion
       ),
-      bun: await pinLatestToolVersion('bun', tools.bun, config.dirPath, minimumPinnedBunVersion),
+      bun: await pinLatestToolVersion('bun', tools.bun, config.dirPath, minimumBunVersion),
     };
     if (fs.existsSync(path.resolve(config.dirPath, 'fnox.toml'))) {
       pins.fnox = await pinLatestToolVersion('fnox', tools.fnox, config.dirPath);

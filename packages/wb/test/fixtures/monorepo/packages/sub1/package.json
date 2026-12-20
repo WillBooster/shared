@@ -1,6 +1,7 @@
 {
   "name": "@monorepo/sub1",
   "scripts": {
+    "check": "exit 1",
     "typecheck": "bun wb typecheck"
   }
 }

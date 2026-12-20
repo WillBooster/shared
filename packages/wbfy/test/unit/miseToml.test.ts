@@ -6,7 +6,7 @@ import { spawnAsync } from '@willbooster/shared-lib-node/src';
 import semver from 'semver';
 import { z } from 'zod';
 
-import { generateMiseToml, minimumPinnedBunVersion, minimumPinnedNodeVersion } from '../../src/generators/miseToml.js';
+import { generateMiseToml, minimumBunVersion, minimumPinnedNodeVersion } from '../../src/generators/miseToml.js';
 import { fsUtil } from '../../src/utils/fsUtil.js';
 import { createConfig } from '../helpers/testConfig.js';
 
@@ -44,12 +44,12 @@ test('updates Node.js 26, Bun, and fnox without downgrading newer pins or rewrit
   const latestNode = latestNodeOutput.trim();
   const latestBun = latestBunOutput.trim();
   const latestFnox = latestFnoxOutput.trim();
-  const content = await generateFrom({ 'mise.toml': miseToml('24.22.1', '0.1.0', ''), 'fnox.toml': '' });
+  const content = await generateFrom({ 'mise.toml': miseToml('24.22.1', '1.4.5', ''), 'fnox.toml': '' });
   const { tools } = z.object({ tools: z.object({ node: z.string(), bun: z.string() }) }).parse(Bun.TOML.parse(content));
 
   for (const [pinned, latest, minimum] of [
     [tools.node, latestNode, minimumPinnedNodeVersion],
-    [tools.bun, latestBun, minimumPinnedBunVersion],
+    [tools.bun, latestBun, minimumBunVersion],
   ] as const) {
     expect(semver.gte(pinned, latest)).toBe(true);
     expect(semver.gte(pinned, minimum)).toBe(true);
