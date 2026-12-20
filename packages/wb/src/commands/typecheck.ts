@@ -98,9 +98,7 @@ function buildTypeScriptTypeCheckCommands(project: Project, projects: Project[])
     return command ? [command] : [];
   }
   if (!compilesItself(project)) return [];
-  const options = isCI(project.env.CI)
-    ? '--force'
-    : '--incremental --tsBuildInfoFile node_modules/.cache/wb.tsbuildinfo';
+  const options = isCI(project.env.CI) ? '--force' : '--incremental';
   return [`${bunCheckCommand} ${options}`];
 }
 
