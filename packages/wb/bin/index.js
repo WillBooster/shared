@@ -1,7 +1,10 @@
 #!/usr/bin/env bun
 
-if (!process.versions.bun && Number(process.versions.node.split('.')[0]) < 26) {
-  throw new Error('wb requires Node.js >= 26 or Bun >= 1.4.4.');
+const supported = process.versions.bun
+  ? globalThis.Bun.semver.satisfies(process.versions.bun, '>=1.5.0')
+  : Number(process.versions.node.split('.')[0]) >= 26;
+if (!supported) {
+  throw new Error('wb requires Node.js >= 26 or Bun >= 1.5.0.');
 }
 
 import { protectRunScriptArgs } from './runArgs.js';

@@ -14,7 +14,7 @@ nonGoals:
 
 ## Supported Platforms
 
-`wb` runs on macOS and Linux with Bun >= 1.4.4 or Node.js >= 26. The packaged command uses Bun (`bun wb <command>`). To run it with Node.js, invoke `bin/index.js` with `node`. Keep real Node.js 26 on `PATH` for tools such as Playwright, cf, and vinext.
+`wb` runs on macOS and Linux with Bun >= 1.5.0 or Node.js >= 26. The packaged command uses Bun (`bun wb <command>`). To run it with Node.js, invoke `bin/index.js` with `node`. Keep real Node.js 26 on `PATH` for tools such as Playwright, cf, and vinext.
 
 ## Usage
 

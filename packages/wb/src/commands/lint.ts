@@ -462,12 +462,10 @@ export function buildLintCommand(
 ): string | undefined {
   if (project.preferredLinter === 'oxlint') {
     return buildShellCommand([
-      'YARN',
-      'oxlint',
+      'bun',
+      'lint',
+      '--no-script',
       '--no-error-on-unmatched-pattern',
-      // Type-aware mode makes oxlint report type-check diagnostics. Pass the flags explicitly
-      // because oxlint rejects the equivalent options in non-root configs, so per-package runs
-      // in monorepos would otherwise miss type errors.
       ...(project.hasTypeAwareOxlint ? ['--type-aware', '--type-check'] : []),
       ...(argv.quiet ? ['--quiet'] : []),
       ...(argv.allowAllRules ? ['-A', 'all'] : []),
@@ -480,7 +478,7 @@ export function buildLintCommand(
 }
 
 /**
- * Oxlint ignore patterns that keep a workspace root's run out of the workspaces that run the same
+ * Ignore patterns that keep a workspace root's run out of the workspaces that run the same
  * check themselves, so the root covers exactly the files no workspace covers: its own (e.g.
  * `test/`, `scripts/`, `*.config.ts`) and those of workspaces without the tool.
  */
