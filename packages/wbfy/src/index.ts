@@ -618,9 +618,6 @@ function getToolConfigGenerators(config: PackageConfig, rootConfig: PackageConfi
       () => generateOxlintConfig(config, rootConfig)
     );
   } else if (!config.isRoot && config.doesContainPackageJson && doesContainJsOrTs(rootConfig)) {
-    // Monorepo verification can invoke oxlint from every workspace. Give
-    // non-code packages a local config so oxlint does not climb to the
-    // root config and reject root-only type-aware options from a package cwd.
     generators.push(() => generateOxlintConfig(config, rootConfig));
   }
   if (config.depending.pyright) {
