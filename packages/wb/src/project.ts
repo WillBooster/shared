@@ -308,12 +308,6 @@ export class Project {
   }
 
   @cached
-  get hasTypeAwareOxlint(): boolean {
-    // Oxlint's type-aware mode requires the oxlint-tsgolint binary.
-    return this.hasOxlint && this.hasDependency('oxlint-tsgolint');
-  }
-
-  @cached
   get hasPrettier(): boolean {
     return this.hasDependency('prettier');
   }

@@ -95,7 +95,7 @@ function buildTypeScriptTypeCheckCommands(project: Project, projects: Project[])
       undefined,
       buildWorkspaceIgnorePatterns(project, projects, compilesItself)
     );
-    return command?.includes('--type-check') ? [command] : [];
+    return command ? [command] : [];
   }
   if (!compilesItself(project)) return [];
   const options = isCI(project.env.CI)

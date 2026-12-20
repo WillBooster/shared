@@ -34,9 +34,7 @@ describe('lint', () => {
 
   it('escapes shell-sensitive file paths', () => {
     expect(
-      buildLintCommand({ preferredLinter: 'oxlint', hasTypeAwareOxlint: false }, { fix: false, format: false }, [
-        '/tmp/evil"file.ts',
-      ])
+      buildLintCommand({ preferredLinter: 'oxlint' }, { fix: false, format: false }, ['/tmp/evil"file.ts'])
     ).toEndWith(` '/tmp/evil"file.ts'`);
   });
 
