@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import chalk from 'chalk';
+import { findNodeAtLocation, parseTree } from 'jsonc-parser';
 import type { ArgumentsCamelCase, CommandModule, InferredOptionTypes } from 'yargs';
 
 import { findDescendantProjects } from '../project.js';
@@ -98,8 +99,15 @@ function buildTypeScriptTypeCheckCommands(project: Project, projects: Project[])
     return command ? [command] : [];
   }
   if (!compilesItself(project)) return [];
-  const options = isCI(project.env.CI) ? '--force' : '--incremental';
-  return [`${bunCheckCommand} ${options}`];
+  if (isCI(project.env.CI)) return [`${bunCheckCommand} --force`];
+
+  // Bun applies a CLI cache path to every referenced project, causing their writes to collide.
+  const configPath = path.join(project.dirPath, 'tsconfig.json');
+  const config = fs.existsSync(configPath) && parseTree(fs.readFileSync(configPath, 'utf8'));
+  if (!config || findNodeAtLocation(config, ['references'])) return [bunCheckCommand];
+
+  // A cache in outDir would make buildIfNeeded mistake it for an existing build.
+  return [`${bunCheckCommand} --incremental --tsBuildInfoFile node_modules/.cache/wb.tsbuildinfo`];
 }
 
 function compilesItself(project: Project): boolean {
