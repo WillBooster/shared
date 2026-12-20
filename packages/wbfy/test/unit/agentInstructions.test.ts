@@ -5,6 +5,7 @@ import path from 'node:path';
 
 import { generateAgentInstructions } from '../../src/generators/agents.js';
 import { getPackageConfig } from '../../src/packageConfig.js';
+import { readProjectDirection } from '../../src/projectDirection.js';
 import { fsUtil } from '../../src/utils/fsUtil.js';
 import { createConfig } from '../helpers/testConfig.js';
 
@@ -75,11 +76,134 @@ nonGoals:
 
 ## General Instructions`
     );
+    expect(await fs.promises.readFile(path.join(dirPath, 'AGENTS.md'), 'utf8')).not.toMatch(/Product|`products`/u);
   } finally {
     fsUtil.setRootDirPath(undefined);
     await fs.promises.rm(dirPath, { force: true, recursive: true });
   }
 });
+
+test('renders one subsection per product of the README front matter', async () => {
+  const content = await generateAgentsMdFromReadme(`---
+products:
+  alpha-cli:
+    purpose: Developers run checks from a terminal.
+    goals:
+      - A check finishes in a second
+    nonGoals:
+      - A graphical interface
+  beta-service:
+    goals:
+      - Teams see every result in one place
+    milestones:
+      - Results stream live
+  gamma-empty:
+---
+`);
+
+  expect(content).toContain(
+    `- Package Manager: bun
+- Products: this repository ships the products in the subsections below, each with its own direction; for a task that concerns a product, follow its subsection.
+- This codebase is yours: how it's built is your call, and you'll keep building on it; what it's for is set by the Project Information in this section, its product subsections included, and the requester.
+
+### Product \`alpha-cli\`
+
+- Purpose: Developers run checks from a terminal.
+- Goals (an earlier goal outweighs a later one when choosing between alternatives; goals never widen what a task requests):
+  - A check finishes in a second
+- The front matter of \`README.md\` also lists this product's non-goals: read them before deciding what is in scope and before writing about what the product does or has achieved.
+
+### Product \`beta-service\`
+
+- Goals (an earlier goal outweighs a later one when choosing between alternatives; goals never widen what a task requests):
+  - Teams see every result in one place
+- The front matter of \`README.md\` also lists this product's milestones: read them before deciding what is in scope and before writing about what the product does or has achieved. Milestones are not yet reached: never present one as an existing feature or an achieved result (e.g., in announcements), and implement one only when a task requests it.
+
+## General Instructions`
+  );
+  expect(content).not.toContain('gamma-empty');
+  expect(content).toContain(
+    "Each list holds at most five items. `products` maps each product's name to these keys for that product alone, and each of its lists also holds at most five items."
+  );
+  expect(content).toContain('yourself by the Project Information above and the request,');
+});
+
+test('renders the repository-wide direction above the products and ranks its goals first', async () => {
+  const content = await generateAgentsMdFromReadme(`---
+purpose: Teams ship code they trust.
+goals:
+  - Nothing broken reaches users
+products:
+  alpha-cli:
+    goals:
+      - A check finishes in a second
+---
+`);
+
+  expect(content).toContain(
+    `- Purpose: Teams ship code they trust.
+- Goals (an earlier goal outweighs a later one when choosing between alternatives; goals never widen what a task requests):
+  - Nothing broken reaches users
+- Products: this repository ships the products in the subsections below, each with its own direction; for a task that concerns a product, follow its subsection, together with the direction above, which applies to the whole repository and whose goals outweigh the product's.
+- This codebase is yours:`
+  );
+  expect(content).toContain('### Product `alpha-cli`\n\n- Goals (');
+});
+
+test('reads products from the README front matter like the repository-wide keys', async () => {
+  expect(
+    await readDirectionFromReadme(`---
+products:
+  alpha-cli:
+    purpose: "  Run checks.  "
+    goals:
+      - Fast
+      - " "
+      -
+    nonGoals: []
+---
+`)
+  ).toEqual({ products: { 'alpha-cli': { purpose: 'Run checks.', goals: ['Fast'], nonGoals: [] } } });
+});
+
+test.each([
+  ['an unknown key in a product', '---\nproducts:\n  alpha-cli:\n    goal: [Fast]\n---\n'],
+  ['a product goal list that is text', '---\nproducts:\n  alpha-cli:\n    goals: Fast\n---\n'],
+  ['products that are a list', '---\nproducts:\n  - alpha-cli\n---\n'],
+  ['a product name with a backtick', '---\nproducts:\n  "alpha`cli":\n    purpose: Run checks.\n---\n'],
+  ['a product name with a newline', '---\nproducts:\n  "alpha\\ncli":\n    purpose: Run checks.\n---\n'],
+  ['a blank product name', '---\nproducts:\n  " ":\n    purpose: Run checks.\n---\n'],
+])('rejects README front matter with %s', async (_name, readme) => {
+  await expect(readDirectionFromReadme(readme)).rejects.toThrow('The front matter of README.md is invalid');
+});
+
+async function generateAgentsMdFromReadme(readme: string): Promise<string> {
+  return withReadme(readme, async (dirPath) => {
+    const config = await getPackageConfig(dirPath, { isRoot: true });
+    assert.ok(config);
+    await generateAgentInstructions(config, [config]);
+    return fs.promises.readFile(path.join(dirPath, 'AGENTS.md'), 'utf8');
+  });
+}
+
+function readDirectionFromReadme(readme: string): ReturnType<typeof readProjectDirection> {
+  return withReadme(readme, readProjectDirection);
+}
+
+async function withReadme<T>(readme: string, run: (dirPath: string) => Promise<T>): Promise<T> {
+  const tempRootPath = path.join(process.cwd(), '.tmp');
+  await fs.promises.mkdir(tempRootPath, { recursive: true });
+  const dirPath = await fs.promises.mkdtemp(path.join(tempRootPath, 'product-direction-'));
+  try {
+    fsUtil.setRootDirPath(dirPath);
+    await fs.promises.writeFile(path.join(dirPath, 'package.json'), '{ "name": "example" }');
+    await fs.promises.writeFile(path.join(dirPath, 'README.md'), readme);
+    return await run(dirPath);
+  } finally {
+    fsUtil.setRootDirPath(undefined);
+    await fs.promises.rm(dirPath, { force: true, recursive: true });
+  }
+}
 
 test.each([
   ['nothing', '---\n---\n'],
@@ -87,6 +211,7 @@ test.each([
   ['an empty mapping', '---\n{}\n---\n'],
   ['keys without values', '---\npurpose:\ngoals: []\nmilestones:\n---\n'],
   ['blank values', '---\npurpose: ""\ngoals:\n  - " "\n  -\n---\n'],
+  ['products that state nothing', '---\nproducts:\n  alpha-cli:\n    goals: []\n  beta-service:\n---\n'],
 ])('lists no project direction when the README front matter holds %s', async (_name, readme) => {
   const tempRootPath = path.join(process.cwd(), '.tmp');
   await fs.promises.mkdir(tempRootPath, { recursive: true });

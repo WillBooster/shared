@@ -11,7 +11,7 @@ import fg from 'fast-glob';
 import { enablesViteReactCompiler } from '../fixers/viteConfig.js';
 import { logger } from '../logger.js';
 import type { PackageConfig } from '../packageConfig.js';
-import type { ProjectDirection } from '../projectDirection.js';
+import type { ProductDirection, ProjectDirection } from '../projectDirection.js';
 import { readProjectDirection } from '../projectDirection.js';
 import { runAllWithConcurrencyLimit } from '../utils/concurrencyLimit.js';
 import { fsUtil } from '../utils/fsUtil.js';
@@ -62,7 +62,7 @@ export async function buildAgentsMd(rootConfig: PackageConfig, allConfigs: Packa
   const extraContent = await readAgentsExtraContent(rootConfig.dirPath);
   const packageManager = 'bun';
   const description = rootConfig.packageJson?.description;
-  const renderedDirection = renderProjectDirection(direction);
+  const projectInformation = renderProjectInformation(direction);
   const coAuthorInstruction = rootConfig.isWillBoosterRepo
     ? ` End the commit message with a blank line followed by \`${getWillBoosterCoAuthorTrailer('AGENT_NAME')}\`, replacing only \`AGENT_NAME\` with your agent name (e.g., \`Claude Code\`), the only AI attribution to add.`
     : '';
@@ -77,15 +77,15 @@ export async function buildAgentsMd(rootConfig: PackageConfig, allConfigs: Packa
 ## Project Information
 
 - Name: \`${projectName}\`${description ? `\n- Description: ${description}` : ''}
-- Package Manager: ${packageManager}${renderedDirection}
-- This codebase is yours: how it's built is your call, and you'll keep building on it; what it's for is set by ${renderedDirection ? 'the Project Information above and ' : ''}the requester.
+- Package Manager: ${packageManager}${projectInformation.listItems}
+- This codebase is yours: how it's built is your call, and you'll keep building on it; what it's for is set by ${projectInformation.reference}the requester.${projectInformation.productSubsections}
 
 ## General Instructions
 
 - If on \`main\`, create a new branch; otherwise work on the current branch.
 - Run \`git\` commands one at a time to avoid \`index.lock\` conflicts.${languageInstruction}
 - Investigate the root cause of an issue (including a test failure), e.g. via debug logs or screenshots, and fix it instead of working around it.
-- Before raising a concern, a conditional ("if X, ..."), or a question to the user, settle its premise yourself from the code, documentation, issues, and primary sources, and cite that evidence. Decide what those cannot settle (e.g., between readings of the requester's intent, between designs, or whether to file an issue; not a fact the task needs, such as a contracted value) yourself by ${renderedDirection ? 'the Project Information above and ' : ''}the request, without taking on work or permissions the task did not give you, and proceed: the requester reviews the decision afterwards, so state what you chose, the alternative you rejected, and how to reverse it in your final response and, when the decision shaped a PR's change, in a \`chosen\` line of its Requirements section.
+- Before raising a concern, a conditional ("if X, ..."), or a question to the user, settle its premise yourself from the code, documentation, issues, and primary sources, and cite that evidence. Decide what those cannot settle (e.g., between readings of the requester's intent, between designs, or whether to file an issue; not a fact the task needs, such as a contracted value) yourself by ${projectInformation.listItems ? 'the Project Information above and ' : ''}the request, without taking on work or permissions the task did not give you, and proceed: the requester reviews the decision afterwards, so state what you chose, the alternative you rejected, and how to reverse it in your final response and, when the decision shaped a PR's change, in a \`chosen\` line of its Requirements section.
 - Use any tool available, including logged-in CLIs (e.g., \`railway\`, \`cf\`). Ask the user only when you cannot proceed on your own (e.g., a login is required), and always before a hard-to-reverse action the user did not explicitly request on a deployed environment's resources you did not create in the task (e.g., deleting data, variables, volumes, or services).
 - After making changes, run locally only \`${packageManager} run verify\` (type checking and linting; up to 10 minutes) and the relevant tests (e.g., \`${packageManager} wb test test/unit/example.test.ts --grep 'case name'\`${workspaceOption}); leave the full suite (\`${packageManager} run verify-full\`; up to 1 hour) to the PR's CI, or run it locally if PR CI does not. Fix errors your change caused, including CI failures, until they pass; report a failure that also occurs on the base branch or comes from infrastructure, with its evidence, instead of working around it.
   - Wait for a command to finish without restarting it, by completion notification or the longest permitted wait; no output does not mean it has stopped. If its output is not enough, read the log file it names before rerunning. If the environment kills long-running commands, run them detached with a saved log and exit status.
@@ -97,7 +97,7 @@ ${GENERATED_TEMPLATE_ISSUE_RULES}
 - Use heredoc for multi-line command input (e.g., \`git commit -F -\`, \`gh pr create --body-file -\`).
 - Put temporary files in \`.tmp\`; use \`/tmp\` only for files that must live outside the repo.
 - Before finishing, without asking, delete every temporary file, backup, and external resource (e.g., databases, deployed Workers, branches) you created for experiments or verification, after recording findings worth keeping in your final response or a file you keep. Keep one only when a next step the user requested needs it or it holds the only copy of pre-task data the task was not meant to discard (e.g., a backup a tool kept because restoring it conflicted), and then state in your final response why and the command that deletes it.
-- \`AGENTS.md\` and \`.gemini/styleguide.md\` are generated by \`wbfy\`: edit agent instructions only in \`AGENTS_EXTRA.md\`, and the following only in the YAML front matter of \`README.md\`, from what the project's owners have stated, never inferred from the code: \`purpose\` (text: whose situation the project exists to change, and how), \`goals\` (list: the conditions under which the purpose is realized, highest priority first), \`nonGoals\` (list: what is deliberately left out), and \`milestones\` (list: the checkpoints on the way to the goals, each a capability to ship or a business result to reach that can be decided as reached or not, as a target without its current value, in the order to reach them; delete one once it is reached). Each list holds at most five items.${rootConfig.isPublicRepo ? ' This repository is public: write there only what may be public.' : ''}${generateStackInstructions(rootConfig, packageManager)}
+- \`AGENTS.md\` and \`.gemini/styleguide.md\` are generated by \`wbfy\`: edit agent instructions only in \`AGENTS_EXTRA.md\`, and the following only in the YAML front matter of \`README.md\`, from what the project's owners have stated, never inferred from the code: \`purpose\` (text: whose situation the project exists to change, and how), \`goals\` (list: the conditions under which the purpose is realized, highest priority first), \`nonGoals\` (list: what is deliberately left out), and \`milestones\` (list: the checkpoints on the way to the goals, each a capability to ship or a business result to reach that can be decided as reached or not, as a target without its current value, in the order to reach them; delete one once it is reached). Each list holds at most five items.${projectInformation.productSubsections ? " `products` maps each product's name to these keys for that product alone, and each of its lists also holds at most five items." : ''}${rootConfig.isPublicRepo ? ' This repository is public: write there only what may be public.' : ''}${generateStackInstructions(rootConfig, packageManager)}
 
 ${codingStyle}
 `
@@ -139,7 +139,43 @@ export async function readAgentsExtraContent(rootDirPath: string): Promise<strin
   return agentsExtraContentCache.get(agentsExtraPath);
 }
 
-function renderProjectDirection({ purpose, goals, nonGoals, milestones }: ProjectDirection): string {
+function renderProjectInformation(direction: ProjectDirection): {
+  listItems: string;
+  reference: string;
+  productSubsections: string;
+} {
+  const repositoryDirection = renderDirection(direction, 'project');
+  const productSubsections = renderProducts(direction.products);
+  if (!productSubsections) {
+    return {
+      listItems: repositoryDirection,
+      reference: repositoryDirection ? 'the Project Information above and ' : '',
+      productSubsections,
+    };
+  }
+  const repositoryWide = repositoryDirection
+    ? `, together with the direction above, which applies to the whole repository${direction.goals?.length ? " and whose goals outweigh the product's" : ''}`
+    : '';
+  return {
+    listItems: `${repositoryDirection}\n- Products: this repository ships the products in the subsections below, each with its own direction; for a task that concerns a product, follow its subsection${repositoryWide}.`,
+    reference: 'the Project Information in this section, its product subsections included, and ',
+    productSubsections,
+  };
+}
+
+function renderProducts(products: ProjectDirection['products']): string {
+  return Object.entries(products ?? {})
+    .map(([name, product]) => {
+      const rendered = product ? renderDirection(product, 'product') : '';
+      return rendered ? `\n\n### Product \`${name}\`\n${rendered}` : '';
+    })
+    .join('');
+}
+
+function renderDirection(
+  { purpose, goals, nonGoals, milestones }: ProductDirection,
+  subject: 'project' | 'product'
+): string {
   const renderedGoals = goals?.length
     ? `\n- Goals (an earlier goal outweighs a later one when choosing between alternatives; goals never widen what a task requests):\n${goals.map((goal) => `  - ${toSingleLine(goal)}`).join('\n')}`
     : '';
@@ -148,7 +184,7 @@ function renderProjectDirection({ purpose, goals, nonGoals, milestones }: Projec
     .filter(Boolean)
     .join(' and ');
   const otherListsPointer = otherLists
-    ? `\n- The front matter of \`README.md\` also lists ${otherLists}: read them before deciding what is in scope and before writing about what the project does or has achieved.${milestones?.length ? ' Milestones are not yet reached: never present one as an existing feature or an achieved result (e.g., in announcements), and implement one only when a task requests it.' : ''}`
+    ? `\n- The front matter of \`README.md\` also lists ${subject === 'product' ? "this product's " : ''}${otherLists}: read them before deciding what is in scope and before writing about what the ${subject} does or has achieved.${milestones?.length ? ' Milestones are not yet reached: never present one as an existing feature or an achieved result (e.g., in announcements), and implement one only when a task requests it.' : ''}`
     : '';
   return `${purpose ? `\n- Purpose: ${toSingleLine(purpose)}` : ''}${renderedGoals}${otherListsPointer}`;
 }
