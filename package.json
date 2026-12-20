@@ -157,7 +157,6 @@
     "@shopify/plugin-cloudflare",
     "@sitespeed.io/chromedriver",
     "@sitespeed.io/edgedriver",
-    "@softvisio/core",
     "@splunk/otel",
     "@strapi/strapi",
     "@sveltejs/kit",
