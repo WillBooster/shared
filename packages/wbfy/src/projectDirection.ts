@@ -19,7 +19,9 @@ const directionShape = {
 };
 
 // AGENTS.md renders a product name in a code span on one line, which a newline or a backtick would break.
-const productNameSchema = z.string().regex(/^[^\s`](?:[^\n\r`]*[^\s`])?$/u, 'must be one line without backticks');
+const productNameSchema = z
+  .string()
+  .regex(/^[^\s`](?:[^\n\r`]*[^\s`])?$/u, 'must be one non-empty line without backticks or leading or trailing spaces');
 
 const projectDirectionSchema = z.strictObject({
   ...directionShape,
