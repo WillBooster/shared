@@ -15,6 +15,7 @@ import type { ProductDirection, ProjectDirection } from '../projectDirection.js'
 import { readProjectDirection } from '../projectDirection.js';
 import { runAllWithConcurrencyLimit } from '../utils/concurrencyLimit.js';
 import { fsUtil } from '../utils/fsUtil.js';
+import { spawnAndReturnStatus } from '../utils/spawnUtil.js';
 
 export const LANGUAGE_BOUND_TEXT_EXCEPTION =
   'except text whose language is part of what the code handles (e.g., UI strings, test inputs)';
@@ -35,13 +36,20 @@ export async function generateAgentInstructions(rootConfig: PackageConfig, allCo
   });
 }
 
-/** Whether generating the root's `AGENTS.md` again would leave it as it is. */
-export async function isAgentsMdCurrent(rootConfig: PackageConfig, allConfigs: PackageConfig[]): Promise<boolean> {
-  if (!rootConfig.isRoot) return true;
+/** Regenerates the root's `AGENTS.md` and returns whether its formatted content differs from before. */
+export async function regenerateAgentsMd(rootConfig: PackageConfig, allConfigs: PackageConfig[]): Promise<boolean> {
+  if (!rootConfig.isRoot) return false;
 
-  const currentContent = await fsUtil.readFileIfExists(path.resolve(rootConfig.dirPath, 'AGENTS.md'));
+  const agentsMdPath = path.resolve(rootConfig.dirPath, 'AGENTS.md');
+  const previousContent = await fsUtil.readFileIfExists(agentsMdPath);
   const generatedContent = await buildAgentsMd(rootConfig, allConfigs);
-  return currentContent?.trim() === generatedContent.trim();
+  if (previousContent?.trim() === generatedContent.trim()) return false;
+
+  // The file on disk went through the cleanup that ends a run, which rewrites some texts (e.g.,
+  // spaces between Japanese and Latin letters), so only a file cleaned up the same way is comparable.
+  await fsUtil.generateFile(agentsMdPath, generatedContent);
+  await spawnAndReturnStatus('bun', ['cleanup', 'AGENTS.md'], rootConfig.dirPath);
+  return (await fsUtil.readFileIfExists(agentsMdPath)) !== previousContent;
 }
 
 /** The owners' limit on the size of `AGENTS.md`, generated part and `AGENTS_EXTRA.md` together. */
