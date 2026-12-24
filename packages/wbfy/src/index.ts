@@ -523,7 +523,7 @@ async function loadPackageConfigs(
 function findUnconvertedWorkerError(rootConfig: PackageConfig, allPackageConfigs: PackageConfig[]): string | undefined {
   const unconvertedDirPaths = findUnconvertedWorkerDirPaths(allPackageConfigs);
   return unconvertedDirPaths.length > 0
-    ? `Skip ${rootConfig.dirPath} (wbfy updates only the release-age excludes in this directory's bunfig.toml for such a repository, so that the cf toolchain can be installed: run it at the repository root, whose bunfig.toml Bun reads; an error above means it could not): convert each Worker below from its wrangler config to cloudflare.config.ts with \`cf migrate\` (and upgrade wb in the same change) before applying wbfy.\n${unconvertedDirPaths.join('\n')}`
+    ? `Skip ${rootConfig.dirPath} (besides the wbfy badge, wbfy updates only the release-age excludes in this directory's bunfig.toml for such a repository, so that the cf toolchain can be installed: run it at the repository root, whose bunfig.toml Bun reads; an error above means it could not): convert each Worker below from its wrangler config to cloudflare.config.ts with \`cf migrate\` (and upgrade wb in the same change) before applying wbfy.\n${unconvertedDirPaths.join('\n')}`
     : undefined;
 }
 
