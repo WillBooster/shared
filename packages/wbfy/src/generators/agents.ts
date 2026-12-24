@@ -134,7 +134,7 @@ async function readFileSize(filePath: string): Promise<number> {
 }
 
 export function readAgentsExtraContent(rootDirPath: string): Promise<string | undefined> {
-  return fsUtil.readFileConfinedIfExists(path.resolve(rootDirPath, 'AGENTS_EXTRA.md'));
+  return fsUtil.readFileIfExists(path.resolve(rootDirPath, 'AGENTS_EXTRA.md'));
 }
 
 function renderProjectInformation(direction: ProjectDirection): {
