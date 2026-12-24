@@ -70,7 +70,7 @@ export abstract class BaseScripts {
   }
 
   private withWaitAndOpenApp(project: Project, argv: ScriptArgv, startCommand: string): string {
-    if (!this.shouldWaitAndOpenApp) return startCommand;
+    if (!this.shouldWaitAndOpenApp || !process.stdout.isTTY) return startCommand;
 
     return buildConcurrentlyCommand(argv, ['--kill-others-on-fail'], [startCommand, this.waitAndOpenApp(project)]);
   }
