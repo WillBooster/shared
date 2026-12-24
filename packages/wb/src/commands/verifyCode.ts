@@ -7,8 +7,10 @@ import type { Project } from '../project.js';
 import { findDescendantProjects, findRootAndSelfProjects, findSelfProject } from '../project.js';
 import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
 import { normalizeBunLockfile } from '../utils/bunLockfile.js';
-import { PackageCommandError, runPackageCommand } from '../utils/packageCommand.js';
+import { PackageCommandError, printCommand, runPackageCommand } from '../utils/packageCommand.js';
+import { buildShellCommand } from '../utils/shell.js';
 import { startVerificationOutput } from '../utils/verificationOutput.js';
+import { buildWordingCheckCommand, checkWording, findChangedMarkdownFiles } from '../utils/wordingCheck.js';
 import { checkCodeGaugeForVerify, printCodeGaugeCommandsForVerify } from './codeGauge.js';
 import { buildLintCommand, lint, type LintCommandArgv } from './lint.js';
 import { checkSlidevDecks, findSlidevDecks } from './slidevCheck.js';
@@ -160,6 +162,34 @@ async function verifyCode(
       return 0;
     })
   );
+  await verifyWording(project, argv, progress);
+}
+
+/** Fails on the unnatural Japanese in changed Markdown files, and is no step where the check cannot run. */
+async function verifyWording(
+  project: Project,
+  argv: VerifyCodeCommandArgv,
+  progress: VerificationProgress
+): Promise<void> {
+  const files = await findChangedMarkdownFiles(project);
+  if (files.length === 0) return;
+
+  const step = { detail: `${files.length} changed Markdown file(s)`, name: 'check-wording' };
+  if (argv.dryRun) {
+    await runStep(progress, step, async () => {
+      printCommand(buildShellCommand(buildWordingCheckCommand(files)), project.dirPath);
+    });
+    return;
+  }
+  progress.reporter?.startStep(step.name);
+  const startedAt = Date.now();
+  const isNatural = await checkWording(project, files);
+  if (isNatural === false) {
+    console.info(chalk.red(chalk.bold('Failed:'), step.name));
+    throw new PackageCommandError(1);
+  }
+  if (isNatural) progress.steps.push({ ...step, durationMs: Date.now() - startedAt });
+  progress.reporter?.startStep();
 }
 
 async function verifyFully(

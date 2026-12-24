@@ -254,6 +254,10 @@ exited within a second of starting it is not found.
 
 ## Verification
 
+After `code-gauge`, `wb verify` and `wb verify --full` check the Markdown files changed since the merge-base with
+`origin/HEAD`, uncommitted ones included, for unnatural Japanese with a private WillBooster package, and fail when it
+finds any. Where that package cannot run, as without access to it, the check is skipped and the recap does not list it.
+
 `wb verify` and `wb verify --full` are intended for coding agents. The log path is printed at startup.
 Successful runs print the completed steps and their durations. Failures print the
 failed step name, exit code, and its last 100 lines (at most 16 KiB), followed by
