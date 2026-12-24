@@ -31,8 +31,14 @@ export function buildWordingCheckCommand(files: string[]): [command: string, ...
 export async function checkWording(project: Project, files: string[]): Promise<boolean | undefined> {
   const [command, ...args] = buildWordingCheckCommand(files);
   try {
-    const { status, stderr, stdout } = await spawnAsync(command, args, { cwd: project.dirPath, env: project.env });
-    console.info(`${buildShellCommand([command, ...args])}\n${stdout}${stderr}`);
+    console.info(buildShellCommand([command, ...args]));
+    const { status } = await spawnAsync(command, args, {
+      collectOutput: false,
+      cwd: project.dirPath,
+      env: project.env,
+      printingStderr: true,
+      printingStdout: true,
+    });
     if (status === 0) return true;
     // bunx exits with 1 when it cannot install the package, as for everyone without access to it.
     return status === VIOLATION_EXIT_CODE ? false : undefined;
