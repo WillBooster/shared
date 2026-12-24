@@ -257,6 +257,8 @@ async function willboosterifyRepository(
     console.error(visibilityError);
     return false;
   }
+  // Before anything that may install the dependencies, which the check below does in a fresh clone.
+  assertSafeDependencySources(allPackageConfigs);
   if (appliedVersionLabel && !(await wouldAgentsMdChange(rootConfig, allPackageConfigs))) {
     console.info(`Skip ${rootDirPath}: wbfy ${appliedVersionLabel} is already applied. Pass --force to re-apply.`);
     return true;
@@ -282,7 +284,6 @@ async function willboosterifyRepository(
       console.info(config);
     }
   }
-  assertSafeDependencySources(allPackageConfigs);
   // Managed repositories use Bun with mise (and optionally fnox).
   const previousBunGlobalStore = readBunGlobalStore(rootDirPath);
   // Root-level install layout must cover workspace apps too: Next.js commonly lives under
