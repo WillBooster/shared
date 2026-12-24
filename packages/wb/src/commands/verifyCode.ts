@@ -3,12 +3,14 @@ import path from 'node:path';
 import chalk from 'chalk';
 import type { ArgumentsCamelCase, Argv, CommandModule, InferredOptionTypes } from 'yargs';
 
-import type { Project } from '../project.js';
+import type { FoundProjects, Project } from '../project.js';
 import { findDescendantProjects, findRootAndSelfProjects, findSelfProject } from '../project.js';
 import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
 import { normalizeBunLockfile } from '../utils/bunLockfile.js';
-import { PackageCommandError, runPackageCommand } from '../utils/packageCommand.js';
+import { PackageCommandError, printCommand, runPackageCommand } from '../utils/packageCommand.js';
+import { buildShellCommand } from '../utils/shell.js';
 import { startVerificationOutput } from '../utils/verificationOutput.js';
+import { buildWordingCheckCommand, checkWording, findChangedMarkdownFiles } from '../utils/wordingCheck.js';
 import { checkCodeGaugeForVerify, printCodeGaugeCommandsForVerify } from './codeGauge.js';
 import { buildLintCommand, lint, type LintCommandArgv } from './lint.js';
 import { checkSlidevDecks, findSlidevDecks } from './slidevCheck.js';
@@ -88,7 +90,7 @@ export const verifyCodeCommand: CommandModule<unknown, VerifyCodeCommandOptions>
     const progress: VerificationProgress = { steps, reporter };
     let exitCode = 0;
     try {
-      await verifyCode(projects.self, argv, progress);
+      await verifyCode(projects, argv, progress);
       if (argv.full) await verifyFully(projects.self, argv, progress);
       reporter?.succeed();
       printVerifySummary(steps, Boolean(argv.dryRun));
@@ -106,7 +108,7 @@ export const verifyCodeCommand: CommandModule<unknown, VerifyCodeCommandOptions>
 };
 
 async function verifyCode(
-  project: Project,
+  { root, self: project }: Omit<FoundProjects, 'descendants'>,
   argv: VerifyCodeCommandArgv,
   progress: VerificationProgress
 ): Promise<void> {
@@ -160,6 +162,35 @@ async function verifyCode(
       return 0;
     })
   );
+  await verifyWording(project, root.dirPath, argv, progress);
+}
+
+/** Fails on the unnatural Japanese in changed Markdown files, and is no step where the check cannot run. */
+async function verifyWording(
+  project: Project,
+  rootDirPath: string,
+  argv: VerifyCodeCommandArgv,
+  progress: VerificationProgress
+): Promise<void> {
+  const files = await findChangedMarkdownFiles(project, rootDirPath);
+  if (files.length === 0) return;
+
+  const step = { detail: `${files.length} changed Markdown file(s)`, name: 'check-wording' };
+  if (argv.dryRun) {
+    await runStep(progress, step, async () => {
+      printCommand(buildShellCommand(buildWordingCheckCommand(files)), project.dirPath);
+    });
+    return;
+  }
+  progress.reporter?.startStep(step.name);
+  const startedAt = Date.now();
+  const isNatural = await checkWording(project, files);
+  if (isNatural === false) {
+    console.info(chalk.red(chalk.bold('Failed:'), step.name));
+    throw new PackageCommandError(1);
+  }
+  if (isNatural) progress.steps.push({ ...step, durationMs: Date.now() - startedAt });
+  progress.reporter?.startStep();
 }
 
 async function verifyFully(

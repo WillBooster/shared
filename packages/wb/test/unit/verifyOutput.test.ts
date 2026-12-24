@@ -512,13 +512,16 @@ async function createFixture(scripts: Record<string, string> = {}, workspaces?: 
     path.join(dir, 'test/unit/example.test.ts'),
     "import { test, expect } from 'bun:test'; test('example', () => { console.log('RAW_TEST_STDOUT'); expect(1).toBe(1); });"
   );
+  // Keeps the wording check of a fixture's Markdown files from downloading the private package.
+  await fs.mkdir(path.join(dir, 'bin'));
+  await fs.writeFile(path.join(dir, 'bin', 'bunx'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
   return dir;
 }
 
 async function runCli(dir: string, args: string[], env = process.env): Promise<SpawnAsyncReturns> {
   return await spawnAsync('node', [cliPath, ...args], {
     cwd: dir,
-    env,
+    env: { ...env, PATH: `${path.join(dir, 'bin')}${path.delimiter}${env.PATH}` },
     timeout: 30_000,
   });
 }

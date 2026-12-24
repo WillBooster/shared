@@ -86,7 +86,8 @@ async function fixText(kernel: TextlintKernel, textWithBom: string, filePath: st
   return bom + output.replaceAll(String.fromCodePoint(standIn), () => supplementaryCjks[index++] ?? '');
 }
 
-async function listMarkdownFiles(rootDirPath: string): Promise<string[]> {
+/** The absolute paths of the Markdown files whose prose wb may hold to its rules, leaving out verbatim and generated ones. */
+export async function listMarkdownFiles(rootDirPath: string): Promise<string[]> {
   const listed = await gitLsMarkdownFiles(rootDirPath, ['--exclude-standard']);
   // Unlike `--exclude-from`, this resolves anchored patterns against the ignore file's own directory.
   const ignored = new Set(
