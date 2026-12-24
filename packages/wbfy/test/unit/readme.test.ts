@@ -3,7 +3,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { generateReadme, readAppliedWbfyVersionLabel, writeBadgeBlock } from '../../src/generators/readme.js';
+import {
+  generateReadme,
+  markWbfyBadgeIncomplete,
+  readAppliedWbfyVersionLabel,
+  writeBadgeBlock,
+} from '../../src/generators/readme.js';
 import { getPackageConfig } from '../../src/packageConfig.js';
 import { fsUtil } from '../../src/utils/fsUtil.js';
 import * as version from '../../src/utils/version.js';
@@ -270,6 +275,60 @@ test('reads back the version label the badge records', async () => {
     // Hyphens are escaped as `--` in the badge URL and must be unescaped back.
     await runGenerateReadme(dirPath, 'abc1234-local');
     expect(await readAppliedWbfyVersionLabel(dirPath)).toBe('abc1234-local');
+  });
+});
+
+test.each([
+  ['a plain README', ''],
+  ['front matter', '---\npurpose: Example.\n---\n\n'],
+  ['a byte order mark', '\uFEFF'],
+])('forgets the applied version of an unfinished run and restores it (%s)', async (_, prefix) => {
+  await withTempDir(async (dirPath) => {
+    const filePath = path.resolve(dirPath, 'README.md');
+    const custom = '[![custom](https://example.test/b.svg)](https://example.test)';
+    fs.writeFileSync(filePath, `${prefix}# Project\n\n${custom}\n\n\`\`\`md\n${badgeOf('1.2.3')}\n\`\`\`\n`);
+    const applied = await runGenerateReadme(dirPath, '1.2.3');
+
+    await markWbfyBadgeIncomplete(dirPath);
+    expect(fs.readFileSync(filePath, 'utf8')).toBe(applied.replace(badgeOf('1.2.3'), badgeOf('incomplete')));
+    expect(await readAppliedWbfyVersionLabel(dirPath)).toBe('incomplete');
+    expect(await runGenerateReadme(dirPath, '1.2.3')).toBe(applied);
+  });
+});
+
+const semanticReleaseBadge =
+  '[![semantic-release](https://img.shields.io/badge/%20%20%F0%9F%93%A6%F0%9F%9A%80-semantic--release-e10079.svg)](https://github.com/semantic-release/semantic-release)';
+
+test.each([
+  ['alone', '', '# Project'],
+  ['next to another badge', '\n[![custom](https://example.test/b.svg)](https://example.test)', '# Project'],
+  ['above an HTML title', '', '<h1>Project</h1>'],
+])('moves its badge under a title added below it (%s)', async (_, otherBadge, title) => {
+  await withTempDir(async (dirPath) => {
+    fs.writeFileSync(
+      path.resolve(dirPath, 'README.md'),
+      `${semanticReleaseBadge}\n${badgeOf('incomplete')}${otherBadge}\n\n${title}\n\nBody.\n`
+    );
+
+    const content = await runGenerateReadme(dirPath, '1.2.3');
+    const leadingBlock = otherBadge ? `${otherBadge.trim()}\n\n` : '';
+    expect(content).toBe(`${leadingBlock}${title}\n\n${badgeOf('1.2.3')}\n\nBody.\n`);
+    expect(await readAppliedWbfyVersionLabel(dirPath)).toBe('1.2.3');
+  });
+});
+
+test.each([
+  ['a comment', '<!-- Note -->'],
+  ['a paragraph', 'Introduction.'],
+])('leaves no old badge behind when %s is added above the title', async (_, preamble) => {
+  await withTempDir(async (dirPath) => {
+    fs.writeFileSync(
+      path.resolve(dirPath, 'README.md'),
+      `${preamble}\n\n# Project\n\n${badgeOf('incomplete')}\n\nBody.\n`
+    );
+
+    const content = await runGenerateReadme(dirPath, '1.2.3');
+    expect(content).toBe(`${badgeOf('1.2.3')}\n\n${preamble}\n\n# Project\n\nBody.\n`);
   });
 });
 

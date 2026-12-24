@@ -15,7 +15,7 @@ const priorityLabels: [name: string, color: string][] = [
 const agentLabelNames = ['retrospect'];
 
 export async function setupLabels(config: PackageConfig): Promise<void> {
-  return logger.functionIgnoringException('setupLabels', async () => {
+  await logger.bestEffortFunction('setupLabels', async () => {
     const { repoAuthor: owner, repoName: repo } = config;
     if (!owner || !repo || !config.isWillBoosterRepo) return;
     if (!hasGitHubToken()) return;

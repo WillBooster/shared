@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { writeFileAtomic } from '@willbooster/shared-lib-node/src';
 import type { Image, Link, Paragraph, PhrasingContent, RootContent } from 'mdast';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 
 import { logger } from '../logger.js';
 import type { PackageConfig } from '../packageConfig.js';
-import { runWithConcurrencyLimit } from '../utils/concurrencyLimit.js';
 import { matchFrontMatter } from '../utils/frontMatter.js';
 import { fsUtil } from '../utils/fsUtil.js';
 import { getOctokit } from '../utils/githubUtil.js';
@@ -41,8 +41,38 @@ export async function readAppliedWbfyVersionLabel(dirPath: string): Promise<stri
   // repository, and the answer only ever suppresses work — so anything but a readable in-repository
   // README means "not known to be applied" and the run proceeds.
   const readme = await fsUtil.readFileConfinedIfExists(path.resolve(dirPath, 'README.md')).catch(() => {});
-  if (readme === undefined) return undefined;
+  return readme === undefined ? undefined : findWbfyBadge(readme)?.label;
+}
 
+/**
+ * Replaces the version in the wbfy badge, so that a run which does not reach `generateReadme` leaves
+ * the repository recorded as not applied, whichever version the badge named before. Throws when the
+ * README cannot be read or written, since a badge left as it was would hide a failure of the run.
+ */
+export async function markWbfyBadgeIncomplete(dirPath: string): Promise<void> {
+  const filePath = path.resolve(dirPath, 'README.md');
+  const readme = await fsUtil.readFileIfExists(filePath);
+  const badge = readme === undefined ? undefined : findWbfyBadge(readme);
+  if (readme === undefined || !badge) return;
+
+  await writeFileAtomic(
+    filePath,
+    readme.slice(0, badge.start) + buildWbfyBadge('incomplete') + readme.slice(badge.end)
+  );
+}
+
+interface WbfyBadge {
+  label: string;
+  start: number;
+  end: number;
+  block: Paragraph;
+  blockStart: number;
+  blockEnd: number;
+}
+
+function findWbfyBadge(readme: string): WbfyBadge | undefined {
+  // The parser drops a byte order mark, so its offsets do not count it.
+  const byteOrderMarkLength = readme.startsWith('\uFEFF') ? 1 : 0;
   // The README is parsed rather than scanned, for the same reason writeBadgeBlock parses it, and
   // only the shape writeBadgeBlock itself writes counts as an applied badge: a top-level paragraph
   // of badges. A badge anywhere else is content that merely mentions one — a fenced example (wbfy's
@@ -54,7 +84,14 @@ export async function readAppliedWbfyVersionLabel(dirPath: string): Promise<stri
       if (!isBadgeNode(badge)) continue;
       const { url } = badge.children[0];
       if (url.startsWith(wbfyBadgeUrlPrefix) && url.endsWith(wbfyBadgeUrlSuffix)) {
-        return url.slice(wbfyBadgeUrlPrefix.length, -wbfyBadgeUrlSuffix.length).replaceAll('--', '-');
+        return {
+          label: url.slice(wbfyBadgeUrlPrefix.length, -wbfyBadgeUrlSuffix.length).replaceAll('--', '-'),
+          start: byteOrderMarkLength + badge.position!.start.offset!,
+          end: byteOrderMarkLength + badge.position!.end.offset!,
+          block: node,
+          blockStart: byteOrderMarkLength + startOffsetWithIndent(readme.slice(byteOrderMarkLength), node),
+          blockEnd: byteOrderMarkLength + node.position!.end.offset!,
+        };
       }
     }
   }
@@ -90,10 +127,28 @@ export async function generateReadme(config: PackageConfig): Promise<void> {
     // The block is written in one pass from the badges wbfy manages right now. A badge that is no
     // longer wanted — a superseded version, or one whose workflow is gone — simply is not in the
     // list, so nothing has to remove it.
-    newContent = writeBadgeBlock(newContent, badges);
+    newContent = writeBadgeBlock(removeManagedBadgeBlock(newContent), badges);
 
-    await runWithConcurrencyLimit(() => fsUtil.generateFile(filePath, newContent, getLineEnding(newContent)));
+    // Atomic, because a partly written README could already hold the badge that records success.
+    await writeFileAtomic(filePath, `${newContent.trimEnd()}${getLineEnding(newContent)}`);
   });
+}
+
+/**
+ * Removes the managed badges from the paragraph that holds the wbfy badge, wherever the user's edits
+ * (e.g., a title or a comment added around it) moved it: `writeBadgeBlock` replaces only a block right
+ * under the title, and one left elsewhere would keep showing its outdated badges.
+ */
+function removeManagedBadgeBlock(readme: string): string {
+  const badge = findWbfyBadge(readme);
+  if (!badge) return readme;
+  const keptBadges = readBadges(badge.block, readme.replace(/^\uFEFF/u, '')).filter((text) => !isManagedBadge(text));
+  const rest = readme.slice(badge.blockEnd);
+  return (
+    readme.slice(0, badge.blockStart) +
+    keptBadges.join(getLineEnding(readme)) +
+    (keptBadges.length > 0 ? rest : rest.replace(/^(?:[ \t]*\r?\n)+/u, ''))
+  );
 }
 
 async function getPublishedNpmPackageName(config: PackageConfig): Promise<string | undefined> {

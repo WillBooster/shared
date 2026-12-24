@@ -45,7 +45,7 @@ import { generatePackageJson, getWorkspacePackageDirs } from './generators/packa
 import { generatePrettierignore } from './generators/prettierignore.js';
 import { generatePyrightConfigJson } from './generators/pyrightConfig.js';
 import { fixRailwayignore } from './generators/railwayignore.js';
-import { generateReadme, readAppliedWbfyVersionLabel } from './generators/readme.js';
+import { generateReadme, markWbfyBadgeIncomplete, readAppliedWbfyVersionLabel } from './generators/readme.js';
 import { generateReleaserc } from './generators/releaserc.js';
 import { generateRenovateJsonc } from './generators/renovateJsonc.js';
 import { generateReviewFixLoopConfig } from './generators/reviewFixLoopConfig.js';
@@ -60,6 +60,7 @@ import { setupLabels } from './github/label.js';
 import { setupRepositoryRulesets } from './github/ruleset.js';
 import { setupGitHubSettings } from './github/settings.js';
 import { generateGitHubTemplates } from './github/template.js';
+import { logger } from './logger.js';
 import { options } from './options.js';
 import type { PackageConfig } from './packageConfig.js';
 import {
@@ -239,6 +240,7 @@ async function willboosterifyRepository(
   skipDeps: boolean,
   appliedVersionLabel: string | undefined
 ): Promise<boolean> {
+  logger.failedSteps.clear();
   const subDirPaths = await listSubPackageDirPaths(rootDirPath);
   const preflightError =
     (await findUnwritableManagedFileError(rootDirPath, subDirPaths)) ??
@@ -261,6 +263,8 @@ async function willboosterifyRepository(
     console.info(`Skip ${rootDirPath}: wbfy ${appliedVersionLabel} is already applied. Pass --force to re-apply.`);
     return true;
   }
+  // Before the first write, so that a failed or killed run is not skipped as already applied.
+  await markWbfyBadgeIncomplete(rootDirPath);
   const unconvertedWorkerError = findUnconvertedWorkerError(rootConfig, allPackageConfigs);
   if (unconvertedWorkerError) {
     allowCfToolchainInstallation(rootDirPath);
@@ -291,15 +295,19 @@ async function willboosterifyRepository(
   await generateBunfigToml(rootConfig, useGlobalStore, allPackageConfigs);
   await generateMiseToml(rootConfig);
   const rustVersion = await generateRustToolchain(rootConfig);
-  if (!(await setUpMiseTools(rootConfig, rustVersion))) return false;
+  if (!(await setUpMiseTools(rootConfig, rustVersion))) {
+    // Left running, it would write into this repository and report its failure during the next one.
+    await fixTyposPromise;
+    return false;
+  }
   await generateFnoxToml(rootConfig);
   // Run after generateFnoxToml so its transactional recipient sync cannot restore a snapshot
   // over definitions inserted here.
   await ensureWbEnvDefinitions(rootConfig, allPackageConfigs);
 
   // The layout must be verified installable BEFORE any `bun add` mutates package.json files:
-  // per-package installs tolerate failures (their status is discarded), so a layout that
-  // cannot install would silently drop every managed dependency update for the rest of the run.
+  // per-package installs do not stop the run, so a layout that cannot install would drop every
+  // managed dependency update for the rest of the run.
   // A docs-only repository has no manifest to probe on its first run; generatePackageJson below
   // creates it before the authoritative refreshBunLock check.
   // fixTypos must finish here: it rewrites source files that the install's lifecycle scripts may
@@ -321,12 +329,20 @@ async function willboosterifyRepository(
   await renormalizeTrackedTextFiles(rootDirPath);
   const isBunLockUpToDate = await refreshAndNormalizeBunLock(rootDirPath);
   await spawnAndReturnStatus('bun', ['cleanup'], rootDirPath);
-  // An updated AGENTS.md would make the retry skip this repository as already applied.
-  if (!isBunLockUpToDate) return false;
-
   // After cleanup, which formats AGENTS_EXTRA.md, or the next run would find AGENTS.md outdated.
   await generateAgentInstructions(rootConfig, allPackageConfigs);
-  return checkAgentsMdSize(rootConfig);
+  const agentsMdFitsLimit = await checkAgentsMdSize(rootConfig);
+  return isBunLockUpToDate && agentsMdFitsLimit && (await recordAppliedVersion(rootConfig));
+}
+
+/** Returns false, leaving the badge incomplete, when a step of the run failed. */
+async function recordAppliedVersion(rootConfig: PackageConfig): Promise<boolean> {
+  if (logger.failedSteps.size === 0) await generateReadme(rootConfig);
+  if (logger.failedSteps.size === 0) return true;
+  console.error(
+    `wbfy could not finish ${rootConfig.dirPath}, because these steps failed: ${[...logger.failedSteps].join(', ')}. See their errors above and re-run.`
+  );
+  return false;
 }
 
 /**
@@ -435,6 +451,7 @@ async function findUnwritableManagedFileError(rootDirPath: string, subDirPaths: 
       'lefthook.yml',
       'mise.toml',
       'package.json',
+      'README.md',
       'tsconfig.json',
     ].map((name) => path.resolve(rootDirPath, name)),
     ...subDirPaths.flatMap((subDirPath) =>
@@ -518,7 +535,7 @@ async function loadPackageConfigs(
 function findUnconvertedWorkerError(rootConfig: PackageConfig, allPackageConfigs: PackageConfig[]): string | undefined {
   const unconvertedDirPaths = findUnconvertedWorkerDirPaths(allPackageConfigs);
   return unconvertedDirPaths.length > 0
-    ? `Skip ${rootConfig.dirPath} (wbfy updates only the release-age excludes in this directory's bunfig.toml for such a repository, so that the cf toolchain can be installed: run it at the repository root, whose bunfig.toml Bun reads; an error above means it could not): convert each Worker below from its wrangler config to cloudflare.config.ts with \`cf migrate\` (and upgrade wb in the same change) before applying wbfy.\n${unconvertedDirPaths.join('\n')}`
+    ? `Skip ${rootConfig.dirPath} (besides the wbfy badge, wbfy updates only the release-age excludes in this directory's bunfig.toml for such a repository, so that the cf toolchain can be installed: run it at the repository root, whose bunfig.toml Bun reads; an error above means it could not): convert each Worker below from its wrangler config to cloudflare.config.ts with \`cf migrate\` (and upgrade wb in the same change) before applying wbfy.\n${unconvertedDirPaths.join('\n')}`
     : undefined;
 }
 
@@ -562,7 +579,6 @@ async function generateRepositoryLevelFiles(
     !!rootConfig.repository?.startsWith('github:') &&
     rootConfig.isRoot;
   await Promise.all([
-    generateReadme(rootConfig),
     ...(rootConfig.isRoot && rootConfig.cargoTomlDirPaths.length > 0 ? [generateCargoConfigToml(rootConfig)] : []),
     generateDockerignore(rootConfig),
     generateEditorconfig(rootConfig),

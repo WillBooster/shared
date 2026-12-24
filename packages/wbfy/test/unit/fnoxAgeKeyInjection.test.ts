@@ -97,9 +97,7 @@ test('does not remap FNOX_AGE_KEY while the fnox recipient sync failed', async (
 
       expect(readCallerJob(workflowsPath).secrets?.FNOX_AGE_KEY).toBe('${{ secrets.FNOX_AGE_KEY }}');
     } finally {
-      // failFnoxSync sets the process-global exit code; reset it so this test run's own status
-      // stays meaningful, and clear the module-level flag via a no-op non-WillBooster run.
-      process.exitCode = 0;
+      // Clear the module-level flag via a no-op non-WillBooster run.
       await generateFnoxToml(createConfig({ isWillBoosterRepo: false }));
     }
   });

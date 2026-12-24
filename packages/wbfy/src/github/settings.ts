@@ -6,7 +6,7 @@ import type { PackageConfig } from '../packageConfig.js';
 import { getOctokit, hasGitHubToken, isGitHubPermissionOrVisibilityError } from '../utils/githubUtil.js';
 
 export async function setupGitHubSettings(config: PackageConfig): Promise<void> {
-  return logger.functionIgnoringException('setupGitHubSettings', async () => {
+  await logger.bestEffortFunction('setupGitHubSettings', async () => {
     const { repoAuthor: owner, repoName: repo } = config;
     if (!owner || !repo) return;
     if (!config.isWillBoosterRepo) return;
