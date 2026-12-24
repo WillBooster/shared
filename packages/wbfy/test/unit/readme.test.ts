@@ -317,6 +317,21 @@ test.each([
   });
 });
 
+test.each([
+  ['a comment', '<!-- Note -->'],
+  ['a paragraph', 'Introduction.'],
+])('leaves no old badge behind when %s is added above the title', async (_, preamble) => {
+  await withTempDir(async (dirPath) => {
+    fs.writeFileSync(
+      path.resolve(dirPath, 'README.md'),
+      `${preamble}\n\n# Project\n\n${badgeOf('incomplete')}\n\nBody.\n`
+    );
+
+    const content = await runGenerateReadme(dirPath, '1.2.3');
+    expect(content).toBe(`${badgeOf('1.2.3')}\n\n${preamble}\n\n# Project\n\nBody.\n`);
+  });
+});
+
 // Content that merely mentions a badge is not an applied badge, and reading it as one would skip
 // every fixer for the repository.
 test.each([

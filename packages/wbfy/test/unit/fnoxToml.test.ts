@@ -152,9 +152,6 @@ recipients = [
     await generateFnoxToml(createConfig({ dirPath, repository: 'github:example/example', isWillBoosterRepo: false }));
 
     expect(fs.readFileSync(path.join(dirPath, 'fnox.toml'), 'utf8')).toBe(originalContent);
-    // Assert the synchronization flag itself, which generateFnoxToml resets on every call. The
-    // process-global process.exitCode is never reset and every failure path of this module writes
-    // it, so a failure-path test added to this file would contaminate that assertion.
     expect(hasFnoxSyncFailed()).toBe(false);
   } finally {
     fs.rmSync(dirPath, { force: true, recursive: true });

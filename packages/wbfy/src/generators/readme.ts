@@ -23,11 +23,8 @@ const wbfyBadgeLink = 'https://github.com/WillBooster/shared/tree/main/packages/
 const npmPackageUrlPrefix = 'https://www.npmjs.com/package/';
 const npmLicenseBadgePattern = /^\[!\[[^\]]*\]\(https:\/\/img\.shields\.io\/npm\/l\/[^)\s]+\)\]\([^)\s]+\)$/u;
 
-const wbfyBadgePattern =
-  /^\[!\[wbfy\]\(https:\/\/img\.shields\.io\/badge\/wbfy-[^)\s]+-1e90ff\.svg\)\]\(https:\/\/github\.com\/WillBooster\/shared\/tree\/main\/packages\/wbfy\)$/u;
-
 const managedBadgePatterns = [
-  wbfyBadgePattern,
+  /^\[!\[wbfy\]\(https:\/\/img\.shields\.io\/badge\/wbfy-[^)\s]+-1e90ff\.svg\)\]\(https:\/\/github\.com\/WillBooster\/shared\/tree\/main\/packages\/wbfy\)$/u,
   /^\[!\[[^\]]*\]\((https:\/\/github\.com\/[^)\s]+\/actions\/workflows\/[^)\s]+)\/badge\.svg\)\]\(\1\)$/u,
   /^\[!\[[^\]]*\]\([^)\s]+\)\]\(https?:\/\/(?:www\.)?npmjs\.com\/package\/[^)\s]*\)$/u,
   npmLicenseBadgePattern,
@@ -65,7 +62,16 @@ export async function markWbfyBadgeIncomplete(dirPath: string): Promise<void> {
   );
 }
 
-function findWbfyBadge(readme: string): { label: string; start: number; end: number } | undefined {
+interface WbfyBadge {
+  label: string;
+  start: number;
+  end: number;
+  block: Paragraph;
+  blockStart: number;
+  blockEnd: number;
+}
+
+function findWbfyBadge(readme: string): WbfyBadge | undefined {
   // The parser drops a byte order mark, so its offsets do not count it.
   const byteOrderMarkLength = readme.startsWith('\uFEFF') ? 1 : 0;
   // The README is parsed rather than scanned, for the same reason writeBadgeBlock parses it, and
@@ -83,6 +89,9 @@ function findWbfyBadge(readme: string): { label: string; start: number; end: num
           label: url.slice(wbfyBadgeUrlPrefix.length, -wbfyBadgeUrlSuffix.length).replaceAll('--', '-'),
           start: byteOrderMarkLength + badge.position!.start.offset!,
           end: byteOrderMarkLength + badge.position!.end.offset!,
+          block: node,
+          blockStart: byteOrderMarkLength + node.position!.start.offset!,
+          blockEnd: byteOrderMarkLength + node.position!.end.offset!,
         };
       }
     }
@@ -119,10 +128,27 @@ export async function generateReadme(config: PackageConfig): Promise<void> {
     // The block is written in one pass from the badges wbfy manages right now. A badge that is no
     // longer wanted — a superseded version, or one whose workflow is gone — simply is not in the
     // list, so nothing has to remove it.
-    newContent = writeBadgeBlock(newContent, badges);
+    newContent = writeBadgeBlock(removeManagedBadgeBlock(newContent), badges);
 
     await runWithConcurrencyLimit(() => fsUtil.generateFile(filePath, newContent, getLineEnding(newContent)));
   });
+}
+
+/**
+ * Removes the managed badges from the paragraph that holds the wbfy badge, wherever the user's edits
+ * (e.g., a title or a comment added around it) moved it: `writeBadgeBlock` replaces only a block right
+ * under the title, and one left elsewhere would keep showing its outdated badges.
+ */
+function removeManagedBadgeBlock(readme: string): string {
+  const badge = findWbfyBadge(readme);
+  if (!badge) return readme;
+  const keptBadges = readBadges(badge.block, readme.replace(/^\uFEFF/u, '')).filter((text) => !isManagedBadge(text));
+  const rest = readme.slice(badge.blockEnd);
+  return (
+    readme.slice(0, badge.blockStart) +
+    keptBadges.join(getLineEnding(readme)) +
+    (keptBadges.length > 0 ? rest : rest.replace(/^(?:[ \t]*\r?\n)+/u, ''))
+  );
 }
 
 async function getPublishedNpmPackageName(config: PackageConfig): Promise<string | undefined> {
@@ -228,7 +254,6 @@ async function hasAnyWorkflowRun(
  * user's content is possible.
  */
 // code-gauge-allow functionCognitiveComplexity -- The steps share the parsed nodes and offsets; splitting them would pass that state around.
-// code-gauge-allow functionNcss -- For the same reason.
 export function writeBadgeBlock(readme: string, managedBadges: string[]): string {
   const lineEnding = getLineEnding(readme);
   // A BOM is not Markdown: left in the text it hides the `#` of the title from the parser, and
@@ -250,20 +275,11 @@ export function writeBadgeBlock(readme: string, managedBadges: string[]): string
   const keepsLeadingBlock = !!nodes[0] && isBadgeBlockNode(nodes[0]) && isTitleNode(nodes[1]);
   const titleIndex = keepsLeadingBlock ? 1 : isTitleNode(nodes[0]) ? 0 : -1;
   // Without a recognizable title the block sits at the very top, above everything.
-  const leadingBadges = keepsLeadingBlock ? readBadges(nodes[0] as Paragraph, content) : [];
-  // wbfy's own block ends up above the title when a title is added under it. Left there, its outdated
-  // version would be read before the current one.
-  const rewritesLeadingBlock = leadingBadges.some((badge) => wbfyBadgePattern.test(badge));
-  const headStartNode = keepsLeadingBlock && !rewritesLeadingBlock ? nodes[0]! : nodes[titleIndex];
-  const title =
+  const headStartNode = keepsLeadingBlock ? nodes[0]! : nodes[titleIndex];
+  const head =
     titleIndex === -1
       ? ''
       : content.slice(startOffsetWithIndent(content, headStartNode!), nodes[titleIndex]!.position!.end.offset);
-  const head = rewritesLeadingBlock
-    ? [leadingBadges.filter((badge) => !isManagedBadge(badge)).join(lineEnding), title]
-        .filter(Boolean)
-        .join(`${lineEnding}${lineEnding}`)
-    : title;
 
   const badgeBlockNodes: Paragraph[] = [];
   for (let nodeIndex = titleIndex + 1; ; nodeIndex++) {
