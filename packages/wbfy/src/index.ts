@@ -263,14 +263,7 @@ async function willboosterifyRepository(
   }
   const unconvertedWorkerError = findUnconvertedWorkerError(rootConfig, allPackageConfigs);
   if (unconvertedWorkerError) {
-    // The conversion has to install the cf toolchain first, which the release-age gate blocks
-    // until bunfig.toml carries the shared temporary excludes.
-    try {
-      updateBunReleaseAgeExcludes(rootDirPath);
-    } catch (error) {
-      // The conversion guidance below matters more than this convenience.
-      console.error(error);
-    }
+    allowCfToolchainInstallation(rootDirPath);
     console.error(unconvertedWorkerError);
     return false;
   }
@@ -334,6 +327,19 @@ async function willboosterifyRepository(
   // After cleanup, whose formatting may change the size of AGENTS.md.
   const agentsMdFitsLimit = await checkAgentsMdSize(rootConfig);
   return isBunLockUpToDate && agentsMdFitsLimit;
+}
+
+/**
+ * The conversion to cf has to install its toolchain first, which the release-age gate blocks until
+ * bunfig.toml carries the shared temporary excludes.
+ */
+function allowCfToolchainInstallation(rootDirPath: string): void {
+  try {
+    updateBunReleaseAgeExcludes(rootDirPath);
+  } catch (error) {
+    // The conversion guidance the caller prints matters more than this convenience.
+    console.error(error);
+  }
 }
 
 async function setUpMiseTools(config: PackageConfig, rustVersion: string | undefined): Promise<boolean> {
