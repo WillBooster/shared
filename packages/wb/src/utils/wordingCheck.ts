@@ -10,9 +10,9 @@ const BASE_REF = 'origin/HEAD';
 const VIOLATION_EXIT_CODE = 3;
 
 /** The Markdown files that the branch changed since the merge-base with `origin/HEAD`, relative to the project. */
-export async function findChangedMarkdownFiles(project: Project): Promise<string[]> {
+export async function findChangedMarkdownFiles(project: Project, rootDirPath: string): Promise<string[]> {
   const [checkedPaths, ...outputs] = await Promise.all([
-    listMarkdownFiles(project.dirPath),
+    listMarkdownFiles(rootDirPath),
     runGit(project, ['diff', '--name-only', '--relative', '--diff-filter=d', '-z', '--merge-base', BASE_REF]),
     runGit(project, ['ls-files', '--others', '--exclude-standard', '-z']),
   ]);
@@ -32,11 +32,10 @@ export async function checkWording(project: Project, files: string[]): Promise<b
   const [command, ...args] = buildWordingCheckCommand(files);
   try {
     const { status, stderr, stdout } = await spawnAsync(command, args, { cwd: project.dirPath, env: project.env });
+    console.info(`${buildShellCommand([command, ...args])}\n${stdout}${stderr}`);
     if (status === 0) return true;
     // bunx exits with 1 when it cannot install the package, as for everyone without access to it.
-    if (status !== VIOLATION_EXIT_CODE) return undefined;
-    console.info(`${buildShellCommand([command, ...args])}\n${stdout}${stderr}`);
-    return false;
+    return status === VIOLATION_EXIT_CODE ? false : undefined;
   } catch {
     return undefined;
   }

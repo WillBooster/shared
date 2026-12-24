@@ -40,7 +40,8 @@ it.each([
       'changed.md',
       'new file.md',
     ]);
-    if (status !== 0) expect(stdout).toContain('changed.md:1: unnatural');
+    expect(stdout.includes('changed.md:1: unnatural')).toBe(status !== 0);
+    expect(await fs.readFile(path.join(dir, '.wb', 'verify.log'), 'utf8')).toContain('changed.md:1: unnatural');
   },
   60_000
 );
