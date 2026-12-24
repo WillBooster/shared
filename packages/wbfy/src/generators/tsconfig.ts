@@ -188,27 +188,6 @@ function buildRootJsonObj(config: PackageConfig): TsConfigJson {
 const frameworkDependencyNames = ['blitz', 'next', 'vinext'];
 const frameworkAppDirNames = ['app', 'src/app'];
 
-function getFrameworkWorkspaceExcludes(config: PackageConfig): string[] {
-  if (!config.doesContainSubPackageJsons) return [];
-  return getWorkspaceSubDirPaths(config)
-    .filter((workspaceDirPath) => dependsOnFramework(path.resolve(workspaceDirPath, 'package.json')))
-    .map((workspaceDirPath) => path.relative(config.dirPath, workspaceDirPath).replaceAll('\\', '/'));
-}
-
-function dependsOnFramework(manifestPath: string): boolean {
-  let manifest: PackageJson | null;
-  try {
-    manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as PackageJson | null;
-  } catch {
-    return false;
-  }
-  // A manifest that parses to a non-object (e.g. a file literally containing `null`) declares no
-  // dependencies; guard the property access, which would otherwise throw outside the try above.
-  if (!manifest || typeof manifest !== 'object') return false;
-  const dependencies = { ...manifest.dependencies, ...manifest.devDependencies };
-  return frameworkDependencyNames.some((dependencyName) => dependencies[dependencyName]);
-}
-
 const managedWorkspaceIncludeSuffixes = ['*.config.ts', 'scripts/**/*', 'src/**/*', 'test/**/*'];
 
 /**
@@ -254,7 +233,7 @@ function removeStaleManagedWorkspaceEntries(
   // obsolete workspace negations to remove when the declared packages still exist.
   const workspaceDirPaths = includesWorkspaceSources(config)
     ? getWorkspaceSubDirPaths(config)
-        .map((workspaceDirPath) => path.relative(path.resolve(config.dirPath), workspaceDirPath).replaceAll('\\', '/'))
+        .map((workspaceDirPath) => path.relative(config.dirPath, workspaceDirPath).replaceAll('\\', '/'))
         .filter((workspaceDirPath) => !frameworkWorkspaceExcludes.has(workspaceDirPath))
     : [];
   oldSettings.exclude = oldSettings.exclude.filter((entry) => {
@@ -272,6 +251,27 @@ function removeStaleManagedWorkspaceEntries(
     }
     return !coversWorkspaceDir(entry, workspaceDirPaths);
   });
+}
+
+function getFrameworkWorkspaceExcludes(config: PackageConfig): string[] {
+  if (!config.doesContainSubPackageJsons) return [];
+  return getWorkspaceSubDirPaths(config)
+    .filter((workspaceDirPath) => dependsOnFramework(path.resolve(workspaceDirPath, 'package.json')))
+    .map((workspaceDirPath) => path.relative(config.dirPath, workspaceDirPath).replaceAll('\\', '/'));
+}
+
+function dependsOnFramework(manifestPath: string): boolean {
+  let manifest: PackageJson | null;
+  try {
+    manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as PackageJson | null;
+  } catch {
+    return false;
+  }
+  // A manifest that parses to a non-object (e.g. a file literally containing `null`) declares no
+  // dependencies; guard the property access, which would otherwise throw outside the try above.
+  if (!manifest || typeof manifest !== 'object') return false;
+  const dependencies = { ...manifest.dependencies, ...manifest.devDependencies };
+  return frameworkDependencyNames.some((dependencyName) => dependencies[dependencyName]);
 }
 
 function includesWorkspaceSources(config: PackageConfig): boolean {
