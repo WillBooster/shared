@@ -36,16 +36,7 @@ test('uses the repository directory name before the first package.json is genera
 });
 
 test('lists the purpose and goals of the README front matter under Project Information and points to its other lists', async () => {
-  const tempRootPath = path.join(process.cwd(), '.tmp');
-  await fs.promises.mkdir(tempRootPath, { recursive: true });
-  const dirPath = await fs.promises.mkdtemp(path.join(tempRootPath, 'project-direction-'));
-
-  try {
-    fsUtil.setRootDirPath(dirPath);
-    await fs.promises.writeFile(path.join(dirPath, 'package.json'), '{ "name": "example" }');
-    await fs.promises.writeFile(
-      path.join(dirPath, 'README.md'),
-      `---
+  const content = await generateAgentsMdFromReadme(`---
 milestones:
   - 10,000 users
 purpose: >
@@ -59,14 +50,10 @@ nonGoals:
 ---
 
 # example
-`
-    );
-    const config = await getPackageConfig(dirPath, { isRoot: true });
-    assert.ok(config);
-    await generateAgentInstructions(config, [config]);
+`);
 
-    expect(await fs.promises.readFile(path.join(dirPath, 'AGENTS.md'), 'utf8')).toContain(
-      `- Package Manager: bun
+  expect(content).toContain(
+    `- Package Manager: bun
 - Purpose: Anyone can learn English in a short time.
 - Goals (an earlier goal outweighs a later one when choosing between alternatives; goals never widen what a task requests):
   - Learners finish a lesson in five minutes
@@ -75,12 +62,8 @@ nonGoals:
 - This codebase is yours: how it's built is your call, and you'll keep building on it; what it's for is set by the Project Information above and the requester.
 
 ## General Instructions`
-    );
-    expect(await fs.promises.readFile(path.join(dirPath, 'AGENTS.md'), 'utf8')).not.toMatch(/Product|`products`/u);
-  } finally {
-    fsUtil.setRootDirPath(undefined);
-    await fs.promises.rm(dirPath, { force: true, recursive: true });
-  }
+  );
+  expect(content).not.toMatch(/Product|`products`/u);
 });
 
 test('renders one subsection per product of the README front matter', async () => {
@@ -213,25 +196,10 @@ test.each([
   ['blank values', '---\npurpose: ""\ngoals:\n  - " "\n  -\n---\n'],
   ['products that state nothing', '---\nproducts:\n  alpha-cli:\n    goals: []\n  beta-service:\n---\n'],
 ])('lists no project direction when the README front matter holds %s', async (_name, readme) => {
-  const tempRootPath = path.join(process.cwd(), '.tmp');
-  await fs.promises.mkdir(tempRootPath, { recursive: true });
-  const dirPath = await fs.promises.mkdtemp(path.join(tempRootPath, 'empty-project-direction-'));
+  const content = await generateAgentsMdFromReadme(readme);
 
-  try {
-    fsUtil.setRootDirPath(dirPath);
-    await fs.promises.writeFile(path.join(dirPath, 'package.json'), '{ "name": "example" }');
-    await fs.promises.writeFile(path.join(dirPath, 'README.md'), readme);
-    const config = await getPackageConfig(dirPath, { isRoot: true });
-    assert.ok(config);
-    await generateAgentInstructions(config, [config]);
-
-    const content = await fs.promises.readFile(path.join(dirPath, 'AGENTS.md'), 'utf8');
-    expect(content).toContain('- Package Manager: bun\n- This codebase is yours');
-    expect(content).not.toContain('Goals (');
-  } finally {
-    fsUtil.setRootDirPath(undefined);
-    await fs.promises.rm(dirPath, { force: true, recursive: true });
-  }
+  expect(content).toContain('- Package Manager: bun\n- This codebase is yours');
+  expect(content).not.toContain('Goals (');
 });
 
 test.each([
