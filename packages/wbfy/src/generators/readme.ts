@@ -253,17 +253,16 @@ export function writeBadgeBlock(readme: string, managedBadges: string[]): string
   const leadingBadges = keepsLeadingBlock ? readBadges(nodes[0] as Paragraph, content) : [];
   // wbfy's own block ends up above the title when a title is added under it. Left there, its outdated
   // version would be read before the current one.
-  const keptLeadingBadges = leadingBadges.filter(
-    (badge) => !managedBadges.includes(badge) && !wbfyBadgePattern.test(badge)
-  );
-  const rewritesLeadingBlock = keptLeadingBadges.length < leadingBadges.length;
+  const rewritesLeadingBlock = leadingBadges.some((badge) => wbfyBadgePattern.test(badge));
   const headStartNode = keepsLeadingBlock && !rewritesLeadingBlock ? nodes[0]! : nodes[titleIndex];
   const title =
     titleIndex === -1
       ? ''
       : content.slice(startOffsetWithIndent(content, headStartNode!), nodes[titleIndex]!.position!.end.offset);
   const head = rewritesLeadingBlock
-    ? [keptLeadingBadges.join(lineEnding), title].filter(Boolean).join(`${lineEnding}${lineEnding}`)
+    ? [leadingBadges.filter((badge) => !isManagedBadge(badge)).join(lineEnding), title]
+        .filter(Boolean)
+        .join(`${lineEnding}${lineEnding}`)
     : title;
 
   const badgeBlockNodes: Paragraph[] = [];
