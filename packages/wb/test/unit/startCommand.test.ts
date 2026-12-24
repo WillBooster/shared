@@ -21,7 +21,7 @@ describe('wb start --help', () => {
 });
 
 describe('wb start --dry-run', () => {
-  it('makes automatic browser opening optional', async () => {
+  it('starts only the server when stdout is not a terminal', async () => {
     const temporaryDir = path.join(process.cwd(), '.tmp');
     fs.mkdirSync(temporaryDir, { recursive: true });
     const fixtureDir = fs.mkdtempSync(path.join(temporaryDir, 'wb-start-'));
@@ -42,7 +42,8 @@ describe('wb start --dry-run', () => {
       ]);
 
       expect(result.status).toBe(0);
-      expect(result.stdout).toContain('open-cli --optional');
+      expect(result.stdout).toContain('next dev');
+      expect(result.stdout).not.toContain('open-cli');
     } finally {
       fs.rmSync(fixtureDir, { recursive: true, force: true });
     }

@@ -106,6 +106,11 @@ describe('BaseScripts.testE2E', () => {
   } as unknown as Project;
 
   const scripts = new TestScripts();
+  const originalIsTTY = process.stdout.isTTY;
+
+  afterEach(() => {
+    process.stdout.isTTY = originalIsTTY;
+  });
 
   it('stabilizes a direct server before launching Playwright', async () => {
     const command = await scripts.testE2EProduction(
@@ -260,6 +265,7 @@ describe('BaseScripts.testE2E', () => {
   });
 
   it('escapes start commands passed to wb concurrently', async () => {
+    process.stdout.isTTY = true;
     const scriptsWithWait = new TestScriptsWithWait();
     const argv = yargs()
       .options(sharedOptionsBuilder)
@@ -282,6 +288,7 @@ describe('BaseScripts.testE2E', () => {
   });
 
   it('preserves explicit env-loading overrides when building nested concurrently commands', async () => {
+    process.stdout.isTTY = true;
     const scriptsWithWait = new TestScriptsWithWait();
     const argv = yargs()
       .options(sharedOptionsBuilder)
@@ -294,6 +301,14 @@ describe('BaseScripts.testE2E', () => {
 
     expect(command).toContain('--cascade-env=staging');
     expect(command).toContain('--auto-cascade-env=false');
+  });
+
+  it('keeps the server running when the browser cannot be opened from a terminal', async () => {
+    process.stdout.isTTY = true;
+
+    const command = await new TestScriptsWithWait().startDev(project, {} as ScriptArgv);
+
+    expect(command).toContain('wb open-cli --optional');
   });
 
   it('resets file-based Drizzle databases before test starts', async () => {
