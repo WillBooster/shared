@@ -139,6 +139,8 @@ export async function generateBunfigToml(
 }
 
 const fmtIgnorePatterns = [
+  // Only the root one is generated. The skip in index.ts compares it with the generator's exact output.
+  '/AGENTS.md',
   '**/.agents/**',
   '**/.claude/**',
   '**/.devcontainer/**',

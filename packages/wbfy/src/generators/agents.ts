@@ -35,12 +35,21 @@ export async function generateAgentInstructions(rootConfig: PackageConfig, allCo
   });
 }
 
+/** Whether the root's `AGENTS.md` holds what a run would generate; cleanup leaves the file as generated. */
+export async function isAgentsMdCurrent(rootConfig: PackageConfig, allConfigs: PackageConfig[]): Promise<boolean> {
+  if (!rootConfig.isRoot) return true;
+
+  const currentContent = await fsUtil.readFileIfExists(path.resolve(rootConfig.dirPath, 'AGENTS.md'));
+  const generatedContent = await buildAgentsMd(rootConfig, allConfigs);
+  return currentContent?.trim() === generatedContent.trim();
+}
+
 /** The owners' limit on the size of `AGENTS.md`, generated part and `AGENTS_EXTRA.md` together. */
 export const AGENTS_MD_MAX_BYTES = 20_000;
 
 /**
  * Returns false, after reporting the sizes on disk, when the root's `AGENTS.md` exceeds
- * `AGENTS_MD_MAX_BYTES`; call it after every step that may rewrite the file (e.g., formatting).
+ * `AGENTS_MD_MAX_BYTES`; call it after the file is generated.
  */
 export async function checkAgentsMdSize(rootConfig: PackageConfig): Promise<boolean> {
   if (!rootConfig.isRoot) return true;
@@ -124,19 +133,8 @@ async function readFileSize(filePath: string): Promise<number> {
   return stats?.size ?? 0;
 }
 
-const agentsExtraContentCache = new Map<string, string | undefined>();
-
-/**
- * Reads the root's user-authored AGENTS_EXTRA.md once per process: wbfy never rewrites the file,
- * and both the agent-instruction and Gemini generators need its content. Caching the resolved
- * value (not the Promise) is race-free because the two callers run sequentially in index.ts.
- */
-export async function readAgentsExtraContent(rootDirPath: string): Promise<string | undefined> {
-  const agentsExtraPath = path.resolve(rootDirPath, 'AGENTS_EXTRA.md');
-  if (!agentsExtraContentCache.has(agentsExtraPath)) {
-    agentsExtraContentCache.set(agentsExtraPath, await fsUtil.readFileIfExists(agentsExtraPath));
-  }
-  return agentsExtraContentCache.get(agentsExtraPath);
+export function readAgentsExtraContent(rootDirPath: string): Promise<string | undefined> {
+  return fsUtil.readFileIfExists(path.resolve(rootDirPath, 'AGENTS_EXTRA.md'));
 }
 
 function renderProjectInformation(direction: ProjectDirection): {

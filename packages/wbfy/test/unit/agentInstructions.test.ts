@@ -1,9 +1,11 @@
 import { expect, test } from 'bun:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
-import { generateAgentInstructions } from '../../src/generators/agents.js';
+import { generateAgentInstructions, isAgentsMdCurrent } from '../../src/generators/agents.js';
+import { generateBunfigToml } from '../../src/generators/bunfig.js';
 import { getPackageConfig } from '../../src/packageConfig.js';
 import { readProjectDirection } from '../../src/projectDirection.js';
 import { fsUtil } from '../../src/utils/fsUtil.js';
@@ -186,6 +188,71 @@ async function withReadme<T>(readme: string, run: (dirPath: string) => Promise<T
     fsUtil.setRootDirPath(undefined);
     await fs.promises.rm(dirPath, { force: true, recursive: true });
   }
+}
+
+const generatedReadme = '---\npurpose: Help teams\ngoals:\n  - Be fast\n---\n\n# Example\n';
+const generatedExtra = '- Rule A.\n- Rule B.\n';
+const reformattedReadme = '---\npurpose: AI エージェントが迷わず  __開発__ できるようにする\n---\n\n# Example\n';
+const reformattedExtra = 'Deploy only from main.\n';
+
+type AgentsMdSources = [readme: string, agentsExtra: string];
+
+const agentsMdEdits: [name: string, generated: AgentsMdSources, edited: AgentsMdSources, isCurrent: boolean][] = [
+  ['nothing', [generatedReadme, generatedExtra], [generatedReadme, generatedExtra], true],
+  [
+    'nothing, with texts that cleanup would rewrite',
+    [reformattedReadme, reformattedExtra],
+    [reformattedReadme, reformattedExtra],
+    true,
+  ],
+  ['only the README body', [generatedReadme, generatedExtra], [`${generatedReadme}\nMore.\n`, generatedExtra], true],
+  [
+    'the purpose',
+    [generatedReadme, generatedExtra],
+    [generatedReadme.replace('teams', 'students'), generatedExtra],
+    false,
+  ],
+  ['the front matter, by deleting it', [generatedReadme, generatedExtra], ['# Example\n', generatedExtra], false],
+  ['the first rule, by deleting it', [generatedReadme, generatedExtra], [generatedReadme, '- Rule B.\n'], false],
+  [
+    'a rule beside texts that cleanup would rewrite',
+    [reformattedReadme, reformattedExtra],
+    [reformattedReadme, 'Deploy only from release.\n'],
+    false,
+  ],
+];
+
+test.each(agentsMdEdits)(
+  'tells whether AGENTS.md is current after an edit to %s',
+  async (_name, generatedSources, editedSources, expected) => {
+    // Outside this repository and in one of its own, or cleanup finds no files to rewrite.
+    const dirPath = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'regenerated-agents-md-'));
+
+    try {
+      fsUtil.setRootDirPath(dirPath);
+      expect(await Bun.spawn(['git', 'init', '--quiet'], { cwd: dirPath }).exited).toBe(0);
+      const wbPath = path.resolve(import.meta.dir, '../../../wb/src/index.ts');
+      const packageJson = { name: 'example', scripts: { cleanup: `bun ${wbPath} lint --fix --format` } };
+      await fs.promises.writeFile(path.join(dirPath, 'package.json'), JSON.stringify(packageJson));
+      const config = createConfig({ dirPath, isRoot: true, packageJson });
+      await writeSources(dirPath, generatedSources);
+      await generateBunfigToml(config, false);
+      await generateAgentInstructions(config, [config]);
+      expect(await Bun.spawn(['bun', 'cleanup'], { cwd: dirPath, stdout: 'ignore' }).exited).toBe(0);
+
+      await writeSources(dirPath, editedSources);
+      expect(await isAgentsMdCurrent(config, [config])).toBe(expected);
+    } finally {
+      fsUtil.setRootDirPath(undefined);
+      await fs.promises.rm(dirPath, { force: true, recursive: true });
+    }
+  },
+  60_000
+);
+
+async function writeSources(dirPath: string, [readme, agentsExtra]: AgentsMdSources): Promise<void> {
+  await fs.promises.writeFile(path.join(dirPath, 'README.md'), readme);
+  await fs.promises.writeFile(path.join(dirPath, 'AGENTS_EXTRA.md'), agentsExtra);
 }
 
 test.each([

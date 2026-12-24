@@ -35,7 +35,7 @@ const spaceCandidatePattern = new RegExp(`[A-Za-z0-9][ \u3000](?:${zenPattern})|
 
 /**
  * Removes spaces between Japanese and half-width characters in the Markdown files under `rootDirPath`
- * that Git does not ignore and `.textlintignore` does not list, restricted to `targetPaths` (files or
+ * that Git does not ignore and `.textlintignore` does not list, except the root `AGENTS.md`, restricted to `targetPaths` (files or
  * directories) when given.
  */
 export async function fixJapaneseSpacing(
@@ -92,10 +92,14 @@ async function listMarkdownFiles(rootDirPath: string): Promise<string[]> {
   const ignored = new Set(
     await gitLsMarkdownFiles(rootDirPath, ['--ignored', '--exclude-per-directory=.textlintignore'])
   );
-  return listed
-    .filter((filePath) => !ignored.has(filePath))
-    .map((filePath) => path.join(rootDirPath, filePath))
-    .filter((filePath) => !isInTestFixtures(filePath));
+  return (
+    listed
+      .filter((filePath) => !ignored.has(filePath))
+      // Generated from files that are fixed themselves, and compared with the generator's exact output by `wbfy`.
+      .filter((filePath) => filePath !== 'AGENTS.md')
+      .map((filePath) => path.join(rootDirPath, filePath))
+      .filter((filePath) => !isInTestFixtures(filePath))
+  );
 }
 
 async function gitLsMarkdownFiles(rootDirPath: string, options: string[]): Promise<string[]> {

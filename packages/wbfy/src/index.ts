@@ -16,6 +16,7 @@ import {
   AGENTS_MD_MAX_BYTES,
   checkAgentsMdSize,
   generateAgentInstructions,
+  isAgentsMdCurrent,
   readAgentsMdBytes,
 } from './generators/agents.js';
 import {
@@ -206,18 +207,17 @@ async function willboosterifyPaths(paths: string[], skipDeps: boolean, force: bo
     // that depend on state OUTSIDE the repository (GitHub settings, dependency updates, the fetched
     // .gitignore) do get skipped too, which is what --force is for. The release-age exemptions are
     // the exception: they expire by date, and restoring the gate must not wait for a new build. An
-    // over-limit AGENTS.md is regenerated (from a shortened AGENTS_EXTRA.md) and checked again.
-    if (
+    // over-limit AGENTS.md is checked again. willboosterifyRepository skips only when
+    // AGENTS.md is also current, because its sources (e.g., AGENTS_EXTRA.md) are edited between builds.
+    const appliedVersionLabel =
       skippableVersionLabel &&
       (await readAppliedWbfyVersionLabel(rootDirPath)) === skippableVersionLabel &&
       hasCurrentBunReleaseAgeExcludes(rootDirPath) &&
       (await readAgentsMdBytes(rootDirPath)) <= AGENTS_MD_MAX_BYTES
-    ) {
-      console.info(`Skip ${rootDirPath}: wbfy ${skippableVersionLabel} is already applied. Pass --force to re-apply.`);
-      continue;
-    }
+        ? skippableVersionLabel
+        : undefined;
     resetCallerToolEnvironment();
-    if (!(await willboosterifyRepository(rootDirPath, skipDeps))) {
+    if (!(await willboosterifyRepository(rootDirPath, skipDeps, appliedVersionLabel))) {
       hasInvalidPackageConfig = true;
     }
   }
@@ -234,7 +234,11 @@ function resetCallerToolEnvironment(): void {
 
 /** Returns whether the repository was processed without an error. */
 // code-gauge-allow functionNcss -- Generator ordering is the point of this function; splitting it would hide that order.
-async function willboosterifyRepository(rootDirPath: string, skipDeps: boolean): Promise<boolean> {
+async function willboosterifyRepository(
+  rootDirPath: string,
+  skipDeps: boolean,
+  appliedVersionLabel: string | undefined
+): Promise<boolean> {
   const subDirPaths = await listSubPackageDirPaths(rootDirPath);
   const preflightError =
     (await findUnwritableManagedFileError(rootDirPath, subDirPaths)) ??
@@ -253,16 +257,13 @@ async function willboosterifyRepository(rootDirPath: string, skipDeps: boolean):
     console.error(visibilityError);
     return false;
   }
+  if (appliedVersionLabel && (await isAgentsMdCurrent(rootConfig, allPackageConfigs))) {
+    console.info(`Skip ${rootDirPath}: wbfy ${appliedVersionLabel} is already applied. Pass --force to re-apply.`);
+    return true;
+  }
   const unconvertedWorkerError = findUnconvertedWorkerError(rootConfig, allPackageConfigs);
   if (unconvertedWorkerError) {
-    // The conversion has to install the cf toolchain first, which the release-age gate blocks
-    // until bunfig.toml carries the shared temporary excludes.
-    try {
-      updateBunReleaseAgeExcludes(rootDirPath);
-    } catch (error) {
-      // The conversion guidance below matters more than this convenience.
-      console.error(error);
-    }
+    allowCfToolchainInstallation(rootDirPath);
     console.error(unconvertedWorkerError);
     return false;
   }
@@ -314,18 +315,31 @@ async function willboosterifyRepository(rootDirPath: string, skipDeps: boolean):
   }
 
   await generateRepositoryLevelFiles(rootConfig, allPackageConfigs);
-  // After the workflow generator (and its pooled writes) so the instruction files describe the
-  // finalized workflow files instead of lagging one run behind.
-  await generateAgentInstructions(rootConfig, allPackageConfigs);
   await generatePackageLevelFiles(rootConfig, allPackageConfigs, skipDeps);
   // Run after every pooled generator write so normalization cannot overwrite a concurrent
   // update, and before cleanup so formatter metadata caches observe the changed files.
   await renormalizeTrackedTextFiles(rootDirPath);
   const isBunLockUpToDate = await refreshAndNormalizeBunLock(rootDirPath);
   await spawnAndReturnStatus('bun', ['cleanup'], rootDirPath);
-  // After cleanup, whose formatting may change the size of AGENTS.md.
-  const agentsMdFitsLimit = await checkAgentsMdSize(rootConfig);
-  return isBunLockUpToDate && agentsMdFitsLimit;
+  // An updated AGENTS.md would make the retry skip this repository as already applied.
+  if (!isBunLockUpToDate) return false;
+
+  // After cleanup, which formats AGENTS_EXTRA.md, or the next run would find AGENTS.md outdated.
+  await generateAgentInstructions(rootConfig, allPackageConfigs);
+  return checkAgentsMdSize(rootConfig);
+}
+
+/**
+ * The conversion to cf has to install its toolchain first, which the release-age gate blocks until
+ * bunfig.toml carries the shared temporary excludes.
+ */
+function allowCfToolchainInstallation(rootDirPath: string): void {
+  try {
+    updateBunReleaseAgeExcludes(rootDirPath);
+  } catch (error) {
+    // The conversion guidance the caller prints matters more than this convenience.
+    console.error(error);
+  }
 }
 
 async function setUpMiseTools(config: PackageConfig, rustVersion: string | undefined): Promise<boolean> {
@@ -413,9 +427,16 @@ async function listSubPackageDirPaths(rootDirPath: string): Promise<string[]> {
 // it BEFORE any mutation when one of them is a symlink or resolves outside the repository.
 async function findUnwritableManagedFileError(rootDirPath: string, subDirPaths: string[]): Promise<string | undefined> {
   const managedFilePaths = [
-    ...['.gitattributes', 'bunfig.toml', 'lefthook.yml', 'mise.toml', 'package.json', 'tsconfig.json'].map((name) =>
-      path.resolve(rootDirPath, name)
-    ),
+    ...[
+      '.gitattributes',
+      'AGENTS.md',
+      'AGENTS_EXTRA.md',
+      'bunfig.toml',
+      'lefthook.yml',
+      'mise.toml',
+      'package.json',
+      'tsconfig.json',
+    ].map((name) => path.resolve(rootDirPath, name)),
     ...subDirPaths.flatMap((subDirPath) =>
       ['package.json', 'tsconfig.json'].map((name) => path.resolve(subDirPath, name))
     ),
