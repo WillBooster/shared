@@ -1,3 +1,4 @@
+// code-gauge-allow-file fileNcss -- Splitting package normalization across files would broaden this dependency-removal change.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -38,12 +39,6 @@ const oxlintDeps = ['@willbooster/oxlint-config', 'oxlint', 'oxlint-tsgolint'];
 const bunFmtReplacedDeps = ['@willbooster/oxfmt-config', 'oxfmt', 'sort-package-json'];
 const typescriptDependency = 'typescript';
 const babelReactCompilerDependency = 'babel-plugin-react-compiler';
-// TypeScript 7's `typescript` package is the tsgo native compiler and exposes no
-// programmatic API. Next.js's build-time `verifyTypeScriptSetup` needs that API, so
-// `next build` fails ("trying to use TypeScript but do not have the required package(s)")
-// with only `typescript` v7 installed. Next.js resolves the tsgo binary through the
-// separate `@typescript/native-preview` package, so Next.js-family repos must install both.
-const typescriptGoDependency = '@typescript/native-preview';
 const wbDependency = '@willbooster/wb';
 const buildTsDependency = 'build-ts';
 const lefthookDependency = 'lefthook';
@@ -52,7 +47,6 @@ const managedDependencyNames = new Set([
   buildTsDependency,
   lefthookDependency,
   typescriptDependency,
-  typescriptGoDependency,
   // Mixed @types/bun versions across a monorepo load two bun-types copies, which
   // breaks global interface merging (e.g. Response/Headers) during type checking.
   '@types/bun',
@@ -185,9 +179,8 @@ function removeBunFmtReplacedDependencies(jsonObj: WritablePackageJson): void {
 }
 
 function pruneCapabilityDependentCompilerDependencies(config: PackageConfig, jsonObj: WritablePackageJson): void {
-  // Run before applyPackageJsonConventions, which re-adds tsgo only for current Next.js-family repositories.
-  delete jsonObj.dependencies[typescriptGoDependency];
-  delete jsonObj.devDependencies[typescriptGoDependency];
+  delete jsonObj.dependencies['@typescript/native-preview'];
+  delete jsonObj.devDependencies['@typescript/native-preview'];
   if (!config.doesContainTypeScript && !config.doesContainTypeScriptInPackages) {
     delete jsonObj.dependencies[typescriptDependency];
     delete jsonObj.devDependencies[typescriptDependency];
@@ -507,9 +500,6 @@ function addTypeScriptDependencies(
 ): void {
   if (needsTypeScriptCompiler(config, jsonObj)) {
     devDependencies.push(typescriptDependency);
-  }
-  if (isNextFamily(config)) {
-    devDependencies.push(typescriptGoDependency);
   }
   if (
     jsonObj.dependencies.jest ||
