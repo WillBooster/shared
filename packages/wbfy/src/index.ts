@@ -295,7 +295,11 @@ async function willboosterifyRepository(
   await generateBunfigToml(rootConfig, useGlobalStore, allPackageConfigs);
   await generateMiseToml(rootConfig);
   const rustVersion = await generateRustToolchain(rootConfig);
-  if (!(await setUpMiseTools(rootConfig, rustVersion))) return false;
+  if (!(await setUpMiseTools(rootConfig, rustVersion))) {
+    // Left running, it would write into this repository and report its failure during the next one.
+    await fixTyposPromise;
+    return false;
+  }
   await generateFnoxToml(rootConfig);
   // Run after generateFnoxToml so its transactional recipient sync cannot restore a snapshot
   // over definitions inserted here.
