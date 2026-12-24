@@ -48,14 +48,7 @@ it('fails full verification on slide text errors and saves their source location
   const dir = await createFixture();
   const deckPath = path.join(dir, 'intro.slidev.md');
   await fs.writeFile(deckPath, '# 検証\n\n- ﾃｽﾄ\n');
-  // Keeps the wording check of the new deck from downloading the private package.
-  const stubDir = path.join(dir, '.wb', 'bin');
-  await fs.mkdir(stubDir, { recursive: true });
-  await fs.writeFile(path.join(stubDir, 'bunx'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
-  const result = await runCli(dir, ['verify', '--full'], {
-    ...process.env,
-    PATH: `${stubDir}${path.delimiter}${process.env.PATH}`,
-  });
+  const result = await runCli(dir, ['verify', '--full']);
   expect(result.status, result.stdout + result.stderr).toBe(1);
   expect(result.stdout).toContain('Failed step: slidev-check (exit code 1)');
   const log = await fs.readFile(path.join(dir, '.wb/verify-full.log'), 'utf8');
@@ -519,13 +512,16 @@ async function createFixture(scripts: Record<string, string> = {}, workspaces?: 
     path.join(dir, 'test/unit/example.test.ts'),
     "import { test, expect } from 'bun:test'; test('example', () => { console.log('RAW_TEST_STDOUT'); expect(1).toBe(1); });"
   );
+  // Keeps the wording check of a fixture's Markdown files from downloading the private package.
+  await fs.mkdir(path.join(dir, 'bin'));
+  await fs.writeFile(path.join(dir, 'bin', 'bunx'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
   return dir;
 }
 
 async function runCli(dir: string, args: string[], env = process.env): Promise<SpawnAsyncReturns> {
   return await spawnAsync('node', [cliPath, ...args], {
     cwd: dir,
-    env,
+    env: { ...env, PATH: `${path.join(dir, 'bin')}${path.delimiter}${env.PATH}` },
     timeout: 30_000,
   });
 }
