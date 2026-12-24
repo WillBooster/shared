@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { writeFileAtomic } from '@willbooster/shared-lib-node/src';
 import type { Image, Link, Paragraph, PhrasingContent, RootContent } from 'mdast';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 
@@ -46,15 +47,16 @@ export async function readAppliedWbfyVersionLabel(dirPath: string): Promise<stri
 
 /**
  * Replaces the version in the wbfy badge, so that a run which does not reach `generateReadme` leaves
- * the repository recorded as not applied, whichever version the badge named before.
+ * the repository recorded as not applied, whichever version the badge named before. Throws when the
+ * README cannot be read or written, since a badge left as it was would hide a failure of the run.
  */
 export async function markWbfyBadgeIncomplete(dirPath: string): Promise<void> {
   const filePath = path.resolve(dirPath, 'README.md');
-  const readme = await fsUtil.readFileConfinedIfExists(filePath).catch(() => {});
+  const readme = await fsUtil.readFileIfExists(filePath);
   const badge = readme === undefined ? undefined : findWbfyBadge(readme);
   if (readme === undefined || !badge) return;
 
-  await fsUtil.writeFileConfined(
+  await writeFileAtomic(
     filePath,
     readme.slice(0, badge.start) + buildWbfyBadge('incomplete') + readme.slice(badge.end)
   );

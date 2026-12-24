@@ -261,6 +261,8 @@ async function willboosterifyRepository(
     console.info(`Skip ${rootDirPath}: wbfy ${appliedVersionLabel} is already applied. Pass --force to re-apply.`);
     return true;
   }
+  // Before the first write, so that a failed or killed run is not skipped as already applied.
+  await markWbfyBadgeIncomplete(rootDirPath);
   const unconvertedWorkerError = findUnconvertedWorkerError(rootConfig, allPackageConfigs);
   if (unconvertedWorkerError) {
     allowCfToolchainInstallation(rootDirPath);
@@ -273,8 +275,6 @@ async function willboosterifyRepository(
     return false;
   }
   warnIfGitHubTokenIsMissing(rootConfig);
-  // Before the first write, so that a failed or killed run is not skipped as already applied.
-  await markWbfyBadgeIncomplete(rootDirPath);
   const fixTyposPromise = fixTypos(rootConfig);
 
   await generateRepositoryNpmrc(allPackageConfigs);
@@ -439,6 +439,7 @@ async function findUnwritableManagedFileError(rootDirPath: string, subDirPaths: 
       'lefthook.yml',
       'mise.toml',
       'package.json',
+      'README.md',
       'tsconfig.json',
     ].map((name) => path.resolve(rootDirPath, name)),
     ...subDirPaths.flatMap((subDirPath) =>
