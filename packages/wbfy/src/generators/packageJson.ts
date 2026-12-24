@@ -965,8 +965,8 @@ async function installDependencyUpdates(
   if (pythonPackageManager && dependencyUpdates.pythonDevDependencies.length > 0) {
     const dependencies = [...new Set(dependencyUpdates.pythonDevDependencies)];
     await (pythonPackageManager === 'poetry'
-      ? spawnAndReturnStatus('poetry', ['add', '--group', 'dev', ...dependencies], config.dirPath)
-      : spawnAndReturnStatus('uv', ['add', '--dev', ...dependencies], config.dirPath));
+      ? addDependencies('poetry', ['add', '--group', 'dev', ...dependencies], config.dirPath)
+      : addDependencies('uv', ['add', '--dev', ...dependencies], config.dirPath));
   }
 }
 
@@ -1000,11 +1000,13 @@ async function installNpmDependencies(
       await Promise.all(dependencies.map((dependency) => getInstallDependencySpecifier(config, rootConfig, dependency)))
     ),
   ];
-  await spawnAndReturnStatus(
-    'bun',
-    ['add', ...(dev ? ['-D'] : []), '--exact', ...dependencySpecifiers],
-    config.dirPath
-  );
+  await addDependencies('bun', ['add', ...(dev ? ['-D'] : []), '--exact', ...dependencySpecifiers], config.dirPath);
+}
+
+async function addDependencies(command: string, args: string[], dirPath: string): Promise<void> {
+  // Not thrown, because the other dependencies and the rest of package.json can still be updated.
+  if ((await spawnAndReturnStatus(command, args, dirPath)) !== 0)
+    logger.failedSteps.add(`${command} add in ${dirPath}`);
 }
 
 async function addPackageJsonDependencies(

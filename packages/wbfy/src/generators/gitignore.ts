@@ -62,7 +62,6 @@ export async function generateGitignore(config: PackageConfig, rootConfig: Packa
     const tailUserContent = ignoreFileUtil.getTailUserContent(content);
 
     const templates = await readTemplates([...defaultNames, ...projectFileEntries.names, ...dependencyEntries.names]);
-    if (templates === undefined) return;
     const generated = adjustTemplates(templates, config, rootConfig);
     const newContent = headUserContent + '\n' + generated + tailUserContent;
     await runWithConcurrencyLimit(() => fsUtil.generateFile(filePath, newContent));
@@ -180,25 +179,22 @@ src-tauri/gen/schemas/
   return { names, rules };
 }
 
-/** Returns the concatenated gitignore.io templates, or undefined when one cannot be fetched. */
-async function readTemplates(names: readonly string[]): Promise<string | undefined> {
+async function readTemplates(names: readonly string[]): Promise<string> {
   let templates = '';
   for (const name of names) {
     const template = (await readCache(name)) || (await fetchTemplate(name));
-    if (template === undefined) return;
     if (templates) templates += '\n';
     templates += template + '\n';
   }
   return templates;
 }
 
-async function fetchTemplate(name: string): Promise<string | undefined> {
+async function fetchTemplate(name: string): Promise<string> {
   const url = `https://www.toptal.com/developers/gitignore/api/${name}`;
   const response = await fetch(url);
   const responseText = await response.text();
   if (!response.ok || responseText.includes('Attention Required!') || responseText.includes('<title>')) {
-    console.error(`Failed to fetch ${url}`);
-    return;
+    throw new Error(`Failed to fetch ${url}: ${response.status}`);
   }
   const template = responseText.trim();
   await runWithConcurrencyLimit(() => writeCache(name, template));

@@ -60,6 +60,7 @@ import { setupLabels } from './github/label.js';
 import { setupRepositoryRulesets } from './github/ruleset.js';
 import { setupGitHubSettings } from './github/settings.js';
 import { generateGitHubTemplates } from './github/template.js';
+import { logger } from './logger.js';
 import { options } from './options.js';
 import type { PackageConfig } from './packageConfig.js';
 import {
@@ -239,6 +240,7 @@ async function willboosterifyRepository(
   skipDeps: boolean,
   appliedVersionLabel: string | undefined
 ): Promise<boolean> {
+  logger.failedSteps.clear();
   const subDirPaths = await listSubPackageDirPaths(rootDirPath);
   const preflightError =
     (await findUnwritableManagedFileError(rootDirPath, subDirPaths)) ??
@@ -326,11 +328,17 @@ async function willboosterifyRepository(
   // After cleanup, which formats AGENTS_EXTRA.md, or the next run would find AGENTS.md outdated.
   await generateAgentInstructions(rootConfig, allPackageConfigs);
   const agentsMdFitsLimit = await checkAgentsMdSize(rootConfig);
-  if (!isBunLockUpToDate || !agentsMdFitsLimit) return false;
+  return isBunLockUpToDate && agentsMdFitsLimit && (await recordAppliedVersion(rootConfig));
+}
 
-  // Last, because its badge records that this version was applied to the end.
-  await generateReadme(rootConfig);
-  return true;
+/** Returns false, leaving the badge incomplete, when a step of the run failed. */
+async function recordAppliedVersion(rootConfig: PackageConfig): Promise<boolean> {
+  if (logger.failedSteps.size === 0) await generateReadme(rootConfig);
+  if (logger.failedSteps.size === 0) return true;
+  console.error(
+    `wbfy could not finish ${rootConfig.dirPath}, because these steps failed: ${[...logger.failedSteps].join(', ')}. See their errors above and re-run.`
+  );
+  return false;
 }
 
 /**

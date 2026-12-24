@@ -296,6 +296,24 @@ test.each([
   });
 });
 
+test.each([
+  ['alone', '', '# Project'],
+  ['next to another badge', '\n[![custom](https://example.test/b.svg)](https://example.test)', '# Project'],
+  ['above an HTML title', '', '<h1>Project</h1>'],
+])('moves its badge under a title added below it (%s)', async (_, otherBadge, title) => {
+  await withTempDir(async (dirPath) => {
+    fs.writeFileSync(
+      path.resolve(dirPath, 'README.md'),
+      `${badgeOf('incomplete')}${otherBadge}\n\n${title}\n\nBody.\n`
+    );
+
+    const content = await runGenerateReadme(dirPath, '1.2.3');
+    const leadingBlock = otherBadge ? `${otherBadge.trim()}\n\n` : '';
+    expect(content).toBe(`${leadingBlock}${title}\n\n${badgeOf('1.2.3')}\n\nBody.\n`);
+    expect(await readAppliedWbfyVersionLabel(dirPath)).toBe('1.2.3');
+  });
+});
+
 // Content that merely mentions a badge is not an applied badge, and reading it as one would skip
 // every fixer for the repository.
 test.each([

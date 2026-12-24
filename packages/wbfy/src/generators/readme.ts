@@ -93,9 +93,10 @@ export async function generateReadme(config: PackageConfig): Promise<void> {
     // The wbfy badge marks a repository as wbfied, so a repository without a README still gets one.
     // readFileIfExists falls back ONLY on ENOENT: a README that exists but cannot be read (e.g.
     // permissions, EMFILE) must abort the generator instead of being overwritten with the stub.
-    let newContent =
+    let newContent = removeWbfyBadge(
       (await fsUtil.readFileIfExists(filePath)) ??
-      `# ${config.packageJson?.name ?? path.basename(path.resolve(config.dirPath))}\n`;
+        `# ${config.packageJson?.name ?? path.basename(path.resolve(config.dirPath))}\n`
+    );
 
     // Ordered by what a reader cares about most: the npm badge names the package a reader installs,
     // then the workflow badges report whether the code is currently healthy, then how it is
@@ -120,6 +121,15 @@ export async function generateReadme(config: PackageConfig): Promise<void> {
 
     await runWithConcurrencyLimit(() => fsUtil.generateFile(filePath, newContent, getLineEnding(newContent)));
   });
+}
+
+/**
+ * Removes the badge `readAppliedWbfyVersionLabel` reads, wherever it is: one that a user's edit left
+ * outside the block under the title would keep an outdated version ahead of the new badge.
+ */
+function removeWbfyBadge(readme: string): string {
+  const badge = findWbfyBadge(readme);
+  return badge ? readme.slice(0, badge.start) + readme.slice(badge.end) : readme;
 }
 
 async function getPublishedNpmPackageName(config: PackageConfig): Promise<string | undefined> {
