@@ -53,10 +53,12 @@ export async function wouldAgentsMdChange(rootConfig: PackageConfig, allConfigs:
   if (!fs.existsSync(path.resolve(rootConfig.dirPath, 'node_modules'))) {
     await spawnAndReturnStatus('bun', ['install', '--frozen-lockfile'], rootConfig.dirPath);
   }
+  // Were this check killed, a bare candidate left behind would look applied to the next run.
+  const candidateMarker = '\n\n<!-- wbfy is checking this file. Run wbfy again if this line remains. -->\n';
   try {
-    await fsUtil.generateFile(agentsMdPath, generatedContent);
+    await fsUtil.writeFileConfined(agentsMdPath, generatedContent.trim() + candidateMarker);
     await spawnAndReturnStatus('bun', ['cleanup', 'AGENTS.md'], rootConfig.dirPath);
-    return (await fsUtil.readFileIfExists(agentsMdPath)) !== currentContent;
+    return (await fsUtil.readFileIfExists(agentsMdPath)) !== currentContent.trim() + candidateMarker;
   } finally {
     // A run that fails before generating the other files must not look applied when it is retried.
     await fsUtil.writeFileConfined(agentsMdPath, currentContent);
@@ -153,7 +155,7 @@ async function readFileSize(filePath: string): Promise<number> {
 }
 
 export function readAgentsExtraContent(rootDirPath: string): Promise<string | undefined> {
-  return fsUtil.readFileIfExists(path.resolve(rootDirPath, 'AGENTS_EXTRA.md'));
+  return fsUtil.readFileConfinedIfExists(path.resolve(rootDirPath, 'AGENTS_EXTRA.md'));
 }
 
 function renderProjectInformation(direction: ProjectDirection): {
