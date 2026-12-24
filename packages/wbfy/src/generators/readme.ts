@@ -7,7 +7,6 @@ import { fromMarkdown } from 'mdast-util-from-markdown';
 
 import { logger } from '../logger.js';
 import type { PackageConfig } from '../packageConfig.js';
-import { runWithConcurrencyLimit } from '../utils/concurrencyLimit.js';
 import { matchFrontMatter } from '../utils/frontMatter.js';
 import { fsUtil } from '../utils/fsUtil.js';
 import { getOctokit } from '../utils/githubUtil.js';
@@ -130,7 +129,8 @@ export async function generateReadme(config: PackageConfig): Promise<void> {
     // list, so nothing has to remove it.
     newContent = writeBadgeBlock(removeManagedBadgeBlock(newContent), badges);
 
-    await runWithConcurrencyLimit(() => fsUtil.generateFile(filePath, newContent, getLineEnding(newContent)));
+    // Atomic, because a partly written README could already hold the badge that records success.
+    await writeFileAtomic(filePath, `${newContent.trimEnd()}${getLineEnding(newContent)}`);
   });
 }
 
