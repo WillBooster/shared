@@ -296,20 +296,24 @@ test.each([
   });
 });
 
+const semanticReleaseBadge =
+  '[![semantic-release](https://img.shields.io/badge/%20%20%F0%9F%93%A6%F0%9F%9A%80-semantic--release-e10079.svg)](https://github.com/semantic-release/semantic-release)';
+
 test.each([
   ['alone', '', '# Project'],
   ['next to another badge', '\n[![custom](https://example.test/b.svg)](https://example.test)', '# Project'],
   ['above an HTML title', '', '<h1>Project</h1>'],
 ])('moves its badge under a title added below it (%s)', async (_, otherBadge, title) => {
   await withTempDir(async (dirPath) => {
+    fs.writeFileSync(path.resolve(dirPath, '.releaserc.json'), '{}');
     fs.writeFileSync(
       path.resolve(dirPath, 'README.md'),
-      `${badgeOf('incomplete')}${otherBadge}\n\n${title}\n\nBody.\n`
+      `${semanticReleaseBadge}\n${badgeOf('incomplete')}${otherBadge}\n\n${title}\n\nBody.\n`
     );
 
     const content = await runGenerateReadme(dirPath, '1.2.3');
     const leadingBlock = otherBadge ? `${otherBadge.trim()}\n\n` : '';
-    expect(content).toBe(`${leadingBlock}${title}\n\n${badgeOf('1.2.3')}\n\nBody.\n`);
+    expect(content).toBe(`${leadingBlock}${title}\n\n${semanticReleaseBadge}\n${badgeOf('1.2.3')}\n\nBody.\n`);
     expect(await readAppliedWbfyVersionLabel(dirPath)).toBe('1.2.3');
   });
 });

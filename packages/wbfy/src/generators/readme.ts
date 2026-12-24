@@ -23,8 +23,11 @@ const wbfyBadgeLink = 'https://github.com/WillBooster/shared/tree/main/packages/
 const npmPackageUrlPrefix = 'https://www.npmjs.com/package/';
 const npmLicenseBadgePattern = /^\[!\[[^\]]*\]\(https:\/\/img\.shields\.io\/npm\/l\/[^)\s]+\)\]\([^)\s]+\)$/u;
 
+const wbfyBadgePattern =
+  /^\[!\[wbfy\]\(https:\/\/img\.shields\.io\/badge\/wbfy-[^)\s]+-1e90ff\.svg\)\]\(https:\/\/github\.com\/WillBooster\/shared\/tree\/main\/packages\/wbfy\)$/u;
+
 const managedBadgePatterns = [
-  /^\[!\[wbfy\]\(https:\/\/img\.shields\.io\/badge\/wbfy-[^)\s]+-1e90ff\.svg\)\]\(https:\/\/github\.com\/WillBooster\/shared\/tree\/main\/packages\/wbfy\)$/u,
+  wbfyBadgePattern,
   /^\[!\[[^\]]*\]\((https:\/\/github\.com\/[^)\s]+\/actions\/workflows\/[^)\s]+)\/badge\.svg\)\]\(\1\)$/u,
   /^\[!\[[^\]]*\]\([^)\s]+\)\]\(https?:\/\/(?:www\.)?npmjs\.com\/package\/[^)\s]*\)$/u,
   npmLicenseBadgePattern,
@@ -93,10 +96,9 @@ export async function generateReadme(config: PackageConfig): Promise<void> {
     // The wbfy badge marks a repository as wbfied, so a repository without a README still gets one.
     // readFileIfExists falls back ONLY on ENOENT: a README that exists but cannot be read (e.g.
     // permissions, EMFILE) must abort the generator instead of being overwritten with the stub.
-    let newContent = removeWbfyBadge(
+    let newContent =
       (await fsUtil.readFileIfExists(filePath)) ??
-        `# ${config.packageJson?.name ?? path.basename(path.resolve(config.dirPath))}\n`
-    );
+      `# ${config.packageJson?.name ?? path.basename(path.resolve(config.dirPath))}\n`;
 
     // Ordered by what a reader cares about most: the npm badge names the package a reader installs,
     // then the workflow badges report whether the code is currently healthy, then how it is
@@ -121,15 +123,6 @@ export async function generateReadme(config: PackageConfig): Promise<void> {
 
     await runWithConcurrencyLimit(() => fsUtil.generateFile(filePath, newContent, getLineEnding(newContent)));
   });
-}
-
-/**
- * Removes the badge `readAppliedWbfyVersionLabel` reads, wherever it is: one that a user's edit left
- * outside the block under the title would keep an outdated version ahead of the new badge.
- */
-function removeWbfyBadge(readme: string): string {
-  const badge = findWbfyBadge(readme);
-  return badge ? readme.slice(0, badge.start) + readme.slice(badge.end) : readme;
 }
 
 async function getPublishedNpmPackageName(config: PackageConfig): Promise<string | undefined> {
@@ -235,6 +228,7 @@ async function hasAnyWorkflowRun(
  * user's content is possible.
  */
 // code-gauge-allow functionCognitiveComplexity -- The steps share the parsed nodes and offsets; splitting them would pass that state around.
+// code-gauge-allow functionNcss -- For the same reason.
 export function writeBadgeBlock(readme: string, managedBadges: string[]): string {
   const lineEnding = getLineEnding(readme);
   // A BOM is not Markdown: left in the text it hides the `#` of the title from the parser, and
@@ -256,11 +250,21 @@ export function writeBadgeBlock(readme: string, managedBadges: string[]): string
   const keepsLeadingBlock = !!nodes[0] && isBadgeBlockNode(nodes[0]) && isTitleNode(nodes[1]);
   const titleIndex = keepsLeadingBlock ? 1 : isTitleNode(nodes[0]) ? 0 : -1;
   // Without a recognizable title the block sits at the very top, above everything.
-  const headStartNode = keepsLeadingBlock ? nodes[0]! : nodes[titleIndex];
-  const head =
+  const leadingBadges = keepsLeadingBlock ? readBadges(nodes[0] as Paragraph, content) : [];
+  // wbfy's own block ends up above the title when a title is added under it. Left there, its outdated
+  // version would be read before the current one.
+  const keptLeadingBadges = leadingBadges.filter(
+    (badge) => !managedBadges.includes(badge) && !wbfyBadgePattern.test(badge)
+  );
+  const rewritesLeadingBlock = keptLeadingBadges.length < leadingBadges.length;
+  const headStartNode = keepsLeadingBlock && !rewritesLeadingBlock ? nodes[0]! : nodes[titleIndex];
+  const title =
     titleIndex === -1
       ? ''
       : content.slice(startOffsetWithIndent(content, headStartNode!), nodes[titleIndex]!.position!.end.offset);
+  const head = rewritesLeadingBlock
+    ? [keptLeadingBadges.join(lineEnding), title].filter(Boolean).join(`${lineEnding}${lineEnding}`)
+    : title;
 
   const badgeBlockNodes: Paragraph[] = [];
   for (let nodeIndex = titleIndex + 1; ; nodeIndex++) {

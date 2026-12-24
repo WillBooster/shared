@@ -115,7 +115,7 @@ const PROTECT_MAIN_RULESET: RepositoryRulesetPayload = {
 };
 
 export async function setupRepositoryRulesets(config: PackageConfig): Promise<void> {
-  return logger.functionIgnoringException('setupRepositoryRulesets', async () => {
+  await logger.bestEffortFunction('setupRepositoryRulesets', async () => {
     const { repoAuthor: owner, repoName: repo } = config;
     if (!owner || !repo) return;
     const adminsTeamId = getAdminsTeamId(owner);
