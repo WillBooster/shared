@@ -794,6 +794,7 @@ function failFnoxSync(message: string): void {
   console.error(message);
   process.exitCode = 1;
   fnoxSyncFailed = true;
+  logger.failedSteps.add('fnox recipient synchronization');
 }
 
 // Returns a description of an unsupported fnox.local.toml in the directory, or undefined. Local

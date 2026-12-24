@@ -302,8 +302,8 @@ async function willboosterifyRepository(
   await ensureWbEnvDefinitions(rootConfig, allPackageConfigs);
 
   // The layout must be verified installable BEFORE any `bun add` mutates package.json files:
-  // per-package installs tolerate failures (their status is discarded), so a layout that
-  // cannot install would silently drop every managed dependency update for the rest of the run.
+  // per-package installs do not stop the run, so a layout that cannot install would drop every
+  // managed dependency update for the rest of the run.
   // A docs-only repository has no manifest to probe on its first run; generatePackageJson below
   // creates it before the authoritative refreshBunLock check.
   // fixTypos must finish here: it rewrites source files that the install's lifecycle scripts may
