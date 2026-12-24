@@ -32,9 +32,14 @@ it.each([
     const stdout = stripVTControlCharacters(result.stdout);
     expect(result.status, stdout + result.stderr).toBe(status);
     expect(stdout.includes('check-wording  ')).toBe(isListed);
-    expect(await fs.readFile(path.join(dir, 'bunx-arguments.txt'), 'utf8')).toBe(
-      '@willbooster-private/agentic-workflows check-wording -- changed.md new file.md\n'
-    );
+    const bunxArguments = await fs.readFile(path.join(dir, 'bunx-arguments.txt'), 'utf8');
+    expect(bunxArguments.trimEnd().split('\n')).toEqual([
+      '@willbooster-private/agentic-workflows',
+      'check-wording',
+      '--',
+      'changed.md',
+      'new file.md',
+    ]);
     if (status !== 0) expect(stdout).toContain('changed.md:1: unnatural');
   },
   60_000
@@ -56,7 +61,7 @@ async function createFixture(bunxExitCode: number): Promise<string> {
   await fs.mkdir(path.join(dir, 'bin'));
   await fs.writeFile(
     path.join(dir, 'bin', 'bunx'),
-    `#!/bin/sh\necho "$*" > bunx-arguments.txt\necho 'changed.md:1: unnatural'\nexit ${bunxExitCode}\n`,
+    `#!/bin/sh\nprintf '%s\\n' "$@" > bunx-arguments.txt\necho 'changed.md:1: unnatural'\nexit ${bunxExitCode}\n`,
     { mode: 0o755 }
   );
   const identity = ['-c', 'user.name=test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false'];
