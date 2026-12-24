@@ -17,7 +17,7 @@ import {
   checkAgentsMdSize,
   generateAgentInstructions,
   readAgentsMdBytes,
-  regenerateAgentsMd,
+  wouldAgentsMdChange,
 } from './generators/agents.js';
 import {
   generateBunfigToml,
@@ -208,7 +208,7 @@ async function willboosterifyPaths(paths: string[], skipDeps: boolean, force: bo
     // .gitignore) do get skipped too, which is what --force is for. The release-age exemptions are
     // the exception: they expire by date, and restoring the gate must not wait for a new build. An
     // over-limit AGENTS.md is checked again. willboosterifyRepository skips only when
-    // regenerating AGENTS.md changes nothing, because its sources (e.g., AGENTS_EXTRA.md) are edited between builds.
+    // the run would not change AGENTS.md either, because its sources (e.g., AGENTS_EXTRA.md) are edited between builds.
     const appliedVersionLabel =
       skippableVersionLabel &&
       (await readAppliedWbfyVersionLabel(rootDirPath)) === skippableVersionLabel &&
@@ -257,7 +257,7 @@ async function willboosterifyRepository(
     console.error(visibilityError);
     return false;
   }
-  if (appliedVersionLabel && !(await regenerateAgentsMd(rootConfig, allPackageConfigs))) {
+  if (appliedVersionLabel && !(await wouldAgentsMdChange(rootConfig, allPackageConfigs))) {
     console.info(`Skip ${rootDirPath}: wbfy ${appliedVersionLabel} is already applied. Pass --force to re-apply.`);
     return true;
   }

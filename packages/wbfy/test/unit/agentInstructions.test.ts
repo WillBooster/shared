@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { generateAgentInstructions, regenerateAgentsMd } from '../../src/generators/agents.js';
+import { generateAgentInstructions, wouldAgentsMdChange } from '../../src/generators/agents.js';
 import { getPackageConfig } from '../../src/packageConfig.js';
 import { readProjectDirection } from '../../src/projectDirection.js';
 import { fsUtil } from '../../src/utils/fsUtil.js';
@@ -222,7 +222,7 @@ const agentsMdEdits: [name: string, generated: AgentsMdSources, edited: AgentsMd
 ];
 
 test.each(agentsMdEdits)(
-  'tells whether AGENTS.md changes after an edit to %s',
+  'tells whether a run would change AGENTS.md after an edit to %s',
   async (_name, generatedSources, editedSources, expected) => {
     // Outside this repository and in one of its own, or cleanup finds no files to rewrite.
     const dirPath = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'regenerated-agents-md-'));
@@ -239,7 +239,10 @@ test.each(agentsMdEdits)(
       expect(await Bun.spawn(['bun', 'cleanup'], { cwd: dirPath, stdout: 'ignore' }).exited).toBe(0);
 
       await writeSources(dirPath, editedSources);
-      expect(await regenerateAgentsMd(config, [config])).toBe(expected);
+      const agentsMdPath = path.join(dirPath, 'AGENTS.md');
+      const contentBeforeCheck = await fs.promises.readFile(agentsMdPath, 'utf8');
+      expect(await wouldAgentsMdChange(config, [config])).toBe(expected);
+      expect(await fs.promises.readFile(agentsMdPath, 'utf8')).toBe(contentBeforeCheck);
     } finally {
       fsUtil.setRootDirPath(undefined);
       await fs.promises.rm(dirPath, { force: true, recursive: true });

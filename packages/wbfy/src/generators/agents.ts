@@ -36,20 +36,27 @@ export async function generateAgentInstructions(rootConfig: PackageConfig, allCo
   });
 }
 
-/** Regenerates the root's `AGENTS.md` and returns whether its formatted content differs from before. */
-export async function regenerateAgentsMd(rootConfig: PackageConfig, allConfigs: PackageConfig[]): Promise<boolean> {
+/** Whether a run would change the root's `AGENTS.md`, which this check leaves as it is. */
+export async function wouldAgentsMdChange(rootConfig: PackageConfig, allConfigs: PackageConfig[]): Promise<boolean> {
   if (!rootConfig.isRoot) return false;
 
   const agentsMdPath = path.resolve(rootConfig.dirPath, 'AGENTS.md');
-  const previousContent = await fsUtil.readFileIfExists(agentsMdPath);
+  const currentContent = await fsUtil.readFileIfExists(agentsMdPath);
+  if (currentContent === undefined) return true;
+
   const generatedContent = await buildAgentsMd(rootConfig, allConfigs);
-  if (previousContent?.trim() === generatedContent.trim()) return false;
+  if (currentContent.trim() === generatedContent.trim()) return false;
 
   // The file on disk went through the cleanup that ends a run, which rewrites some texts (e.g.,
   // spaces between Japanese and Latin letters), so only a file cleaned up the same way is comparable.
-  await fsUtil.generateFile(agentsMdPath, generatedContent);
-  await spawnAndReturnStatus('bun', ['cleanup', 'AGENTS.md'], rootConfig.dirPath);
-  return (await fsUtil.readFileIfExists(agentsMdPath)) !== previousContent;
+  try {
+    await fsUtil.generateFile(agentsMdPath, generatedContent);
+    await spawnAndReturnStatus('bun', ['cleanup', 'AGENTS.md'], rootConfig.dirPath);
+    return (await fsUtil.readFileIfExists(agentsMdPath)) !== currentContent;
+  } finally {
+    // A run that fails before generating the other files must not look applied when it is retried.
+    await fsUtil.writeFileConfined(agentsMdPath, currentContent);
+  }
 }
 
 /** The owners' limit on the size of `AGENTS.md`, generated part and `AGENTS_EXTRA.md` together. */
