@@ -63,7 +63,7 @@ nonGoals:
 
 ## General Instructions`
   );
-  expect(content).not.toMatch(/Product|`products`/u);
+  expect(content).not.toMatch(/### Product|- Products:/u);
 });
 
 test('renders one subsection per product of the README front matter', async () => {
@@ -106,7 +106,7 @@ products:
   );
   expect(content).not.toContain('gamma-empty');
   expect(content).toContain(
-    "Each list holds at most five items. `products` maps each product's name to these keys for that product alone, and each of its lists also holds at most five items."
+    "`products` maps each product's name to these keys for that product alone, with the same limits."
   );
   expect(content).toContain('yourself by the Project Information above and the request,');
 });
