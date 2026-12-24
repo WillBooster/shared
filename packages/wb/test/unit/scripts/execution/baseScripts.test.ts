@@ -303,7 +303,7 @@ describe('BaseScripts.testE2E', () => {
     expect(command).toContain('--auto-cascade-env=false');
   });
 
-  it('keeps the server running when the browser cannot be opened from a terminal', async () => {
+  it('makes automatic browser opening optional when stdout is a terminal', async () => {
     process.stdout.isTTY = true;
 
     const command = await new TestScriptsWithWait().startDev(project, {} as ScriptArgv);

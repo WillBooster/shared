@@ -43,6 +43,7 @@ describe('wb start --dry-run', () => {
 
       expect(result.status).toBe(0);
       expect(result.stdout).toContain('next dev');
+      expect(result.stdout).not.toContain('wait-on');
       expect(result.stdout).not.toContain('open-cli');
     } finally {
       fs.rmSync(fixtureDir, { recursive: true, force: true });
