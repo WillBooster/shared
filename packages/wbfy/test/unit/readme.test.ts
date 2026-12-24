@@ -3,7 +3,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { generateReadme, readAppliedWbfyVersionLabel, writeBadgeBlock } from '../../src/generators/readme.js';
+import {
+  generateReadme,
+  markWbfyBadgeIncomplete,
+  readAppliedWbfyVersionLabel,
+  writeBadgeBlock,
+} from '../../src/generators/readme.js';
 import { getPackageConfig } from '../../src/packageConfig.js';
 import { fsUtil } from '../../src/utils/fsUtil.js';
 import * as version from '../../src/utils/version.js';
@@ -270,6 +275,24 @@ test('reads back the version label the badge records', async () => {
     // Hyphens are escaped as `--` in the badge URL and must be unescaped back.
     await runGenerateReadme(dirPath, 'abc1234-local');
     expect(await readAppliedWbfyVersionLabel(dirPath)).toBe('abc1234-local');
+  });
+});
+
+test.each([
+  ['a plain README', ''],
+  ['front matter', '---\npurpose: Example.\n---\n\n'],
+  ['a byte order mark', '\uFEFF'],
+])('forgets the applied version of an unfinished run and restores it (%s)', async (_, prefix) => {
+  await withTempDir(async (dirPath) => {
+    const filePath = path.resolve(dirPath, 'README.md');
+    const custom = '[![custom](https://example.test/b.svg)](https://example.test)';
+    fs.writeFileSync(filePath, `${prefix}# Project\n\n${custom}\n\n\`\`\`md\n${badgeOf('1.2.3')}\n\`\`\`\n`);
+    const applied = await runGenerateReadme(dirPath, '1.2.3');
+
+    await markWbfyBadgeIncomplete(dirPath);
+    expect(fs.readFileSync(filePath, 'utf8')).toBe(applied.replace(badgeOf('1.2.3'), badgeOf('incomplete')));
+    expect(await readAppliedWbfyVersionLabel(dirPath)).toBe('incomplete');
+    expect(await runGenerateReadme(dirPath, '1.2.3')).toBe(applied);
   });
 });
 

@@ -45,7 +45,7 @@ import { generatePackageJson, getWorkspacePackageDirs } from './generators/packa
 import { generatePrettierignore } from './generators/prettierignore.js';
 import { generatePyrightConfigJson } from './generators/pyrightConfig.js';
 import { fixRailwayignore } from './generators/railwayignore.js';
-import { generateReadme, readAppliedWbfyVersionLabel } from './generators/readme.js';
+import { generateReadme, markWbfyBadgeIncomplete, readAppliedWbfyVersionLabel } from './generators/readme.js';
 import { generateReleaserc } from './generators/releaserc.js';
 import { generateRenovateJsonc } from './generators/renovateJsonc.js';
 import { generateReviewFixLoopConfig } from './generators/reviewFixLoopConfig.js';
@@ -273,6 +273,8 @@ async function willboosterifyRepository(
     return false;
   }
   warnIfGitHubTokenIsMissing(rootConfig);
+  // Before the first write, so that a failed or killed run is not skipped as already applied.
+  await markWbfyBadgeIncomplete(rootDirPath);
   const fixTyposPromise = fixTypos(rootConfig);
 
   await generateRepositoryNpmrc(allPackageConfigs);
@@ -321,12 +323,14 @@ async function willboosterifyRepository(
   await renormalizeTrackedTextFiles(rootDirPath);
   const isBunLockUpToDate = await refreshAndNormalizeBunLock(rootDirPath);
   await spawnAndReturnStatus('bun', ['cleanup'], rootDirPath);
-  // An updated AGENTS.md would make the retry skip this repository as already applied.
-  if (!isBunLockUpToDate) return false;
-
   // After cleanup, which formats AGENTS_EXTRA.md, or the next run would find AGENTS.md outdated.
   await generateAgentInstructions(rootConfig, allPackageConfigs);
-  return checkAgentsMdSize(rootConfig);
+  const agentsMdFitsLimit = await checkAgentsMdSize(rootConfig);
+  if (!isBunLockUpToDate || !agentsMdFitsLimit) return false;
+
+  // Last, because its badge records that this version was applied to the end.
+  await generateReadme(rootConfig);
+  return true;
 }
 
 /**
@@ -562,7 +566,6 @@ async function generateRepositoryLevelFiles(
     !!rootConfig.repository?.startsWith('github:') &&
     rootConfig.isRoot;
   await Promise.all([
-    generateReadme(rootConfig),
     ...(rootConfig.isRoot && rootConfig.cargoTomlDirPaths.length > 0 ? [generateCargoConfigToml(rootConfig)] : []),
     generateDockerignore(rootConfig),
     generateEditorconfig(rootConfig),
