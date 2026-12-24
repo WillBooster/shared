@@ -49,6 +49,10 @@ export async function wouldAgentsMdChange(rootConfig: PackageConfig, allConfigs:
 
   // The file on disk went through the cleanup that ends a run, which rewrites some texts (e.g.,
   // spaces between Japanese and Latin letters), so only a file cleaned up the same way is comparable.
+  // That cleanup needs the repository's dependencies, which a fresh clone lacks.
+  if (!fs.existsSync(path.resolve(rootConfig.dirPath, 'node_modules'))) {
+    await spawnAndReturnStatus('bun', ['install', '--frozen-lockfile'], rootConfig.dirPath);
+  }
   try {
     await fsUtil.generateFile(agentsMdPath, generatedContent);
     await spawnAndReturnStatus('bun', ['cleanup', 'AGENTS.md'], rootConfig.dirPath);
