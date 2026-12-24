@@ -16,6 +16,7 @@ import {
   AGENTS_MD_MAX_BYTES,
   checkAgentsMdSize,
   generateAgentInstructions,
+  isAgentsMdCurrent,
   readAgentsMdBytes,
 } from './generators/agents.js';
 import {
@@ -206,18 +207,17 @@ async function willboosterifyPaths(paths: string[], skipDeps: boolean, force: bo
     // that depend on state OUTSIDE the repository (GitHub settings, dependency updates, the fetched
     // .gitignore) do get skipped too, which is what --force is for. The release-age exemptions are
     // the exception: they expire by date, and restoring the gate must not wait for a new build. An
-    // over-limit AGENTS.md is regenerated (from a shortened AGENTS_EXTRA.md) and checked again.
-    if (
+    // over-limit AGENTS.md is checked again. willboosterifyRepository skips only when AGENTS.md is
+    // also current, because its sources (e.g., AGENTS_EXTRA.md) are edited between builds.
+    const appliedVersionLabel =
       skippableVersionLabel &&
       (await readAppliedWbfyVersionLabel(rootDirPath)) === skippableVersionLabel &&
       hasCurrentBunReleaseAgeExcludes(rootDirPath) &&
       (await readAgentsMdBytes(rootDirPath)) <= AGENTS_MD_MAX_BYTES
-    ) {
-      console.info(`Skip ${rootDirPath}: wbfy ${skippableVersionLabel} is already applied. Pass --force to re-apply.`);
-      continue;
-    }
+        ? skippableVersionLabel
+        : undefined;
     resetCallerToolEnvironment();
-    if (!(await willboosterifyRepository(rootDirPath, skipDeps))) {
+    if (!(await willboosterifyRepository(rootDirPath, skipDeps, appliedVersionLabel))) {
       hasInvalidPackageConfig = true;
     }
   }
@@ -234,7 +234,11 @@ function resetCallerToolEnvironment(): void {
 
 /** Returns whether the repository was processed without an error. */
 // code-gauge-allow functionNcss -- Generator ordering is the point of this function; splitting it would hide that order.
-async function willboosterifyRepository(rootDirPath: string, skipDeps: boolean): Promise<boolean> {
+async function willboosterifyRepository(
+  rootDirPath: string,
+  skipDeps: boolean,
+  appliedVersionLabel: string | undefined
+): Promise<boolean> {
   const subDirPaths = await listSubPackageDirPaths(rootDirPath);
   const preflightError =
     (await findUnwritableManagedFileError(rootDirPath, subDirPaths)) ??
@@ -252,6 +256,10 @@ async function willboosterifyRepository(rootDirPath: string, skipDeps: boolean):
   if (visibilityError) {
     console.error(visibilityError);
     return false;
+  }
+  if (appliedVersionLabel && (await isAgentsMdCurrent(rootConfig, allPackageConfigs))) {
+    console.info(`Skip ${rootDirPath}: wbfy ${appliedVersionLabel} is already applied. Pass --force to re-apply.`);
+    return true;
   }
   const unconvertedWorkerError = findUnconvertedWorkerError(rootConfig, allPackageConfigs);
   if (unconvertedWorkerError) {

@@ -35,6 +35,15 @@ export async function generateAgentInstructions(rootConfig: PackageConfig, allCo
   });
 }
 
+/** Whether generating the root's `AGENTS.md` again would leave it as it is. */
+export async function isAgentsMdCurrent(rootConfig: PackageConfig, allConfigs: PackageConfig[]): Promise<boolean> {
+  if (!rootConfig.isRoot) return true;
+
+  const currentContent = await fsUtil.readFileIfExists(path.resolve(rootConfig.dirPath, 'AGENTS.md'));
+  const generatedContent = await buildAgentsMd(rootConfig, allConfigs);
+  return currentContent?.trim() === generatedContent.trim();
+}
+
 /** The owners' limit on the size of `AGENTS.md`, generated part and `AGENTS_EXTRA.md` together. */
 export const AGENTS_MD_MAX_BYTES = 20_000;
 

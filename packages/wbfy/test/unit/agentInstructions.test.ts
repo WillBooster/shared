@@ -3,7 +3,8 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { generateAgentInstructions } from '../../src/generators/agents.js';
+import { generateAgentInstructions, isAgentsMdCurrent } from '../../src/generators/agents.js';
+import type { PackageConfig } from '../../src/packageConfig.js';
 import { getPackageConfig } from '../../src/packageConfig.js';
 import { readProjectDirection } from '../../src/projectDirection.js';
 import { fsUtil } from '../../src/utils/fsUtil.js';
@@ -186,6 +187,48 @@ async function withReadme<T>(readme: string, run: (dirPath: string) => Promise<T
     fsUtil.setRootDirPath(undefined);
     await fs.promises.rm(dirPath, { force: true, recursive: true });
   }
+}
+
+const generatedReadme = '---\npurpose: Help teams\ngoals:\n  - Be fast\n---\n\n# Example\n';
+
+test.each([
+  ['nothing', generatedReadme, '- Rule A.\n- Rule B.\n', true],
+  ['only the README body', `${generatedReadme}\nMore text.\n`, '- Rule A.\n- Rule B.\n', true],
+  ['the purpose', generatedReadme.replace('teams', 'students'), '- Rule A.\n- Rule B.\n', false],
+  ['the whole front matter, by deleting it', '# Example\n', '- Rule A.\n- Rule B.\n', false],
+  ['a rule in AGENTS_EXTRA.md', generatedReadme, '- Rule A.\n- Rule C.\n', false],
+  ['the first rule in AGENTS_EXTRA.md, by deleting it', generatedReadme, '- Rule B.\n', false],
+])('tells whether AGENTS.md is current after an edit to %s', async (_name, readme, extra, expected) => {
+  const tempRootPath = path.join(process.cwd(), '.tmp');
+  await fs.promises.mkdir(tempRootPath, { recursive: true });
+  const dirPath = await fs.promises.mkdtemp(path.join(tempRootPath, 'agents-md-current-'));
+  // AGENTS_EXTRA.md is read once per process and directory, so the edited state gets its own directory.
+  const [generatedDirPath, editedDirPath] = [path.join(dirPath, 'generated'), path.join(dirPath, 'edited')];
+
+  try {
+    await writeSources(generatedDirPath, generatedReadme, '- Rule A.\n- Rule B.\n');
+    await writeSources(editedDirPath, readme, extra);
+    fsUtil.setRootDirPath(dirPath);
+    const generatedConfig = createNamedConfig(generatedDirPath);
+    await generateAgentInstructions(generatedConfig, [generatedConfig]);
+    await fs.promises.copyFile(path.join(generatedDirPath, 'AGENTS.md'), path.join(editedDirPath, 'AGENTS.md'));
+
+    const editedConfig = createNamedConfig(editedDirPath);
+    expect(await isAgentsMdCurrent(editedConfig, [editedConfig])).toBe(expected);
+  } finally {
+    fsUtil.setRootDirPath(undefined);
+    await fs.promises.rm(dirPath, { force: true, recursive: true });
+  }
+});
+
+function createNamedConfig(dirPath: string): PackageConfig {
+  return createConfig({ dirPath, isRoot: true, packageJson: { name: 'example' } });
+}
+
+async function writeSources(dirPath: string, readme: string, agentsExtra: string): Promise<void> {
+  await fs.promises.mkdir(dirPath, { recursive: true });
+  await fs.promises.writeFile(path.join(dirPath, 'README.md'), readme);
+  await fs.promises.writeFile(path.join(dirPath, 'AGENTS_EXTRA.md'), agentsExtra);
 }
 
 test.each([
