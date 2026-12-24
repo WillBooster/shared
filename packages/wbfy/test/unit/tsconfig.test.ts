@@ -237,52 +237,77 @@ test('keeps a nested workspace in the root project when its ancestor package is 
   }
 });
 
-test('excludes framework workspace app and src/app directories from the root project but not a plain one', async () => {
-  const tempDirPath = fs.mkdtempSync(path.join(os.tmpdir(), 'wbfy-tsconfig-'));
+test('checks framework components, server code and tests with their own aliases and browser types', async () => {
+  const dirPath = fs.mkdtempSync(path.join(os.tmpdir(), 'wbfy-framework-scope-'));
   try {
-    // A framework workspace (here vinext, the org's Next.js-equivalent) shims bare imports such as
-    // `next/navigation` through its own tsconfig paths, so its app sources fail under the root
-    // compiler options. A plain workspace's app directory carries no such requirement and must stay.
-    const workspaces = ['e2e/fixture', 'apps/src-layout', 'packages/plain', 'packages/broken'];
-    fs.writeFileSync(
-      path.join(tempDirPath, 'package.json'),
-      JSON.stringify({ name: 'root', private: true, workspaces })
-    );
-    for (const [workspaceDirName, appDirName, manifest] of [
-      ['e2e/fixture', 'app', JSON.stringify({ dependencies: { vinext: '1.0.0' } })],
-      // The src-directory layout keeps the framework app under src/app, which the root project's
-      // managed `src/**/*` include would otherwise pull in.
-      ['apps/src-layout', 'src/app', JSON.stringify({ dependencies: { next: '15.0.0' } })],
-      ['packages/plain', 'app', JSON.stringify({ dependencies: {} })],
-      // A manifest that parses to a non-object must not crash framework detection.
-      ['packages/broken', 'app', 'null'],
-    ] as const) {
-      const appDirPath = path.join(tempDirPath, workspaceDirName, appDirName);
-      fs.mkdirSync(appDirPath, { recursive: true });
-      fs.writeFileSync(path.join(tempDirPath, workspaceDirName, 'package.json'), manifest);
-      fs.writeFileSync(path.join(appDirPath, 'page.tsx'), 'export default () => null;\n');
+    const write = (filePath: string, content: string): void => {
+      const absolutePath = path.join(dirPath, filePath);
+      fs.mkdirSync(path.dirname(absolutePath), { recursive: true });
+      fs.writeFileSync(absolutePath, content);
+    };
+    fs.symlinkSync(path.resolve(import.meta.dir, '../../../../node_modules'), path.join(dirPath, 'node_modules'));
+    write('package.json', JSON.stringify({ name: 'root', workspaces: ['packages/*'] }));
+    write('tool.config.ts', 'export const tool: number = 1;');
+    write('packages/web/package.json', JSON.stringify({ name: 'web', dependencies: { next: '*' } }));
+    write('packages/web/src/value.ts', 'export const value = window.location.href;');
+    for (const filePath of ['src/components/Guide.tsx', 'server/index.ts', 'test/example.ts', 'web.config.ts']) {
+      write(`packages/web/${filePath}`, "export { value } from '@/value';");
     }
+    write('packages/web/src/components/Browser.tsx', 'export const element = <div>{document.title}</div>;');
+    write('packages/web/jsx.d.ts', 'declare namespace JSX { interface IntrinsicElements { div: unknown } }');
+    write(
+      'packages/web/tsconfig.json',
+      JSON.stringify({
+        compilerOptions: {
+          noEmit: true,
+          strict: true,
+          skipLibCheck: true,
+          module: 'Preserve',
+          moduleResolution: 'bundler',
+          target: 'ESNext',
+          lib: ['ESNext', 'DOM'],
+          jsx: 'preserve',
+          paths: { '@/*': ['./src/*'] },
+        },
+        include: ['**/*'],
+      })
+    );
+    write(
+      'tsconfig.json',
+      JSON.stringify({
+        include: ['packages/**/*'],
+        exclude: ['node_modules', 'packages/web/test/fixtures', 'packages/web/server/generated'],
+      })
+    );
     const config = createConfig({
-      dirPath: tempDirPath,
+      dirPath,
       isRoot: true,
       doesContainSubPackageJsons: true,
       doesContainTypeScript: true,
-      packageJson: { name: 'root', workspaces },
+      packageJson: { name: 'root', workspaces: ['packages/*'] },
     });
     await generateTsconfig(config);
-    const tsconfig = JSON.parse(fs.readFileSync(path.join(tempDirPath, 'tsconfig.json'), 'utf8')) as {
-      exclude?: string[];
+    for (const cwd of [dirPath, path.join(dirPath, 'packages/web')]) {
+      const child = Bun.spawn(['bun', 'check', '--no-script'], { cwd, stdout: 'pipe', stderr: 'pipe' });
+      const [exitCode, stdout, stderr] = await Promise.all([
+        child.exited,
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+      ]);
+      expect({ exitCode, output: stdout + stderr }).toMatchObject({ exitCode: 0 });
+    }
+    const generated = JSON.parse(fs.readFileSync(path.join(dirPath, 'tsconfig.json'), 'utf8')) as {
+      exclude: string[];
     };
-    expect(tsconfig.exclude).toContain('e2e/fixture/app');
-    expect(tsconfig.exclude).toContain('apps/src-layout/src/app');
-    expect(tsconfig.exclude).not.toContain('packages/plain/app');
-    expect(tsconfig.exclude).not.toContain('packages/broken/app');
+    expect(generated.exclude).toContain('packages/web');
+    expect(generated.exclude).toContain('packages/web/test/fixtures');
+    expect(generated.exclude).toContain('packages/web/server/generated');
   } finally {
-    fs.rmSync(tempDirPath, { recursive: true, force: true });
+    fs.rmSync(dirPath, { recursive: true, force: true });
   }
 });
 
-test('prunes a stale framework app exclude after its workspace is removed', async () => {
+test('prunes a stale framework workspace exclude after its workspace is removed', async () => {
   const tempDirPath = fs.mkdtempSync(path.join(os.tmpdir(), 'wbfy-tsconfig-'));
   try {
     const appDirPath = path.join(tempDirPath, 'apps/web/app');
@@ -311,10 +336,8 @@ test('prunes a stale framework app exclude after its workspace is removed', asyn
       return tsconfig.exclude ?? [];
     };
 
-    expect(await generateWith(['apps/web', 'packages/plain'])).toContain('apps/web/app');
-    // Removing apps/web from the workspaces makes its managed includes stale, so its now-orphaned
-    // app exclude must not survive into the regenerated root tsconfig.
-    expect(await generateWith(['packages/plain'])).not.toContain('apps/web/app');
+    expect(await generateWith(['apps/web', 'packages/plain'])).toContain('apps/web');
+    expect(await generateWith(['packages/plain'])).not.toContain('apps/web');
   } finally {
     fs.rmSync(tempDirPath, { recursive: true, force: true });
   }
