@@ -11,14 +11,28 @@ import { fsUtil } from './utils/fsUtil.js';
 const textSchema = z.string().trim().nullish();
 const listSchema = z.array(textSchema).transform((items) => items.filter(Boolean) as string[]);
 
-const projectDirectionSchema = z.strictObject({
+const directionShape = {
   purpose: textSchema,
   goals: listSchema.nullish(),
   nonGoals: listSchema.nullish(),
   milestones: listSchema.nullish(),
+};
+
+// AGENTS.md renders a product name in a code span on one line, which a newline or a backtick would break.
+const productNameSchema = z
+  .string()
+  .regex(
+    /^[^\s`](?:[^\n\r`]*[^\s`])?$/u,
+    'must be one non-empty line without backticks or leading or trailing whitespace'
+  );
+
+const projectDirectionSchema = z.strictObject({
+  ...directionShape,
+  products: z.record(productNameSchema, z.strictObject(directionShape).nullish()).nullish(),
 });
 
 export type ProjectDirection = z.infer<typeof projectDirectionSchema>;
+export type ProductDirection = Omit<ProjectDirection, 'products'>;
 
 /** Throws when the front matter of `README.md` is invalid, which the CLI reports before changing anything. */
 export async function readProjectDirection(rootDirPath: string): Promise<ProjectDirection> {
