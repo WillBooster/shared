@@ -96,6 +96,7 @@ export const FNOX_AGE_PRINCIPALS = [
         'WillBooster/agent-challenges',
         'WillBooster/agentic-workflows-dashboard',
         'WillBooster/cheerlings',
+        'WillBooster/discord-bot',
         'WillBooster/prompt-study',
         'WillBooster/exercode',
         'WillBooster/judge',
