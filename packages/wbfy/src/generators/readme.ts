@@ -90,7 +90,7 @@ function findWbfyBadge(readme: string): WbfyBadge | undefined {
           start: byteOrderMarkLength + badge.position!.start.offset!,
           end: byteOrderMarkLength + badge.position!.end.offset!,
           block: node,
-          blockStart: byteOrderMarkLength + node.position!.start.offset!,
+          blockStart: byteOrderMarkLength + startOffsetWithIndent(readme.slice(byteOrderMarkLength), node),
           blockEnd: byteOrderMarkLength + node.position!.end.offset!,
         };
       }
