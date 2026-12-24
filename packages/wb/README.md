@@ -256,7 +256,7 @@ exited within a second of starting it is not found.
 
 After `code-gauge`, `wb verify` and `wb verify --full` check the Markdown files changed since the merge-base with
 `origin/HEAD`, uncommitted ones included, for unnatural Japanese with a private WillBooster package, and fail when it
-finds any. Where that package cannot run, as without access to it, the check is skipped and the recap does not list it.
+finds any. Files that `.textlintignore` lists and the root `AGENTS.md` are left out. Where that package cannot run, as without access to it, the check is skipped and the recap does not list it.
 
 `wb verify` and `wb verify --full` are intended for coding agents. The log path is printed at startup.
 Successful runs print the completed steps and their durations. Failures print the

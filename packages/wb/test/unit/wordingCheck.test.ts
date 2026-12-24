@@ -56,6 +56,7 @@ async function createFixture(bunxExitCode: number): Promise<string> {
     JSON.stringify({ name: 'wording-check-fixture', packageManager: 'bun@1.4.2' })
   );
   await fs.writeFile(path.join(dir, '.gitignore'), '.wb/\nbin/\nbunx-arguments.txt\n');
+  await fs.writeFile(path.join(dir, '.textlintignore'), 'received.md\n');
   await fs.writeFile(path.join(dir, 'unchanged.md'), '# Unchanged\n');
   await fs.writeFile(path.join(dir, 'changed.md'), '# Before\n');
   await fs.mkdir(path.join(dir, 'bin'));
@@ -76,5 +77,6 @@ async function createFixture(bunxExitCode: number): Promise<string> {
   }
   await fs.writeFile(path.join(dir, 'changed.md'), '# After\n');
   await fs.writeFile(path.join(dir, 'new file.md'), '# New\n');
+  await fs.writeFile(path.join(dir, 'received.md'), '# Received\n');
   return dir;
 }
