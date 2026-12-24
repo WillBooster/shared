@@ -23,10 +23,6 @@ export async function findChangedMarkdownFiles(project: Project, rootDirPath: st
     .toSorted((a, b) => a.localeCompare(b));
 }
 
-export function buildWordingCheckCommand(files: string[]): [command: string, ...args: string[]] {
-  return ['bunx', '@willbooster-private/agentic-workflows', 'check-wording', '--', ...files];
-}
-
 /** Returns whether the files hold no unnatural expression, or undefined where the private package cannot run. */
 export async function checkWording(project: Project, files: string[]): Promise<boolean | undefined> {
   const [command, ...args] = buildWordingCheckCommand(files);
@@ -36,6 +32,7 @@ export async function checkWording(project: Project, files: string[]): Promise<b
       collectOutput: false,
       cwd: project.dirPath,
       env: project.env,
+      killOnExit: true,
       printingStderr: true,
       printingStdout: true,
     });
@@ -45,6 +42,10 @@ export async function checkWording(project: Project, files: string[]): Promise<b
   } catch {
     return undefined;
   }
+}
+
+export function buildWordingCheckCommand(files: string[]): [command: string, ...args: string[]] {
+  return ['bunx', '@willbooster-private/agentic-workflows', 'check-wording', '--', ...files];
 }
 
 async function runGit(project: Project, args: string[]): Promise<string> {
