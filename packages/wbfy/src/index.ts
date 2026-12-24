@@ -16,8 +16,8 @@ import {
   AGENTS_MD_MAX_BYTES,
   checkAgentsMdSize,
   generateAgentInstructions,
+  isAgentsMdCurrent,
   readAgentsMdBytes,
-  wouldAgentsMdChange,
 } from './generators/agents.js';
 import {
   generateBunfigToml,
@@ -208,7 +208,7 @@ async function willboosterifyPaths(paths: string[], skipDeps: boolean, force: bo
     // .gitignore) do get skipped too, which is what --force is for. The release-age exemptions are
     // the exception: they expire by date, and restoring the gate must not wait for a new build. An
     // over-limit AGENTS.md is checked again. willboosterifyRepository skips only when
-    // the run would not change AGENTS.md either, because its sources (e.g., AGENTS_EXTRA.md) are edited between builds.
+    // AGENTS.md is also current, because its sources (e.g., AGENTS_EXTRA.md) are edited between builds.
     const appliedVersionLabel =
       skippableVersionLabel &&
       (await readAppliedWbfyVersionLabel(rootDirPath)) === skippableVersionLabel &&
@@ -257,9 +257,7 @@ async function willboosterifyRepository(
     console.error(visibilityError);
     return false;
   }
-  // Before anything that may install the dependencies, which the check below does in a fresh clone.
-  assertSafeDependencySources(allPackageConfigs);
-  if (appliedVersionLabel && !(await wouldAgentsMdChange(rootConfig, allPackageConfigs))) {
+  if (appliedVersionLabel && (await isAgentsMdCurrent(rootConfig, allPackageConfigs))) {
     console.info(`Skip ${rootDirPath}: wbfy ${appliedVersionLabel} is already applied. Pass --force to re-apply.`);
     return true;
   }
@@ -284,6 +282,7 @@ async function willboosterifyRepository(
       console.info(config);
     }
   }
+  assertSafeDependencySources(allPackageConfigs);
   // Managed repositories use Bun with mise (and optionally fnox).
   const previousBunGlobalStore = readBunGlobalStore(rootDirPath);
   // Root-level install layout must cover workspace apps too: Next.js commonly lives under

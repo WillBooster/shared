@@ -15,7 +15,6 @@ import type { ProductDirection, ProjectDirection } from '../projectDirection.js'
 import { readProjectDirection } from '../projectDirection.js';
 import { runAllWithConcurrencyLimit } from '../utils/concurrencyLimit.js';
 import { fsUtil } from '../utils/fsUtil.js';
-import { spawnAndReturnStatus } from '../utils/spawnUtil.js';
 
 export const LANGUAGE_BOUND_TEXT_EXCEPTION =
   'except text whose language is part of what the code handles (e.g., UI strings, test inputs)';
@@ -36,33 +35,13 @@ export async function generateAgentInstructions(rootConfig: PackageConfig, allCo
   });
 }
 
-/** Whether a run would change the root's `AGENTS.md`, which this check leaves as it is. */
-export async function wouldAgentsMdChange(rootConfig: PackageConfig, allConfigs: PackageConfig[]): Promise<boolean> {
-  if (!rootConfig.isRoot) return false;
+/** Whether the root's `AGENTS.md` holds what a run would generate; cleanup leaves the file as generated. */
+export async function isAgentsMdCurrent(rootConfig: PackageConfig, allConfigs: PackageConfig[]): Promise<boolean> {
+  if (!rootConfig.isRoot) return true;
 
-  const agentsMdPath = path.resolve(rootConfig.dirPath, 'AGENTS.md');
-  const currentContent = await fsUtil.readFileIfExists(agentsMdPath);
-  if (currentContent === undefined) return true;
-
+  const currentContent = await fsUtil.readFileIfExists(path.resolve(rootConfig.dirPath, 'AGENTS.md'));
   const generatedContent = await buildAgentsMd(rootConfig, allConfigs);
-  if (currentContent.trim() === generatedContent.trim()) return false;
-
-  // The file on disk went through the cleanup that ends a run, which rewrites some texts (e.g.,
-  // spaces between Japanese and Latin letters), so only a file cleaned up the same way is comparable.
-  // That cleanup needs the repository's dependencies, which a fresh clone lacks.
-  if (!fs.existsSync(path.resolve(rootConfig.dirPath, 'node_modules'))) {
-    await spawnAndReturnStatus('bun', ['install', '--frozen-lockfile'], rootConfig.dirPath);
-  }
-  // Were this check killed, a bare candidate left behind would look applied to the next run.
-  const candidateMarker = '\n\n<!-- wbfy is checking this file. Run wbfy again if this line remains. -->\n';
-  try {
-    await fsUtil.writeFileConfined(agentsMdPath, generatedContent.trim() + candidateMarker);
-    await spawnAndReturnStatus('bun', ['cleanup', 'AGENTS.md'], rootConfig.dirPath);
-    return (await fsUtil.readFileIfExists(agentsMdPath)) !== currentContent.trim() + candidateMarker;
-  } finally {
-    // A run that fails before generating the other files must not look applied when it is retried.
-    await fsUtil.writeFileConfined(agentsMdPath, currentContent);
-  }
+  return currentContent?.trim() === generatedContent.trim();
 }
 
 /** The owners' limit on the size of `AGENTS.md`, generated part and `AGENTS_EXTRA.md` together. */
