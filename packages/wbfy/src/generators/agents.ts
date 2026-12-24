@@ -49,7 +49,7 @@ export const AGENTS_MD_MAX_BYTES = 20_000;
 
 /**
  * Returns false, after reporting the sizes on disk, when the root's `AGENTS.md` exceeds
- * `AGENTS_MD_MAX_BYTES`; call it after every step that may rewrite the file (e.g., formatting).
+ * `AGENTS_MD_MAX_BYTES`; call it after the file is generated.
  */
 export async function checkAgentsMdSize(rootConfig: PackageConfig): Promise<boolean> {
   if (!rootConfig.isRoot) return true;

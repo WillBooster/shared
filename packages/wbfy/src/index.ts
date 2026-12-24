@@ -321,11 +321,12 @@ async function willboosterifyRepository(
   await renormalizeTrackedTextFiles(rootDirPath);
   const isBunLockUpToDate = await refreshAndNormalizeBunLock(rootDirPath);
   await spawnAndReturnStatus('bun', ['cleanup'], rootDirPath);
-  // After every step that may rewrite its inputs (cleanup formats AGENTS_EXTRA.md and the workflow
-  // generator finalizes the workflows), or the next run would find AGENTS.md outdated.
+  // An updated AGENTS.md would make the retry skip this repository as already applied.
+  if (!isBunLockUpToDate) return false;
+
+  // After cleanup, which formats AGENTS_EXTRA.md, or the next run would find AGENTS.md outdated.
   await generateAgentInstructions(rootConfig, allPackageConfigs);
-  const agentsMdFitsLimit = await checkAgentsMdSize(rootConfig);
-  return isBunLockUpToDate && agentsMdFitsLimit;
+  return checkAgentsMdSize(rootConfig);
 }
 
 /**
