@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { generateAgentInstructions, isAgentsMdCurrent } from '../../src/generators/agents.js';
-import type { PackageConfig } from '../../src/packageConfig.js';
 import { getPackageConfig } from '../../src/packageConfig.js';
 import { readProjectDirection } from '../../src/projectDirection.js';
 import { fsUtil } from '../../src/utils/fsUtil.js';
@@ -202,31 +201,22 @@ test.each([
   const tempRootPath = path.join(process.cwd(), '.tmp');
   await fs.promises.mkdir(tempRootPath, { recursive: true });
   const dirPath = await fs.promises.mkdtemp(path.join(tempRootPath, 'agents-md-current-'));
-  // AGENTS_EXTRA.md is read once per process and directory, so the edited state gets its own directory.
-  const [generatedDirPath, editedDirPath] = [path.join(dirPath, 'generated'), path.join(dirPath, 'edited')];
 
   try {
-    await writeSources(generatedDirPath, generatedReadme, '- Rule A.\n- Rule B.\n');
-    await writeSources(editedDirPath, readme, extra);
     fsUtil.setRootDirPath(dirPath);
-    const generatedConfig = createNamedConfig(generatedDirPath);
-    await generateAgentInstructions(generatedConfig, [generatedConfig]);
-    await fs.promises.copyFile(path.join(generatedDirPath, 'AGENTS.md'), path.join(editedDirPath, 'AGENTS.md'));
+    const config = createConfig({ dirPath, isRoot: true, packageJson: { name: 'example' } });
+    await writeSources(dirPath, generatedReadme, '- Rule A.\n- Rule B.\n');
+    await generateAgentInstructions(config, [config]);
 
-    const editedConfig = createNamedConfig(editedDirPath);
-    expect(await isAgentsMdCurrent(editedConfig, [editedConfig])).toBe(expected);
+    await writeSources(dirPath, readme, extra);
+    expect(await isAgentsMdCurrent(config, [config])).toBe(expected);
   } finally {
     fsUtil.setRootDirPath(undefined);
     await fs.promises.rm(dirPath, { force: true, recursive: true });
   }
 });
 
-function createNamedConfig(dirPath: string): PackageConfig {
-  return createConfig({ dirPath, isRoot: true, packageJson: { name: 'example' } });
-}
-
 async function writeSources(dirPath: string, readme: string, agentsExtra: string): Promise<void> {
-  await fs.promises.mkdir(dirPath, { recursive: true });
   await fs.promises.writeFile(path.join(dirPath, 'README.md'), readme);
   await fs.promises.writeFile(path.join(dirPath, 'AGENTS_EXTRA.md'), agentsExtra);
 }
