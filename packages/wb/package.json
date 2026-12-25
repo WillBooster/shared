@@ -73,9 +73,9 @@
     "cf": "1.1.0",
     "oxlint": "1.97.0",
     "oxlint-tsgolint": "7.0.2009",
-    "semantic-release": "25.0.9",
+    "semantic-release": "26.0.2",
     "textlint-rule-no-hankaku-kana": "2.0.1",
-    "type-fest": "6.0.2",
+    "type-fest": "6.0.3",
     "wrangler": "4.176.0"
   },
   "engines": {

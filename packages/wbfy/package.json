@@ -67,7 +67,7 @@
     "lefthook": "2.3.2",
     "oxlint": "1.97.0",
     "oxlint-tsgolint": "7.0.2009",
-    "type-fest": "6.0.2"
+    "type-fest": "6.0.3"
   },
   "engines": {
     "bun": ">=1.5.0",

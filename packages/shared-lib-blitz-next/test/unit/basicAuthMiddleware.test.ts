@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-import type { MiddlewareNext } from 'blitz';
-
 import { BasicAuthMiddleware } from '../../src/index.js';
 
 describe('BasicAuthMiddleware', () => {
@@ -10,7 +8,7 @@ describe('BasicAuthMiddleware', () => {
 
   let mockRequest: Partial<IncomingMessage> = {};
   let mockResponse: Partial<ServerResponse> = {};
-  let mockNext: MiddlewareNext = mock();
+  let mockNext = mock();
 
   beforeEach(() => {
     mockRequest = {
