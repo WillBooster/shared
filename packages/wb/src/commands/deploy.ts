@@ -14,7 +14,7 @@ import type { Project } from '../project.js';
 import { findSelfProjectOrExit } from '../project.js';
 import { buildDrizzleKitCommand, usesDrizzleKitForD1 } from '../scripts/drizzleScripts.js';
 import { buildViteCommand, usesViteBundler } from '../scripts/execution/cloudflareCommands.js';
-import { runWithSpawn } from '../scripts/run.js';
+import { printSkippedByDryRun, runWithSpawn } from '../scripts/run.js';
 import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
 import { isCI } from '../utils/ci.js';
 import { buildCfCommand, buildD1MigrationOptions, getD1DatabaseId } from '../utils/cloudflare.js';
@@ -575,8 +575,12 @@ async function deployCodeAndSecrets(
     ...(containersRollout ? [`--containers-rollout=${containersRollout}`] : []),
     '--secrets-file',
   ];
-  console.info(chalk.cyan(`Running: cf ${deployArgs.join(' ')} <temporary secrets file>`));
-  if (argv.dryRun) return true;
+  const printableCommand = `cf ${deployArgs.join(' ')} <temporary secrets file>`;
+  if (argv.dryRun) {
+    printSkippedByDryRun(printableCommand);
+    return true;
+  }
+  console.info(chalk.cyan(`Running: ${printableCommand}`));
 
   const { deployStatus, receivedShutdownSignal } = await runCfWithSecretsFile(project, authEnv, deployArgs, secrets);
   if (receivedShutdownSignal) {
