@@ -55,8 +55,8 @@
     "@willbooster/wb": "workspace:*",
     "build-ts": "21.0.47",
     "next": "16.5.2",
-    "oxlint": "1.97.0",
-    "oxlint-tsgolint": "7.0.2009",
+    "oxlint": "1.98.0",
+    "oxlint-tsgolint": "7.1.2000",
     "typescript": "7.0.2"
   },
   "peerDependencies": {
