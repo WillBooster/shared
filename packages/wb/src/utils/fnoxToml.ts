@@ -172,8 +172,8 @@ function overlayFnoxEntries(configs: readonly FnoxConfig[], profileName: string 
  * explicitly tolerates e.g. `NEXT_PUBLIC_WB_ENV = "${WB_ENV}"`). A reference to anything that is
  * not itself a bakeable plaintext entry — a secret, an undeclared key, or a cycle — fails fast:
  * resolving it would either require decryption or diverge from `fnox export`. Bare `$NAME` stays
- * untouched, matching fnox, and is rejected later by the serializer because dotenv-expand-style
- * consumers would resolve it.
+ * untouched, matching fnox, and is rejected later by the serializer because dotenv consumers
+ * would resolve it.
  */
 function resolvePlaintextReferences(values: Record<string, string>): Record<string, string> {
   const resolvedValues: Record<string, string> = Object.create(null) as Record<string, string>;

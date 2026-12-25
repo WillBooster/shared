@@ -2,8 +2,9 @@ import childProcess from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { expand } from 'dotenv-expand';
 import type { ArgumentsCamelCase, InferredOptionTypes } from 'yargs';
+
+import { expandEnv } from './expandEnv.js';
 
 export const yargsOptionsBuilderForEnv = {
   'cascade-env': {
@@ -160,30 +161,7 @@ export function readEnvironmentVariables(
     );
   }
 
-  // Expand references against the live environment for keys NOT loaded from files, so that a
-  // reference to an exported key (excluded from envVars by process-env precedence) resolves to
-  // the effective value instead of an empty string. Loaded keys are deliberately absent from
-  // the reference set: dotenv-expand would otherwise replace their parsed values with the
-  // process values, breaking callers that need the file-defined values themselves.
-  const referenceEnv: Record<string, string> = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    // Escape dollar signs so dotenv-expand substitutes exported values literally instead of
-    // recursively re-expanding them (an exported `pa$word` must stay `pa$word`).
-    if (value !== undefined && !(key in envVars)) referenceEnv[key] = value.replaceAll('$', String.raw`\$`);
-  }
-  // dotenv-expand resolves references in key-insertion order, so a fnox value referencing a
-  // mise-provided key would see an empty string if the mise entries stayed appended after the
-  // fnox entries. Rebuild the expansion input with the lower-priority sources first; the values
-  // themselves already reflect the intended fnox-over-mise precedence.
-  const orderedEnvVars: Record<string, string> = {};
-  for (const key of [...miseEnvVarNames, ...fnoxEnvVarNames]) orderedEnvVars[key] = envVars[key]!;
-  Object.assign(orderedEnvVars, envVars);
-  // expand() mutates BOTH its parsed input AND processEnv (dotenv-expand writes every parsed
-  // result into processEnv), so snapshot both for the re-expansion below — the retry must not
-  // see the first pass's stale dependent values.
-  const preExpansionEnvVars = { ...orderedEnvVars };
-  const pristineReferenceEnv = { ...referenceEnv };
-  let expandedEnvVars = expand({ parsed: orderedEnvVars, processEnv: referenceEnv }).parsed ?? orderedEnvVars;
+  let expandedEnvVars = expandEnv(envVars, process.env);
   // A value referencing ${WB_ENV} must expand to what the child will actually see: when the
   // EFFECTIVE WB_ENV ends up empty — whether it was never defined, defined empty, or emptied by
   // the expansion itself (e.g. `WB_ENV=${MISSING_MODE}`) — wb's Project.env later fills it with
@@ -196,10 +174,11 @@ export function readEnvironmentVariables(
   // the value the merged environment will ultimately retain.
   const effectiveWbEnv = expandedEnvVars.WB_ENV ?? runtimeEnv.WB_ENV;
   if (options?.expandFallbackWbEnv && !effectiveWbEnv) {
-    const reExpansionInput = { ...preExpansionEnvVars };
-    delete reExpansionInput.WB_ENV;
-    const retryReferenceEnv = { ...pristineReferenceEnv, WB_ENV: runtimeEnv.WB_ENV || resolveFallbackWbEnv(argv) };
-    expandedEnvVars = expand({ parsed: reExpansionInput, processEnv: retryReferenceEnv }).parsed ?? reExpansionInput;
+    const { WB_ENV: _, ...envVarsWithoutWbEnv } = envVars;
+    expandedEnvVars = expandEnv(envVarsWithoutWbEnv, {
+      ...process.env,
+      WB_ENV: runtimeEnv.WB_ENV || resolveFallbackWbEnv(argv),
+    });
   }
   return [expandedEnvVars, envPathAndLoadedEnvVarNames];
 }

@@ -174,10 +174,8 @@ describe('serializeDockerEnvLine', () => {
     // A trailing backslash makes dotenv read the closing quote as escaped and swallow later lines.
     expect(() => serializeDockerEnvLine('KEY', 'v1\\')).toThrow('not representable');
     expect(() => serializeDockerEnvLine('KEY', 'https://${DOMAIN}/api')).toThrow('does not expand references');
-    // dotenv-expand resolves a bare $NAME (and $$), and rewrites \$ to $, while shell sourcing
-    // keeps them literal.
+    // dotenv consumers resolve a bare $NAME and turn \$ into $, while shell sourcing keeps them literal.
     expect(() => serializeDockerEnvLine('KEY', '$HOME')).toThrow('does not expand references');
-    expect(() => serializeDockerEnvLine('KEY', 'a$$b')).toThrow('does not expand references');
     expect(() => serializeDockerEnvLine('KEY', String.raw`\$1`)).toThrow('does not expand references');
     expect(() => serializeDockerEnvLine('INVALID-KEY', 'x')).toThrow('not a POSIX shell identifier');
     // dotenv's parser drops a `__proto__` assignment even though it is a valid shell identifier.

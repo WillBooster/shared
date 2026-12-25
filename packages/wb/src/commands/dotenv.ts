@@ -1,8 +1,11 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 
-import { readFnoxEnvironmentVariables, removeNpmAndYarnEnvironmentVariables } from '@willbooster/shared-lib-node/src';
-import { expand } from 'dotenv-expand';
+import {
+  expandEnv,
+  readFnoxEnvironmentVariables,
+  removeNpmAndYarnEnvironmentVariables,
+} from '@willbooster/shared-lib-node/src';
 import type { ArgumentsCamelCase, Argv, CommandModule } from 'yargs';
 
 import { prependNodeModulesBinToPath } from '../utils/binPath.js';
@@ -137,19 +140,7 @@ function readAndApplyEnvironmentVariables(cwd: string): void {
   // (see https://github.com/WillBooster/shared/issues/930).
   const modeFileOverridesProcessEnv = !!mode && !isCI(process.env.CI);
   const [parsed] = readFnoxEnvironmentVariables(cwd, fnoxCascade, { modeFileOverridesProcessEnv });
-  // Expand ${...} references against exported variables whose fnox value loses to the shell
-  // (mirroring readEnvironmentVariables' effective-value semantics): a reference must resolve to
-  // the value the child will actually see. readFnoxEnvironmentVariables returns a
-  // process.env-shadowed key only when the forced profile overrides it, so every parsed key's own
-  // value wins and is excluded from the reference set.
-  const referenceEnv: Record<string, string> = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    // Escape dollar signs so exported values substitute literally (pa$word stays pa$word).
-    if (value !== undefined && !(key in parsed)) {
-      referenceEnv[key] = value.replaceAll('$', String.raw`\$`);
-    }
-  }
-  const envVars = expand({ parsed, processEnv: referenceEnv }).parsed ?? parsed;
+  const envVars = expandEnv(parsed, process.env);
   // The wb start of an isolated instance already set its own port and origin, which outrank the
   // forced profile (see applyIsolatedInstancePort in src/utils/cloudflare.ts).
   const keptKeys = new Set(process.env.WB_ISOLATED_INSTANCE_PORT ? ['PORT', 'NEXT_PUBLIC_BASE_URL'] : []);

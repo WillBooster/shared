@@ -53,7 +53,7 @@ describe('readEnvironmentVariables with expandFallbackWbEnv', () => {
     try {
       // WB_ENV is EMPTIED by the expansion itself; DEPENDENT must still receive the fallback the
       // completed environment will carry. Bare `$VAR` passes through fnox untouched, so the
-      // reader's own dotenv-expand pass performs both expansions.
+      // reader's own expansion performs both expansions.
       fs.writeFileSync(
         path.join(tempDirPath, 'fnox.toml'),
         '[secrets]\nWB_ENV = { default = "$MISSING_MODE" }\nDEPENDENT = { default = "prefix-$WB_ENV" }\n'

@@ -27,6 +27,7 @@ export type { EnvReaderOptions } from './env.js';
 export { sha256Hex, timingSafeEqualString } from './crypto.js';
 export { isErrnoException } from './errno.js';
 export { existsAsync } from './exists.js';
+export { expandEnv } from './expandEnv.js';
 export { getGlobIgnore, globIgnore } from './glob.js';
 export { calculateHashFromFiles, canSkipSeed, updateHashFromFiles } from './hash.js';
 export { isProcessAlive } from './process.js';
