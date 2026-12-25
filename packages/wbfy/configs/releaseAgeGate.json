@@ -2,6 +2,7 @@
   "days": 7,
   "cargoExcludes": [
     "willbooster-tree-sitter",
+    "willbooster-tree-sitter-bash",
     "willbooster-tree-sitter-c",
     "willbooster-tree-sitter-c-sharp",
     "willbooster-tree-sitter-cpp",
@@ -23,7 +24,8 @@
     "willbooster-tree-sitter-typescript",
     "willbooster-tree-sitter-vbnet",
     "willbooster-tree-sitter-xml",
-    "willbooster-tree-sitter-zig"
+    "willbooster-tree-sitter-zig",
+    "willbooster-tree-sitter-zsh"
   ],
   "excludes": [
     "@exercode/problem-utils",
@@ -50,6 +52,7 @@
     "@willbooster/eslint-config-next",
     "@willbooster/eslint-config-ts",
     "@willbooster/eslint-config-ts-react",
+    "@willbooster/jsonc",
     "@willbooster/monaco-loader",
     "@willbooster/monaco-react",
     "@willbooster/oxfmt-config",
@@ -62,6 +65,7 @@
     "@willbooster/shared-lib-next",
     "@willbooster/shared-lib-node",
     "@willbooster/shared-lib-react",
+    "@willbooster/toml",
     "@willbooster/tree-sitter-bash",
     "@willbooster/tree-sitter-c",
     "@willbooster/tree-sitter-c-sharp",
@@ -85,9 +89,11 @@
     "@willbooster/tree-sitter-vbnet",
     "@willbooster/tree-sitter-xml",
     "@willbooster/tree-sitter-zig",
+    "@willbooster/tree-sitter-zsh",
     "@willbooster/wb",
     "@willbooster/wbfy",
     "@willbooster/web-tree-sitter",
+    "@willbooster/xml",
     "@willbooster/yaml",
     "agent-runtime-kit",
     "at-decorators",
