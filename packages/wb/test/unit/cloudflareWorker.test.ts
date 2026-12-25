@@ -6,6 +6,7 @@ import fs from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { createServer } from 'node:net';
 import path from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
 
@@ -274,10 +275,11 @@ it('reports the steps of a dry-run deploy as skipped instead of finished', async
   });
 
   expect(result.status, result.stdout + result.stderr).toBe(0);
+  const stdout = stripVTControlCharacters(result.stdout);
   for (const step of ['cf build', 'cf d1 migrations apply', 'cf deploy']) {
-    expect(result.stdout).toMatch(new RegExp(`^Skipped \\(dry run\\): .*${step}`, 'mu'));
+    expect(stdout).toMatch(new RegExp(`^Skipped \\(dry run\\): .*${step}`, 'mu'));
   }
-  expect(result.stdout).not.toContain('Finished:');
+  expect(stdout).not.toContain('Finished:');
   expect(await fs.exists(path.join(dirPath, '.cloudflare/output'))).toBe(false);
 }, 120_000);
 
