@@ -114,12 +114,11 @@ export function serializeDockerEnvLine(key: string, value: string): string {
       `The key __proto__ cannot be written to a .docker.env file: dotenv parsers silently drop a __proto__ assignment.`
     );
   }
-  // A bare `$NAME` (which fnox exports literally) is resolved by dotenv-expand-style consumers
-  // while shell sourcing keeps it literal, dotenv-expand also rewrites `\$` to `$`, and a residual
-  // `${` marks a reference form the collector could not resolve — so any expansion-sensitive `$`
-  // makes the consumers disagree. `$` before a digit, space, `(`, or the end of the value is inert
-  // in both families and stays representable.
-  if (/\$[A-Za-z_${]|\\\$/.test(value)) {
+  // `expandEnv` in @willbooster/shared-lib-node, like other dotenv consumers, resolves a bare `$NAME`
+  // (which fnox exports literally) and turns `\$` into `$`, while shell sourcing keeps both as they
+  // are, and a residual `${` marks a reference form the collector could not resolve — so each of
+  // them makes the consumers disagree. Any other `$` stays literal everywhere.
+  if (/\$[A-Za-z_{]|\\\$/.test(value)) {
     throw new Error(
       `The value of ${key} contains an expansion-sensitive $ reference; wb gen-docker-env does not expand references — inline the value in fnox.toml.`
     );

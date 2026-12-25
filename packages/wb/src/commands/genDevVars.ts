@@ -3,7 +3,6 @@ import path from 'node:path';
 
 import { writeFileAtomicSync } from '@willbooster/shared-lib-node/src';
 import chalk from 'chalk';
-import { parse as parseDotenv } from 'dotenv';
 import type { ArgumentsCamelCase, Argv, CommandModule, InferredOptionTypes } from 'yargs';
 
 import { findSelfProjectOrExit } from '../project.js';
@@ -56,19 +55,22 @@ export const genDevVarsCommand: CommandModule<unknown, GenDevVarsCommandOptions>
 };
 
 /**
- * Quote a value for dotenv (the format of .dev.vars). Every candidate representation
- * is verified by actually parsing it back (our dotenv parser matches the local Worker runtime's
- * for these constructs), so a value is either serialized losslessly or rejected — never
- * silently corrupted. Candidates: single quotes (literal span; closed early by an apostrophe),
- * backticks (equally literal), then double quotes with escaped newlines/CRs (dotenv does not
- * unescape inner \" — a `#` after an embedded quote starts a comment, which the round-trip
- * check catches and rejects).
+ * Quote the value of `key` for .dev.vars, which the local Worker runtime reads with the `dotenv` package.
+ * Its rules differ from those of `parseEnv` in `node:util`, so a round trip through the latter
+ * proves nothing: `dotenv` takes single-quoted and backtick-quoted values literally except that it
+ * turns a CR into a LF, and in double quotes it only turns `\n` and `\r` into a LF and a CR.
+ * After a trailing backslash it can miss the closing quote and read on into the following lines.
  */
 export function quoteDotenvValue(key: string, value: string): string {
-  const doubleQuotedBody = value.replaceAll('\n', String.raw`\n`).replaceAll('\r', String.raw`\r`);
-  const candidates = [`'${value}'`, `\`${value}\``, `"${doubleQuotedBody}"`];
-  for (const candidate of candidates) {
-    if (parseDotenv(`${key}=${candidate}`)[key] === value) return candidate;
+  if (!/^[\w.-]+$/.test(key)) {
+    throw new Error(`The secret name ${key} cannot be written to .dev.vars: the Worker runtime would skip its line.`);
+  }
+  if (!value.endsWith('\\')) {
+    if (!/['\r]/.test(value)) return `'${value}'`;
+    if (!/[`\r]/.test(value)) return `\`${value}\``;
+    if (!/"|\\[nr]/.test(value)) {
+      return `"${value.replaceAll('\n', String.raw`\n`).replaceAll('\r', String.raw`\r`)}"`;
+    }
   }
   throw new Error(`The value of ${key} cannot be losslessly serialized into .dev.vars; simplify its quoting.`);
 }

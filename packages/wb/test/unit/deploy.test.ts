@@ -3,8 +3,6 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { parse as parseDotenv } from 'dotenv';
-
 import { readCloudflareEnvFiles, selectInheritedRemoteSecretNames } from '../../src/commands/deploy.js';
 import { quoteDotenvValue } from '../../src/commands/genDevVars.js';
 import { resolveDeployCloudflareConfig, resolveLocalCloudflareConfig } from '../../src/utils/cloudflareConfig.js';
@@ -157,26 +155,23 @@ describe('selectInheritedRemoteSecretNames', () => {
 });
 
 describe('quoteDotenvValue', () => {
-  it('produces representations that round-trip under the dotenv parser', () => {
-    // No apostrophe: single quotes preserve #, newlines, double quotes, and literal \n.
-    for (const value of [
-      String.raw`plain\n #hash "double"` + '\nline2',
-      "a'b#c", // apostrophe closes a single-quoted span early -> backticks
-      "tick`'\nline2", // apostrophe + backtick -> double quotes with escaped newlines
-      'tick`\'"\nline2', // embedded double quote in the double-quoted branch
-      'a\r\nb', // CR survives only as a double-quoted escape
-    ]) {
-      expect(roundTripDotenvValue(value)).toBe(value);
-    }
-    // The parse-verified candidates even cover apostrophe + backtick + literal \n via
-    // dotenv's unquoted-line fallback.
-    expect(roundTripDotenvValue("a'b`" + String.raw`\n`)).toBe("a'b`" + String.raw`\n`);
-    // A # after an embedded double quote starts a comment and dotenv does not unescape
-    // inner \", so this combination is genuinely unrepresentable.
+  // The expected lines are what the `dotenv` package, which the local Worker runtime uses, reads back as the value.
+  it('uses the first quoting that keeps the value', () => {
+    expect(quoteDotenvValue('K', String.raw`plain\n #hash "double"` + '\nline2')).toBe(
+      String.raw`'plain\n #hash "double"` + "\nline2'"
+    );
+    expect(quoteDotenvValue('K', "a'b#c")).toBe("`a'b#c`");
+    expect(quoteDotenvValue('K', "tick`'\nline2")).toBe('"tick`\'' + String.raw`\nline2"`);
+    expect(quoteDotenvValue('K', 'a\r\nb')).toBe(String.raw`"a\r\nb"`);
+  });
+
+  it('rejects a value that no quoting keeps', () => {
     expect(() => quoteDotenvValue('K', 'a\r"#b')).toThrow('losslessly');
+    expect(() => quoteDotenvValue('K', 'a\\')).toThrow('losslessly');
+    expect(() => quoteDotenvValue('K', "a'b`" + String.raw`\n`)).toThrow('losslessly');
+  });
+
+  it('rejects a key whose line the Worker runtime skips', () => {
+    expect(() => quoteDotenvValue('api/token', 'x')).toThrow('api/token');
   });
 });
-
-function roundTripDotenvValue(value: string): string | undefined {
-  return parseDotenv(`K=${quoteDotenvValue('K', value)}`).K;
-}

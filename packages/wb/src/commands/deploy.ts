@@ -2,11 +2,11 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { parseEnv } from 'node:util';
 
 import { resolveCascade, spawnAsync } from '@willbooster/shared-lib-node/src';
 import { getErrorMessage } from '@willbooster/shared-lib/src';
 import chalk from 'chalk';
-import { config } from 'dotenv';
 import type { ArgumentsCamelCase, Argv, CommandModule, InferredOptionTypes } from 'yargs';
 import { z } from 'zod';
 
@@ -691,7 +691,7 @@ export function readCloudflareEnvFiles(dirPath: string, rootDirPath: string | un
   for (const currentDirPath of listCloudflareEnvFileDirPaths(dirPath, rootDirPath)) {
     const cloudflareEnvPath = path.join(currentDirPath, CLOUDFLARE_ENV_FILE_NAME);
     if (!fs.existsSync(cloudflareEnvPath)) continue;
-    const parsed = config({ path: cloudflareEnvPath, processEnv: {}, quiet: true }).parsed ?? {};
+    const parsed = parseEnv(fs.readFileSync(cloudflareEnvPath, 'utf8')) as Record<string, string>;
     for (const [key, value] of Object.entries(parsed)) {
       envVars[key] ??= value;
     }
