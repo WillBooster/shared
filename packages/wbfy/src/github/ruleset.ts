@@ -1,11 +1,14 @@
 import type { Octokit } from '@octokit/core';
 import { withRetry } from '@willbooster/shared-lib/src';
+import * as yaml from 'js-yaml';
+import { z } from 'zod';
 
 import { isReusableWorkflowsRepo } from '../generators/workflow.js';
 import { logger } from '../logger.js';
 import type { PackageConfig } from '../packageConfig.js';
 import { getOctokit, hasGitHubToken, isGitHubPermissionOrVisibilityError } from '../utils/githubUtil.js';
 import { getAdminsTeamId } from '../utils/organizationSetup.js';
+import { parseOrgReusableWorkflowCall } from '../utils/orgReusableWorkflowCall.js';
 
 interface RepositoryRulesetPayload {
   name: string;
@@ -83,16 +86,7 @@ const PROTECT_MAIN_RULESET: RepositoryRulesetPayload = {
       parameters: {
         strict_required_status_checks_policy: false,
         do_not_enforce_on_create: true,
-        required_status_checks: [
-          {
-            context: 'test / test',
-            integration_id: GITHUB_ACTIONS_INTEGRATION_ID,
-          },
-          {
-            context: 'semantic-pr / semantic-pr',
-            integration_id: GITHUB_ACTIONS_INTEGRATION_ID,
-          },
-        ],
+        required_status_checks: [],
       },
     },
     {
@@ -114,6 +108,10 @@ const PROTECT_MAIN_RULESET: RepositoryRulesetPayload = {
   bypass_actors: [],
 };
 
+const testWorkflowSchema = z.object({
+  jobs: z.record(z.string(), z.object({ if: z.unknown().optional(), uses: z.string().optional() })),
+});
+
 export async function setupRepositoryRulesets(config: PackageConfig): Promise<void> {
   await logger.bestEffortFunction('setupRepositoryRulesets', async () => {
     const { repoAuthor: owner, repoName: repo } = config;
@@ -128,7 +126,9 @@ export async function setupRepositoryRulesets(config: PackageConfig): Promise<vo
     const octokit = getOctokit();
 
     try {
-      await upsertProtectMainRuleset(octokit, owner, repo, buildProtectMainRuleset(config, adminsTeamId));
+      const testWorkflow = await fetchDefaultBranchTestWorkflow(octokit, owner, repo);
+      const requiredChecks = listRequiredChecks(config, testWorkflow);
+      await upsertProtectMainRuleset(octokit, owner, repo, buildProtectMainRuleset(requiredChecks, adminsTeamId));
     } catch (error) {
       if (!isGitHubPermissionOrVisibilityError(error)) throw error;
 
@@ -139,18 +139,65 @@ export async function setupRepositoryRulesets(config: PackageConfig): Promise<vo
   });
 }
 
-function buildProtectMainRuleset(config: PackageConfig, adminsTeamId: number): RepositoryRulesetPayload {
+/**
+ * Not read from the working tree: a job that is not merged yet reports no check on the other pull requests, and
+ * requiring it would block all of them.
+ */
+async function fetchDefaultBranchTestWorkflow(
+  octokit: Octokit,
+  owner: string,
+  repo: string
+): Promise<string | undefined> {
+  try {
+    const response = await withRetry(
+      () =>
+        octokit.request('GET /repos/{owner}/{repo}/contents/{path}', {
+          owner,
+          repo,
+          path: '.github/workflows/test.yml',
+          mediaType: { format: 'raw' },
+          headers: GITHUB_API_VERSION_HEADER,
+        }),
+      { shouldRetry: (error) => !isGitHubPermissionOrVisibilityError(error) }
+    );
+    return z.string().parse(response.data);
+  } catch (error) {
+    if ((error as { status?: number }).status === 404) return undefined;
+    throw error;
+  }
+}
+
+function listRequiredChecks(config: PackageConfig, testWorkflow: string | undefined): string[] {
+  const checks = [
+    'test / test',
+    'semantic-pr / semantic-pr',
+    // `<caller job id> / <reusable job id>` of the wbfy-generated test-rust.yml.
+    ...(config.cargoTomlDirPaths.length > 0 ? ['test-rust / test-rust'] : []),
+    ...(testWorkflow === undefined ? [] : listReusableTestChecks(testWorkflow)),
+  ];
+  return [...new Set(checks)];
+}
+
+/** The names of the checks that the jobs calling the reusable `test.yml` report on every pull request. */
+export function listReusableTestChecks(testWorkflow: string): string[] {
+  const { jobs } = testWorkflowSchema.parse(yaml.load(testWorkflow));
+  return (
+    Object.entries(jobs)
+      // GitHub reports no `<job> / test` for a caller whose `if` is false, so a pull request would wait for it forever.
+      .filter(([, job]) => job.if === undefined && parseOrgReusableWorkflowCall(job.uses)?.workflowName === 'test')
+      .map(([jobId]) => `${jobId} / test`)
+  );
+}
+
+function buildProtectMainRuleset(requiredChecks: string[], adminsTeamId: number): RepositoryRulesetPayload {
   const ruleset = structuredClone(PROTECT_MAIN_RULESET);
   ruleset.bypass_actors = [{ actor_id: adminsTeamId, actor_type: 'Team', bypass_mode: 'pull_request' }];
-  if (config.cargoTomlDirPaths.length > 0) {
-    for (const rule of ruleset.rules) {
-      if (rule.type !== 'required_status_checks') continue;
-      // The context is `<caller job id> / <reusable job id>` of the wbfy-generated test-rust.yml.
-      rule.parameters.required_status_checks.push({
-        context: 'test-rust / test-rust',
-        integration_id: GITHUB_ACTIONS_INTEGRATION_ID,
-      });
-    }
+  for (const rule of ruleset.rules) {
+    if (rule.type !== 'required_status_checks') continue;
+    rule.parameters.required_status_checks = requiredChecks.map((context) => ({
+      context,
+      integration_id: GITHUB_ACTIONS_INTEGRATION_ID,
+    }));
   }
   return ruleset;
 }
