@@ -245,6 +245,31 @@ it("deploys the build with the declared secrets and the version to the config's 
   });
 }, 120_000);
 
+it('stops a deploy before any Cloudflare call when the config is invalid, naming the wrong field', async () => {
+  const logDirPath = path.join(dirPath, 'cf-log');
+  await fs.mkdir(logDirPath);
+  await recordAuthenticatedCfCalls();
+  await fs.writeFile(
+    path.join(dirPath, 'cloudflare.config.ts'),
+    "export default { worker: { entrypoint: './src/index.ts', compatibilityDate: '2026-09-01' } };\n"
+  );
+
+  const result = await spawnAsync('node', [cliPath, 'deploy'], {
+    cwd: dirPath,
+    env: {
+      ...workerEnv,
+      CLOUDFLARE_API_TOKEN: 'unused-token',
+      WB_ENV: 'staging',
+      WB_TEST_CF_LOG: logDirPath,
+    },
+    timeout: 100_000,
+  });
+
+  expect(result.status).not.toBe(0);
+  expect(result.stdout + result.stderr).toContain('worker.name');
+  expect(await fs.exists(path.join(logDirPath, 'calls'))).toBe(false);
+}, 120_000);
+
 it('deploys a Worker whose wrangler.config.ts build command creates its assets directory', async () => {
   await fs.writeFile(
     path.join(dirPath, 'wrangler.config.ts'),
