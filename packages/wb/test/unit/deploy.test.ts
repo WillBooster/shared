@@ -169,4 +169,8 @@ describe('quoteDotenvValue', () => {
     expect(() => quoteDotenvValue('K', 'a\r"#b')).toThrow('losslessly');
     expect(() => quoteDotenvValue('K', "a'b`" + String.raw`\n`)).toThrow('losslessly');
   });
+
+  it('rejects a key whose line the Worker runtime skips', () => {
+    expect(() => quoteDotenvValue('api/token', 'x')).toThrow('api/token');
+  });
 });

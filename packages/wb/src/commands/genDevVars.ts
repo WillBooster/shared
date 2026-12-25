@@ -55,12 +55,15 @@ export const genDevVarsCommand: CommandModule<unknown, GenDevVarsCommandOptions>
 };
 
 /**
- * Quote a value for .dev.vars, which the local Worker runtime reads with the `dotenv` package.
+ * Quote the value of `key` for .dev.vars, which the local Worker runtime reads with the `dotenv` package.
  * Its rules differ from those of `parseEnv` in `node:util`, so a round trip through the latter
  * proves nothing: `dotenv` takes single-quoted and backtick-quoted values literally except that it
  * turns a CR into a LF, and in double quotes it only turns `\n` and `\r` into a LF and a CR.
  */
 export function quoteDotenvValue(key: string, value: string): string {
+  if (!/^[\w.-]+$/.test(key)) {
+    throw new Error(`The secret name ${key} cannot be written to .dev.vars: the Worker runtime would skip its line.`);
+  }
   if (!value.includes('\r')) {
     if (!value.includes("'")) return `'${value}'`;
     if (!value.includes('`')) return `\`${value}\``;
