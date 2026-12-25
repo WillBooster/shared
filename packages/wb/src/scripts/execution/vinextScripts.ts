@@ -3,7 +3,11 @@ import { findCloudflareConfigPath } from '../../utils/cloudflareConfig.js';
 import { getEnsuredPort } from '../../utils/port.js';
 import type { ScriptArgv } from '../builder.js';
 import { BaseScripts } from './baseScripts.js';
-import { buildCloudflareBuiltStartCommands, buildCloudflareDevCommands } from './cloudflareCommands.js';
+import {
+  buildCloudflareBuiltStartCommands,
+  buildCloudflareDevCommands,
+  getViteExecutable,
+} from './cloudflareCommands.js';
 
 /**
  * A collection of scripts for executing vinext (Next.js on Vite) apps, which target Cloudflare Workers
@@ -18,7 +22,7 @@ class VinextScripts extends BaseScripts {
   protected override startDevProtected(project: Project, argv: ScriptArgv): string {
     if (findCloudflareConfigPath(project)) return buildCloudflareDevCommands(project, argv).join(' && ');
     // Vite otherwise moves to the next port when this one is taken, away from the origin wb derived.
-    return `YARN vite dev --port ${getEnsuredPort(project)} --strictPort ${argv.normalizedArgsText ?? ''}`.trim();
+    return `YARN ${getViteExecutable(project)} dev --port ${getEnsuredPort(project)} --strictPort ${argv.normalizedArgsText ?? ''}`.trim();
   }
 
   protected override buildDefaultProductionStartCommands(project: Project, argv: ScriptArgv): string[] {
