@@ -37,9 +37,10 @@ if (kind === 'wrangler') {
   const { config } = await loadConfig(configPath);
   data = await (typeof config === 'function' ? config(context) : config);
 } else {
-  const { result } = await loadAndParseConfig(configPath, context);
-  if (!result.success) throw new Error(JSON.stringify(result.error?.issues ?? result.error ?? result));
-  data = result.data;
+  // \`@cloudflare/config\` 1.0.0 and later throw on an invalid config; its prereleases return the validation result.
+  const { config, result } = await loadAndParseConfig(configPath, context);
+  if (result?.success === false) throw new Error(JSON.stringify(result.error?.issues ?? result.error ?? result));
+  data = config ?? result.data;
 }
 writeFileSync(resultPath, JSON.stringify(data ?? {}));
 `;
