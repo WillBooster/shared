@@ -200,7 +200,7 @@ function parseBuildCache(cachedContent: string | undefined): { hash: string; out
 
 // Matched as complete path SEGMENTS (not substrings): `src/contest/` must not be excluded by
 // `test`, and `mysrc/` must not be included by `src`.
-const includeDirNames = new Set(['src', 'public']);
+const includeDirNames = new Set(['app', 'src', 'public']);
 const includeSuffix = [
   '.js',
   '.cjs',
