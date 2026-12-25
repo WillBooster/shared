@@ -22,12 +22,13 @@ import { spawnOrUndefined } from '../utils/spawnUtil.js';
 type Range = ReturnType<Instruction['getRange']>;
 
 interface ImageReference {
+  argName?: string;
   range: Range;
   text: string;
 }
 
-// The registry can also be a variable, whose value only the build knows.
-const bunImagePattern = /^(?<name>(?:(?:(?:index\.)?docker\.io|.*\$.*)\/)?oven\/bun)(?::(?<tag>[^@]*))?(?:@.*)?$/u;
+// A variable without a default value can hold any registry, so it counts as the official one.
+const bunImagePattern = /^(?<name>(?:(?:index\.)?docker\.io\/|.*\$.*[/}])?oven\/bun)(?::(?<tag>[^@]*))?(?:@.*)?$/u;
 
 const dockerHubTagSchema = z.object({
   digest: z.string().regex(/^sha256:[\da-f]{64}$/u),
@@ -111,12 +112,16 @@ async function updateBunImages(
   const toOffset = ({ line, character }: Range['start']): number => (lineOffsets[line] ?? content.length) + character;
   let newContent = content;
   // From the last one, so that the ranges of the remaining ones stay valid.
-  for (const { range, text } of listImageReferences(content).toReversed()) {
-    const image = bunImagePattern.exec(text)?.groups;
+  const references = listImageReferences(content);
+  const argDefaults = new Map(references.flatMap(({ argName, text }) => (argName ? [[argName, text]] : [])));
+  for (const { range, text } of references.toReversed()) {
+    // A reference that is nothing but a variable takes its image from the ARG, which is listed on its own.
+    if (/^\$(?:\w+|\{\w+\})$/u.test(text)) continue;
+    const image = bunImagePattern.exec(expandVariables(text, argDefaults))?.groups;
     if (!image) continue;
     const { version, variant = '' } =
       /^(?<version>\d+\.\d+\.\d+)(?<variant>-[\w.-]+)?$/u.exec(image.tag ?? '')?.groups ?? {};
-    if (!version || image.name?.includes('$')) {
+    if (!version || text.includes('$')) {
       throw new Error(
         `${filePath}:${range.start.line + 1} uses ${text}, which wbfy cannot keep at the Bun ${bunVersion} of mise.toml. Write the image with an exact version, such as oven/bun:${bunVersion}-slim, or copy the Bun that mise installs.`
       );
@@ -126,6 +131,16 @@ async function updateBunImages(
     newContent = `${newContent.slice(0, toOffset(range.start))}${image.name}:${tag}@${await resolveDigest(tag)}${newContent.slice(toOffset(range.end))}`;
   }
   return newContent;
+}
+
+function expandVariables(text: string, defaults: ReadonlyMap<string, string>, depth = 0): string {
+  const expanded = text.replaceAll(
+    /\$(?:(\w+)|\{(\w+)(?::?-([^}]*))?\})/gu,
+    (variable: string, name: string | undefined, bracedName: string | undefined, fallback: string | undefined) =>
+      defaults.get(name ?? bracedName ?? '') ?? fallback ?? variable
+  );
+  // The limit ends the expansion of an ARG that refers to itself.
+  return expanded === text || depth > 9 ? expanded : expandVariables(expanded, defaults, depth + 1);
 }
 
 function listImageReferences(content: string): ImageReference[] {
@@ -161,16 +176,18 @@ function listImageReferences(content: string): ImageReference[] {
         }
         case 'ARG': {
           // A FROM can take the whole image reference from the default value.
-          return (instruction as Arg)
-            .getProperties()
-            .map((property) => ({ range: property.getValueRange(), text: property.getValue() }));
+          return (instruction as Arg).getProperties().map((property) => ({
+            argName: property.getName(),
+            range: property.getValueRange(),
+            text: property.getValue(),
+          }));
         }
         default: {
           return [];
         }
       }
     })
-    .filter((reference): reference is ImageReference => !!reference.range && !!reference.text);
+    .filter((reference): reference is ImageReference => !!reference.range && typeof reference.text === 'string');
 }
 
 async function fetchBunImageDigest(tag: string): Promise<string> {
