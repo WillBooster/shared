@@ -26,16 +26,19 @@ interface PackageRule {
   description?: string;
 }
 
-type Settings = Partial<typeof generatedSettings> & { packageRules?: PackageRule[] };
+type Settings = Partial<typeof generatedSettings> & { forkProcessing?: string; packageRules?: PackageRule[] };
 
-const managedFileName = 'renovate.jsonc';
+const defaultManagedFileName = 'renovate.jsonc';
+// Renovate skips a fork unless the file with exactly this name enables `forkProcessing`; it does not read the setting
+// from any other config location.
+const forkManagedFileName = 'renovate.json';
 const blitzNextRuleDescription = 'Keep Blitz apps on Next.js 15';
 const managedRuleDescriptions = new Set([blitzNextRuleDescription]);
 
-// wbfy supports one canonical Renovate location. Non-canonical configs are fixed in the target
+// wbfy supports one canonical Renovate location per repository. Non-canonical configs are fixed in the target
 // repository instead of being parsed, merged, or deleted here.
 const nonCanonicalConfigPaths = [
-  'renovate.json',
+  forkManagedFileName,
   'renovate.json5',
   '.github/renovate.json',
   '.github/renovate.jsonc',
@@ -50,35 +53,19 @@ export async function generateRenovateJsonc(
   allPackageConfigs: PackageConfig[] = [config]
 ): Promise<void> {
   return logger.functionIgnoringException('generateRenovateJsonc', async () => {
-    const filePath = path.resolve(config.dirPath, managedFileName);
-    const managedFileStats = await fs.promises.lstat(filePath).catch(() => {});
-    if (managedFileStats?.isSymbolicLink()) {
-      console.warn(`Skipped generating ${filePath} because it is a symbolic link.`);
+    const { filePath, oldFilePath } = resolveManagedFilePaths(config);
+    const unsupportedLocation = await findUnsupportedLocation(config, filePath, oldFilePath);
+    if (unsupportedLocation) {
+      console.warn(`Skipped generating ${filePath} because ${unsupportedLocation}.`);
       return;
     }
 
-    const nonCanonicalConfigCandidates = await Promise.all(
-      nonCanonicalConfigPaths.map(async (relativePath) => {
-        const candidate = path.resolve(config.dirPath, relativePath);
-        return (await fs.promises.lstat(candidate).catch(() => {})) ? candidate : undefined;
-      })
-    );
-    const nonCanonicalConfigPath = nonCanonicalConfigCandidates.find((candidate) => candidate !== undefined);
-    if (nonCanonicalConfigPath || config.packageJson?.renovate) {
-      console.warn(
-        `Skipped generating ${filePath} because the repository has a non-canonical Renovate config${
-          nonCanonicalConfigPath ? ` at ${nonCanonicalConfigPath}` : ' in package.json'
-        }.`
-      );
-      return;
-    }
-
-    const oldContent = await fsUtil.readFileIfExists(filePath);
+    const oldContent = await fsUtil.readFileIfExists(oldFilePath);
     let oldSettings: Settings | undefined;
     if (oldContent !== undefined && !jsoncUtil.isTriviaOnly(oldContent)) {
       oldSettings = jsoncUtil.parseObjectIgnoringError<Settings>(oldContent);
       if (!oldSettings) {
-        console.warn(`Skipped generating ${filePath} because the existing content is not parsable as JSONC.`);
+        console.warn(`Skipped generating ${filePath} because the content of ${oldFilePath} is not parsable as JSONC.`);
         return;
       }
     }
@@ -89,17 +76,69 @@ export async function generateRenovateJsonc(
     }
 
     const newSettings = buildSettings(config, allPackageConfigs, oldSettings);
-    const { content, keysLosingComments } = jsoncUtil.stringifyPreservingTrivia(
-      oldContent,
-      newSettings as Record<string, unknown>
-    );
-    if (oldContent !== undefined && normalize(content) === normalize(oldContent)) return;
-    if (!(await fsUtil.generateFile(filePath, content))) return;
-
-    for (const key of keysLosingComments) {
-      console.warn(`Comments inside "${key}" were dropped while rewriting it in ${filePath}.`);
-    }
+    await (oldFilePath === filePath
+      ? updateManagedFile(filePath, oldContent, newSettings)
+      : moveManagedFile(filePath, oldFilePath, oldContent, newSettings));
   });
+}
+
+/** `oldFilePath` differs from `filePath` only when a fork still has the config that Renovate ignores there. */
+function resolveManagedFilePaths(config: PackageConfig): { filePath: string; oldFilePath: string } {
+  const defaultFilePath = path.resolve(config.dirPath, defaultManagedFileName);
+  if (!config.isFork) return { filePath: defaultFilePath, oldFilePath: defaultFilePath };
+
+  const filePath = path.resolve(config.dirPath, forkManagedFileName);
+  const movesDefaultFile = fs.existsSync(defaultFilePath) && !fs.lstatSync(filePath, { throwIfNoEntry: false });
+  return { filePath, oldFilePath: movesDefaultFile ? defaultFilePath : filePath };
+}
+
+async function findUnsupportedLocation(
+  config: PackageConfig,
+  filePath: string,
+  oldFilePath: string
+): Promise<string | undefined> {
+  const oldFileStats = await fs.promises.lstat(oldFilePath).catch(() => {});
+  if (oldFileStats?.isSymbolicLink()) return `${oldFilePath} is a symbolic link`;
+
+  for (const relativePath of [defaultManagedFileName, ...nonCanonicalConfigPaths]) {
+    const candidate = path.resolve(config.dirPath, relativePath);
+    if (candidate === filePath || candidate === oldFilePath) continue;
+    if (await fs.promises.lstat(candidate).catch(() => {})) {
+      return `the repository has a non-canonical Renovate config at ${candidate}`;
+    }
+  }
+  if (config.packageJson?.renovate) return 'the repository has a non-canonical Renovate config in package.json';
+}
+
+async function updateManagedFile(
+  filePath: string,
+  oldContent: string | undefined,
+  newSettings: Settings
+): Promise<void> {
+  const { content, keysLosingComments } = jsoncUtil.stringifyPreservingTrivia(
+    oldContent,
+    newSettings as Record<string, unknown>
+  );
+  if (oldContent !== undefined && normalize(content) === normalize(oldContent)) return;
+  if (!(await fsUtil.generateFile(filePath, content))) return;
+
+  for (const key of keysLosingComments) {
+    console.warn(`Comments inside "${key}" were dropped while rewriting it in ${filePath}.`);
+  }
+}
+
+async function moveManagedFile(
+  filePath: string,
+  oldFilePath: string,
+  oldContent: string | undefined,
+  newSettings: Settings
+): Promise<void> {
+  if (!(await fsUtil.generateFile(filePath, JSON.stringify(newSettings, undefined, 2)))) return;
+
+  await fs.promises.rm(oldFilePath);
+  if (oldContent !== undefined && jsoncUtil.containsComment(oldContent)) {
+    console.warn(`Comments were dropped while moving ${oldFilePath} to ${filePath}.`);
+  }
 }
 
 function buildSettings(
@@ -112,6 +151,7 @@ function buildSettings(
         arrayMerge: overwriteMerge,
       }) as Settings)
     : structuredClone(generatedSettings);
+  if (config.isFork) settings.forkProcessing ??= 'enabled';
   const existingExtends = oldSettings?.extends ?? [];
   settings.extends = config.isWillBoosterConfigs
     ? existingExtends.filter((preset) => preset !== sharedPreset)
