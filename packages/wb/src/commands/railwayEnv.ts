@@ -1,5 +1,5 @@
-import fs from 'node:fs/promises';
-import os from 'node:os';
+import childProcess from 'node:child_process';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { readEnvironmentVariables, spawnAsync } from '@willbooster/shared-lib-node/src';
@@ -11,6 +11,7 @@ import type { Project } from '../project.js';
 import { findSelfProjectOrExit } from '../project.js';
 import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
 import { selectFnoxSourcedKeys } from '../utils/envSources.js';
+import { exitWithError } from '../utils/exit.js';
 
 // Railway injects its own system variables and platform-managed values; never mirror those back,
 // and skip local-only keys. App variables (including DATABASE_URL, PORT) stay eligible because
@@ -72,21 +73,13 @@ export const railwayEnvCommand: CommandModule<unknown, RailwayEnvCommandOptions>
       return;
     }
 
-    const cliCheck = await prepareRailwayCli(project.dirPath, project.env);
-    if (cliCheck.status !== 0) {
-      const detail = (cliCheck.stderr || cliCheck.stdout).trim();
-      if (detail) console.error(detail);
-      console.error(chalk.red(`Failed to prepare the Railway CLI (exit ${cliCheck.status}).`));
-      process.exit(cliCheck.status ?? 1);
-    }
-
     // The Railway CLI reads auth (RAILWAY_API_TOKEN) and defaults from the environment; pass the
     // project/service/environment explicitly when available so the command works unattended in CI.
     const targetArgs: string[] = [];
     if (project.env.RAILWAY_PROJECT_ID) targetArgs.push(`--project=${project.env.RAILWAY_PROJECT_ID}`);
     if (project.env.RAILWAY_SERVICE_ID) targetArgs.push(`--service=${project.env.RAILWAY_SERVICE_ID}`);
     targetArgs.push(`--environment=${envName}`);
-    await pushRailwayVariables(['bunx', '@railway/cli'], targetArgs, entries, envName, {
+    await pushRailwayVariables([resolveRailwayCliPath(project)], targetArgs, entries, envName, {
       cwd: project.dirPath,
       env: project.env,
     });
@@ -145,51 +138,16 @@ export function resolveRailwayVariables(argv: EnvReaderOptions, project: Project
   return selectRailwayVariables(envVars);
 }
 
-export async function prepareRailwayCli(
-  cwd: string,
-  env: NodeJS.ProcessEnv
-): Promise<Awaited<ReturnType<typeof spawnAsync>>> {
-  const runVersionCheck = (): ReturnType<typeof spawnAsync> =>
-    spawnAsync('bunx', ['@railway/cli', '--version'], {
-      cwd,
-      env,
-      stdio: 'pipe',
-      killOnExit: true,
-    });
-  const result = await runVersionCheck();
-  if (result.status !== 127) return result;
-
-  const installDirPath = await findIncompleteRailwayCliInstall(result.stderr);
-  if (!installDirPath) return result;
-
-  console.warn(chalk.yellow('Railway CLI installation is incomplete; trusting its install script once.'));
-  const trustResult = await spawnAsync('bun', ['add', '--trust', '@railway/cli'], {
-    cwd: installDirPath,
-    env,
-    stdio: 'pipe',
-    killOnExit: true,
-  });
-  if (trustResult.status !== 0) return trustResult;
-  return runVersionCheck();
-}
-
-async function findIncompleteRailwayCliInstall(stderr: string): Promise<string | undefined> {
-  const match = /could not find the CLI binary at (?<binaryPath>[^\r\n]+)/u.exec(stderr);
-  const binaryPath = match?.groups?.binaryPath?.trim();
-  if (!binaryPath) return;
-
-  const binarySuffix = '/node_modules/@railway/cli/bin/railway';
-  if (!binaryPath.endsWith(binarySuffix)) return;
-
-  const installDirPath = binaryPath.slice(0, -binarySuffix.length);
-  const [realInstallDirPath, realTmpDirPath] = await Promise.all([
-    fs.realpath(installDirPath).catch(() => {}),
-    fs.realpath(os.tmpdir()),
-  ]);
-  if (!realInstallDirPath) return;
-
-  const expectedParentPath = path.join(realTmpDirPath, `bunx-${process.getuid!()}-@railway`);
-  if (path.dirname(realInstallDirPath) !== expectedParentPath || !path.basename(realInstallDirPath).startsWith('cli@'))
-    return;
-  return realInstallDirPath;
+export function resolveRailwayCliPath(project: Project): string {
+  // An installed npm package wins, because mise may also find a globally configured CLI of another version.
+  try {
+    const { resolve } = createRequire(path.join(project.dirPath, 'package.json'));
+    return path.join(path.dirname(resolve('@railway/cli/package.json')), 'bin', 'railway');
+  } catch {
+    const ret = childProcess.spawnSync('mise', ['which', 'railway'], { cwd: project.dirPath, encoding: 'utf8' });
+    if (ret.status === 0) return ret.stdout.trim();
+    exitWithError(
+      `Add "github:railwayapp/cli" to mise.toml and run \`mise install\` to use the Railway CLI: ${ret.error?.message ?? ret.stderr.trim()}`
+    );
+  }
 }

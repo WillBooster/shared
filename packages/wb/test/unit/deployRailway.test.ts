@@ -49,6 +49,16 @@ describe('wb deploy for .railway/railway.ts', () => {
     ]);
   });
 
+  it('syncs the fnox variables with the same Railway CLI on railway-env', async () => {
+    const result = await runWb(projectDirPath, ['railway-env'], [], { WB_ENV: 'staging' });
+
+    expect(result.status, result.stderr).toBe(0);
+    const calls = readCalls(projectDirPath);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.args.slice(0, 3)).toEqual(['variables', '--skip-deploys', '--environment=staging']);
+    expect(calls[0]?.args).toContain('APP_URL=http://localhost');
+  });
+
   it('runs the Railway CLI that mise.toml pins when the npm package is not installed', async () => {
     const cliDirPath = path.join(projectDirPath, 'railway-cli');
     await fs.rename(path.join(projectDirPath, 'node_modules/@railway/cli'), cliDirPath);
