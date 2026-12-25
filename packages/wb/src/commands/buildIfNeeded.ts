@@ -262,8 +262,10 @@ async function updateHashWithDiffResult(
     );
     const filteredEntries = normalizedEntries.filter(({ filePath, hashPath }) => {
       const directorySegments = hashPath.split('/').slice(0, -1);
+      // The name of a workspace (e.g. `packages/app`) does not make its files build inputs.
+      const inWorkspaceSegments = directorySegments[0] === 'packages' ? directorySegments.slice(2) : directorySegments;
       return (
-        (directorySegments.some((segment) => includeDirNames.has(segment)) ||
+        (inWorkspaceSegments.some((segment) => includeDirNames.has(segment)) ||
           includeSuffix.some((suffix) => hashPath.endsWith(suffix))) &&
         !directorySegments.some((segment) => excludeDirNames.has(segment)) &&
         // Only EXPLICITLY declared outputs are excluded from the input hash. Default candidates
