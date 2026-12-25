@@ -266,6 +266,21 @@ it('stops a deploy before running cf when the config is invalid, naming the wron
   expect(await fs.exists(callsPath)).toBe(false);
 }, 120_000);
 
+it('reports the steps of a dry-run deploy as skipped instead of finished', async () => {
+  const result = await spawnAsync('node', [cliPath, 'deploy', '--dry-run'], {
+    cwd: dirPath,
+    env: { ...workerEnv, CLOUDFLARE_API_TOKEN: 'unused-token', WB_ENV: 'staging' },
+    timeout: 100_000,
+  });
+
+  expect(result.status, result.stdout + result.stderr).toBe(0);
+  for (const step of ['cf build', 'cf d1 migrations apply', 'cf deploy']) {
+    expect(result.stdout).toMatch(new RegExp(`^Skipped \\(dry run\\): .*${step}`, 'mu'));
+  }
+  expect(result.stdout).not.toContain('Finished:');
+  expect(await fs.exists(path.join(dirPath, '.cloudflare/output'))).toBe(false);
+}, 120_000);
+
 it('deploys a Worker whose wrangler.config.ts build command creates its assets directory', async () => {
   await fs.writeFile(
     path.join(dirPath, 'wrangler.config.ts'),
