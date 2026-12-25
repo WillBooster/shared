@@ -22,10 +22,12 @@ import { spawnOrUndefined } from '../utils/spawnUtil.js';
 type Range = ReturnType<Instruction['getRange']>;
 
 interface ImageReference {
-  isArg?: boolean;
+  isLiteral: boolean;
   range: Range;
   text: string;
 }
+
+type Nullable<T> = { [K in keyof T]: T[K] | null | undefined };
 
 const bunImagePattern =
   /^(?<name>(?:(?:index\.)?docker\.io\/)?oven\/bun):(?<version>\d+\.\d+\.\d+)(?<variant>-[\w.-]+)?(?:@sha256:[\da-f]{64})?$/u;
@@ -115,12 +117,11 @@ async function updateBunImages(
   const toOffset = ({ line, character }: Range['start']): number => (lineOffsets[line] ?? content.length) + character;
   let newContent = content;
   // From the last one, so that the ranges of the remaining ones stay valid.
-  for (const { isArg, range, text } of listImageReferences(content).toReversed()) {
+  for (const { isLiteral, range, text } of listImageReferences(content).toReversed()) {
     if (!/oven\/bun(?![\w./-])/u.test(text) || otherRegistryPattern.test(text)) continue;
     const { name, version, variant = '' } = bunImagePattern.exec(text)?.groups ?? {};
     if (version && semver.gte(version, bunVersion)) continue;
-    // A FROM can append a variant to the value of an ARG, which must not follow a digest.
-    if (!version || isArg) {
+    if (!version || !isLiteral) {
       throw new Error(
         `${filePath}:${range.start.line + 1} uses ${text}, which wbfy cannot raise to the Bun ${bunVersion} of mise.toml. Write the image literally where it is used, with an exact version such as oven/bun:${bunVersion}-slim, or copy the Bun that mise installs.`
       );
@@ -132,43 +133,48 @@ async function updateBunImages(
 }
 
 function listImageReferences(content: string): ImageReference[] {
-  return DockerfileParser.parse(content)
-    .getInstructions()
+  const instructions = DockerfileParser.parse(content).getInstructions();
+  const firstFromIndex = instructions.findIndex((instruction) => instruction.getKeyword() === 'FROM');
+  return instructions
     .map((instruction) =>
       instruction.getKeyword() === 'ONBUILD'
         ? ((instruction as Onbuild).getTriggerInstruction() ?? instruction)
         : instruction
     )
-    .flatMap((instruction) => {
+    .flatMap((instruction, index): Nullable<ImageReference>[] => {
       switch (instruction.getKeyword()) {
         case 'FROM': {
           const from = instruction as From;
-          return [{ range: from.getImageRange(), text: from.getImage() }];
+          return [{ isLiteral: true, range: from.getImageRange(), text: from.getImage() }];
         }
         case 'COPY': {
           // getFromFlag() finds the flag only when it is the only one.
           return (instruction as Copy)
             .getFlags()
             .filter((flag) => flag.getName() === 'from')
-            .map((flag) => ({ range: flag.getValueRange(), text: flag.getValue() }));
+            .map((flag) => ({ range: flag.getValueRange(), ...unquote(flag.getValue()) }));
         }
         case 'RUN': {
           return (instruction as Run)
             .getFlags()
             .filter((flag) => flag.getName() === 'mount')
             .map((flag) => {
-              // The parser does not split a quoted option list, so check it as a whole.
-              const source = /["']/u.test(flag.getValue() ?? '')
-                ? flag
-                : // BuildKit ignores the case of the option names.
-                  flag.getOptions().find((option) => option.getName().toLowerCase() === 'from');
-              return { range: source?.getValueRange(), text: source?.getValue() };
+              const { isLiteral, text } = unquote(flag.getValue());
+              if (isLiteral) {
+                const option = flag.getOptions().find((candidate) => isFromOption(candidate.getName()));
+                return { isLiteral, range: option?.getValueRange(), text: option?.getValue() };
+              }
+              // The parser does not split a quoted option list.
+              const option = text?.split(',').find((candidate) => isFromOption(candidate.split('=')[0]));
+              return { isLiteral, range: flag.getValueRange(), text: option?.slice('from='.length) };
             });
         }
         case 'ARG': {
-          // A FROM can take the whole image reference from the default value.
+          // FROM sees only the ARGs above the first one. It can append a variant to their value, which must not follow a
+          // digest, so the value cannot be raised in place.
+          if (index > firstFromIndex) return [];
           return (instruction as Arg).getProperties().map((property) => ({
-            isArg: true,
+            isLiteral: false,
             range: property.getValueRange(),
             text: property.getValue(),
           }));
@@ -179,6 +185,16 @@ function listImageReferences(content: string): ImageReference[] {
       }
     })
     .filter((reference): reference is ImageReference => !!reference.range && typeof reference.text === 'string');
+}
+
+function isFromOption(name: string | undefined): boolean {
+  // BuildKit ignores the case of the option names.
+  return name?.toLowerCase() === 'from';
+}
+
+function unquote(value: string | null): { isLiteral: boolean; text: string | undefined } {
+  const text = value?.replaceAll(/["']/gu, '');
+  return { isLiteral: !value || text === value, text };
 }
 
 async function fetchBunImageDigest(tag: string): Promise<string> {

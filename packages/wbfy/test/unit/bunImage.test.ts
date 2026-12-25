@@ -82,19 +82,20 @@ test.each([
   '${REGISTRY:-docker.io}/oven/bun:1.4.3',
   '${REGISTRY_WITH_SLASH}oven/bun:1.4.3',
   '${IMAGE:-oven/bun}',
-  '"oven/bun:1.4.3"',
 ])('refuses %s, which is not a plain image with an exact version', async (image) => {
   writeFile('Dockerfile', `FROM debian\nCOPY --from=${image} /usr/local/bin/bun /usr/local/bin/\n`);
   await expect(planBunImageUpdates(dirPath, '1.4.5')).rejects.toThrow(`Dockerfile:2 uses ${image}`);
 });
 
-test.each(['"from=oven/bun:1.4.3,target=/bun"', 'target=/bun,"from=oven/bun:1.4.3"'])(
-  'refuses the quoted mount %s',
-  async (mount) => {
-    writeFile('Dockerfile', `FROM debian\nRUN --mount=${mount} true\n`);
-    await expect(planBunImageUpdates(dirPath, '1.4.5')).rejects.toThrow(`Dockerfile:2 uses ${mount}`);
-  }
-);
+test.each([
+  'COPY --from="oven/bun:1.4.3" /bun /bun',
+  'RUN --mount=from="oven/bun:1.4.3",target=/bun true',
+  'RUN --mount="from=oven/bun:1.4.3,target=/bun" true',
+  'RUN --mount=target=/bun,"from=oven/bun:1.4.3" true',
+])('refuses the quoted image of %s', async (instruction) => {
+  writeFile('Dockerfile', `FROM debian\n${instruction}\n`);
+  await expect(planBunImageUpdates(dirPath, '1.4.5')).rejects.toThrow('Dockerfile:2 uses oven/bun:1.4.3');
+});
 
 test('refuses an older image in an ARG, to which a FROM can append a variant', async () => {
   writeFile('Dockerfile', 'ARG BASE=oven/bun:1.4.3\nFROM ${BASE}-slim\n');
@@ -147,6 +148,9 @@ FROM --platform=linux/amd64 ${image} AS bun
 RUN <<EOF
 FROM oven/bun:1.4.3
 EOF
+ARG DESCRIPTION="Derived from oven/bun:1.4.3"
+RUN --mount=type=cache,target="/oven/bun" true
+RUN --mount=type=bind,from=ghcr.io/oven/bun:1.4.3,target="/bun" true
 RUN --mount=type=bind,from=${image},target=/bun \\
     true
 ONBUILD RUN --mount=type=bind,FROM=${image},target=/bun true
