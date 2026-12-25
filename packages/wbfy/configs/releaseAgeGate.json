@@ -2,6 +2,7 @@
   "days": 7,
   "cargoExcludes": [
     "willbooster-tree-sitter",
+    "willbooster-tree-sitter-bash",
     "willbooster-tree-sitter-c",
     "willbooster-tree-sitter-c-sharp",
     "willbooster-tree-sitter-cpp",
