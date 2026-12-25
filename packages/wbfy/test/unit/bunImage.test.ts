@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
@@ -48,6 +49,27 @@ test('raises every older official Bun image and keeps the rest of the Dockerfile
       [nestedPath, `FROM ${slimImage}\n`],
     ])
   );
+}, 60_000);
+
+test('finds the Dockerfiles of a project without Git', async () => {
+  // Outside this repository, whose Git would answer for a directory inside it.
+  const projectDirPath = fs.mkdtempSync(path.join(os.tmpdir(), 'wbfy-bun-image-'));
+  try {
+    fsUtil.setRootDirPath(projectDirPath);
+    const dockerfilePath = path.join(fs.realpathSync(projectDirPath), 'Dockerfile');
+    fs.writeFileSync(dockerfilePath, 'FROM oven/bun:1.4.3-slim\n');
+    expect(await planBunImageUpdates(projectDirPath, '1.4.5')).toEqual(
+      new Map([[dockerfilePath, `FROM ${slimImage}\n`]])
+    );
+  } finally {
+    fs.rmSync(projectDirPath, { force: true, recursive: true });
+  }
+}, 60_000);
+
+test('updates the file that a linked Dockerfile names', async () => {
+  const sharedPath = writeFile('docker/shared', 'FROM oven/bun:1.4.3-slim\n');
+  fs.symlinkSync('docker/shared', path.join(dirPath, 'Dockerfile'));
+  expect(await planBunImageUpdates(dirPath, '1.4.5')).toEqual(new Map([[sharedPath, `FROM ${slimImage}\n`]]));
 }, 60_000);
 
 test.each(['oven/bun', 'oven/bun:slim', `oven/bun@${oldDigest}`, 'oven/bun:1.4', 'oven/bun:${BUN_VERSION}-slim'])(

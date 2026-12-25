@@ -1,7 +1,9 @@
 import assert from 'node:assert';
+import fs from 'node:fs';
 import path from 'node:path';
 
 import { type Arg, type Copy, DockerfileParser, type From, type Instruction, type Run } from 'dockerfile-ast';
+import fg from 'fast-glob';
 import semver from 'semver';
 import { z } from 'zod';
 
@@ -38,7 +40,8 @@ export async function planBunImageUpdates(dirPath: string, bunVersion: string): 
       digests.set(tag, digest);
       return await digest;
     });
-    if (newContent !== content) newContents.set(filePath, newContent);
+    // Writes through a symbolic link are refused, so change the file that it names.
+    if (newContent !== content) newContents.set(await fs.promises.realpath(filePath), newContent);
   }
   return newContents;
 }
@@ -70,9 +73,17 @@ async function listDockerfilePaths(dirPath: string): Promise<string[]> {
     ],
     { cwd: dirPath }
   );
-  if (result?.status !== 0) throw new Error(`git ls-files failed in ${dirPath}: ${result?.stderr.trim()}`);
-  return result.stdout
-    .split('\0')
+  const filePaths =
+    result?.status === 0
+      ? result.stdout.split('\0')
+      : // A project that has a manifest is supported before `git init` too.
+        await fg.glob('**/*{docker,container}file*', {
+          cwd: dirPath,
+          dot: true,
+          caseSensitiveMatch: false,
+          ignore: ignored.map((name) => `**/${name}/**`),
+        });
+  return filePaths
     .filter((filePath) =>
       /^(?:(?:.+\.)?(?:docker|container)file|(?:docker|container)file\.[^.]+)$/iu.test(path.basename(filePath))
     )

@@ -53,10 +53,11 @@ export async function generateMiseToml(config: PackageConfig): Promise<void> {
       typeof pins.bun === 'string' && semver.valid(pins.bun)
         ? await planBunImageUpdates(config.dirPath, pins.bun)
         : new Map<string, string>();
-    await fsUtil.generateFile(miseTomlPath, newContent);
+    // mise.toml comes last, because a failed write must not leave an image behind it.
     for (const [filePath, dockerfile] of dockerfiles) {
       assert.ok(await fsUtil.writeFileConfined(filePath, dockerfile), `Could not update the Bun image in ${filePath}.`);
     }
+    await fsUtil.generateFile(miseTomlPath, newContent);
   });
 }
 
