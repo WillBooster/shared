@@ -262,8 +262,15 @@ async function updateHashWithDiffResult(
     );
     const filteredEntries = normalizedEntries.filter(({ filePath, hashPath }) => {
       const directorySegments = hashPath.split('/').slice(0, -1);
+      // `app/` holds framework code, unless it is a workspace of that name (e.g. `packages/app`).
+      const isInFrameworkDir = directorySegments.some(
+        (segment, index) =>
+          segment === 'app' &&
+          !fs.existsSync(path.join(project.rootDirPath, ...directorySegments.slice(0, index + 1), 'package.json'))
+      );
       return (
-        (directorySegments.some((segment) => includeDirNames.has(segment)) ||
+        (isInFrameworkDir ||
+          directorySegments.some((segment) => includeDirNames.has(segment)) ||
           includeSuffix.some((suffix) => hashPath.endsWith(suffix))) &&
         !directorySegments.some((segment) => excludeDirNames.has(segment)) &&
         // Only EXPLICITLY declared outputs are excluded from the input hash. Default candidates

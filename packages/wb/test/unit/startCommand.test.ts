@@ -22,31 +22,48 @@ describe('wb start --help', () => {
 
 describe('wb start --dry-run', () => {
   it('starts only the server when stdout is not a terminal', async () => {
-    const temporaryDir = path.join(process.cwd(), '.tmp');
-    fs.mkdirSync(temporaryDir, { recursive: true });
-    const fixtureDir = fs.mkdtempSync(path.join(temporaryDir, 'wb-start-'));
-    const cliPath = fileURLToPath(new URL('../../src/index.ts', import.meta.url));
-    fs.writeFileSync(
-      path.join(fixtureDir, 'package.json'),
-      JSON.stringify({ name: 'wb-start-fixture', packageManager: 'bun@1.4.2', dependencies: { next: '16.3.6' } })
-    );
+    const stdout = await dryRunStart({ dependencies: { next: '16.3.6' } });
 
-    try {
-      const result = await spawnAsync('bun', [
-        cliPath,
-        'start',
-        '--dry-run',
-        '--auto-cascade-env=false',
-        '--working-dir',
-        fixtureDir,
-      ]);
+    expect(stdout).toContain('next dev');
+    expect(stdout).not.toContain('wait-on');
+    expect(stdout).not.toContain('open-cli');
+  });
 
-      expect(result.status).toBe(0);
-      expect(result.stdout).toContain('next dev');
-      expect(result.stdout).not.toContain('wait-on');
-      expect(result.stdout).not.toContain('open-cli');
-    } finally {
-      fs.rmSync(fixtureDir, { recursive: true, force: true });
-    }
+  it('serves a vinext app without cloudflare.config.ts on Node.js', async () => {
+    const packageJson = { scripts: { build: 'vite build' }, dependencies: { next: '16.3.6', vinext: '1.4.9' } };
+    const devStdout = await dryRunStart(packageJson);
+    expect(devStdout).toContain('vite dev --port ');
+    expect(devStdout).not.toContain('dev-vars');
+
+    const testStdout = await dryRunStart(packageJson, ['--mode', 'test']);
+    expect(testStdout).toMatch(/wb buildIfNeeded && .*vinext start --port /);
+    expect(testStdout).not.toContain('dev-vars');
   });
 });
+
+async function dryRunStart(packageJson: object, args: string[] = []): Promise<string> {
+  const temporaryDir = path.join(process.cwd(), '.tmp');
+  fs.mkdirSync(temporaryDir, { recursive: true });
+  const fixtureDir = fs.mkdtempSync(path.join(temporaryDir, 'wb-start-'));
+  const cliPath = fileURLToPath(new URL('../../src/index.ts', import.meta.url));
+  fs.writeFileSync(
+    path.join(fixtureDir, 'package.json'),
+    JSON.stringify({ name: 'wb-start-fixture', packageManager: 'bun@1.4.2', ...packageJson })
+  );
+
+  try {
+    const result = await spawnAsync('bun', [
+      cliPath,
+      'start',
+      '--dry-run',
+      '--auto-cascade-env=false',
+      '--working-dir',
+      fixtureDir,
+      ...args,
+    ]);
+    expect(result.status).toBe(0);
+    return result.stdout;
+  } finally {
+    fs.rmSync(fixtureDir, { recursive: true, force: true });
+  }
+}
