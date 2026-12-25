@@ -49,6 +49,23 @@ describe('wb deploy for .railway/railway.ts', () => {
     ]);
   });
 
+  it('runs the Railway CLI that mise.toml pins when the npm package is not installed', async () => {
+    const cliDirPath = path.join(projectDirPath, 'railway-cli');
+    await fs.rename(path.join(projectDirPath, 'node_modules/@railway/cli'), cliDirPath);
+    await fs.writeFile(
+      path.join(projectDirPath, 'mise.toml'),
+      `[tools]\n"github:railwayapp/cli" = "path:${cliDirPath}"\n`
+    );
+
+    const result = await runWb(projectDirPath, ['deploy', '--dry-run'], [safeUpdate], {
+      WB_ENV: 'test',
+      MISE_TRUSTED_CONFIG_PATHS: projectDirPath,
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(readCalls(projectDirPath)[0]?.env._).toBe(path.join(cliDirPath, 'bin/railway'));
+  });
+
   it('rejects a plan with a variable deletion or a volume detachment before changing Railway', async () => {
     const result = await runWb(
       projectDirPath,

@@ -467,13 +467,21 @@ async function createRailwayContext(project: Project): Promise<RailwayContext> {
     );
   }
 
-  let packageJsonPath: string;
+  return { project, ...result.data, binaryPath: resolveRailwayCliPath(project) };
+}
+
+function resolveRailwayCliPath(project: Project): string {
+  // An installed npm package wins, because mise may also find a globally configured CLI of another version.
   try {
-    packageJsonPath = createRequire(path.join(project.dirPath, 'package.json')).resolve('@railway/cli/package.json');
+    const { resolve } = createRequire(path.join(project.dirPath, 'package.json'));
+    return path.join(path.dirname(resolve('@railway/cli/package.json')), 'bin', 'railway');
   } catch {
-    exitWithError('Add @railway/cli to devDependencies to deploy to Railway.');
+    const ret = childProcess.spawnSync('mise', ['which', 'railway'], { cwd: project.dirPath, encoding: 'utf8' });
+    if (ret.status === 0) return ret.stdout.trim();
+    exitWithError(
+      `Add "github:railwayapp/cli" to mise.toml and run \`mise install\` to deploy to Railway: ${ret.error?.message ?? ret.stderr.trim()}`
+    );
   }
-  return { project, ...result.data, binaryPath: path.join(path.dirname(packageJsonPath), 'bin', 'railway') };
 }
 
 /** Plan `envName` and check the saved plan file; `rejection` explains why it must not be applied. */
