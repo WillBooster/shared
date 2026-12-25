@@ -200,7 +200,7 @@ function parseBuildCache(cachedContent: string | undefined): { hash: string; out
 
 // Matched as complete path SEGMENTS (not substrings): `src/contest/` must not be excluded by
 // `test`, and `mysrc/` must not be included by `src`.
-const includeDirNames = new Set(['app', 'src', 'public']);
+const includeDirNames = new Set(['src', 'public']);
 const includeSuffix = [
   '.js',
   '.cjs',
@@ -262,13 +262,15 @@ async function updateHashWithDiffResult(
     );
     const filteredEntries = normalizedEntries.filter(({ filePath, hashPath }) => {
       const directorySegments = hashPath.split('/').slice(0, -1);
-      // The name of a workspace (e.g. `packages/app`) does not make its files build inputs.
-      const isInWorkspace =
-        directorySegments.length >= 2 &&
-        fs.existsSync(path.join(project.rootDirPath, ...directorySegments.slice(0, 2), 'package.json'));
-      const inWorkspaceSegments = isInWorkspace ? directorySegments.slice(2) : directorySegments;
+      // `app/` holds framework code, unless it is a workspace of that name (e.g. `packages/app`).
+      const isInFrameworkDir = directorySegments.some(
+        (segment, index) =>
+          segment === 'app' &&
+          !fs.existsSync(path.join(project.rootDirPath, ...directorySegments.slice(0, index + 1), 'package.json'))
+      );
       return (
-        (inWorkspaceSegments.some((segment) => includeDirNames.has(segment)) ||
+        (isInFrameworkDir ||
+          directorySegments.some((segment) => includeDirNames.has(segment)) ||
           includeSuffix.some((suffix) => hashPath.endsWith(suffix))) &&
         !directorySegments.some((segment) => excludeDirNames.has(segment)) &&
         // Only EXPLICITLY declared outputs are excluded from the input hash. Default candidates
