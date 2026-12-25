@@ -43,6 +43,25 @@ test('requires the Bun that wb requires', () => {
   expect(wbPackageJson.engines.bun).toBe(`>=${minimumBunVersion}`);
 });
 
+test('refuses to raise Bun while no release that wb accepts is old enough', async () => {
+  fs.mkdirSync('.tmp', { recursive: true });
+  const dirPath = fs.mkdtempSync(path.resolve('.tmp', 'wbfy-mise-'));
+  const originalPath = process.env.PATH;
+  try {
+    // What mise answers during the waiting time of the minimum version.
+    fs.writeFileSync(path.join(dirPath, 'mise'), '#!/bin/sh\necho 1.4.5\n', { mode: 0o755 });
+    process.env.PATH = `${dirPath}${path.delimiter}${originalPath}`;
+    const content = miseToml('24.22.1', '1.4.5', '');
+    fs.writeFileSync(path.join(dirPath, 'mise.toml'), content);
+    fsUtil.setRootDirPath(dirPath);
+    expect(await generateMiseToml(createConfig({ dirPath }))).toBe(false);
+    expect(fs.readFileSync(path.join(dirPath, 'mise.toml'), 'utf8')).toBe(content);
+  } finally {
+    process.env.PATH = originalPath;
+    fs.rmSync(dirPath, { force: true, recursive: true });
+  }
+});
+
 test('updates Node.js 26, Bun, and fnox without downgrading newer pins or rewriting the rest of the file', async () => {
   // Require successful live lookups: accepting original pins would let a broken updater pass.
   const { stdout: latestNodeOutput } = await spawnAsync('mise', ['--no-config', 'latest', 'node@26']);

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -79,8 +79,9 @@ test.each([
   'oven/bun:1.4',
   'oven/bun:${BUN_VERSION}-slim',
   '${REGISTRY}/oven/bun:1.4.3',
+  '${REGISTRY:-docker.io}/oven/bun:1.4.3',
 ])('rejects %s, whose Bun version is unknown', async (image) => {
-  writeFile('Dockerfile', `ARG BUN_VERSION=1.4.3\nARG REGISTRY=docker.io\nFROM ${image}\n`);
+  writeFile('Dockerfile', `ARG BUN_VERSION=1.4.3\nARG REGISTRY=docker.io\nARG BASE=${image}\nFROM \${BASE}\n`);
   await expect(planBunImageUpdates(dirPath, '1.4.5')).rejects.toThrow(`Dockerfile:3 uses ${image}`);
 });
 
@@ -90,11 +91,13 @@ test('changes neither mise.toml nor the Dockerfile when no image exists for the 
   const miseTomlPath = writeFile('mise.toml', miseToml);
   const dockerfilePath = writeFile('Dockerfile', dockerfile);
 
-  // generateMiseToml only logs the error, so check its reason here.
-  await expect(planBunImageUpdates(dirPath, '99.0.0')).rejects.toThrow(
-    'Docker Hub answered 404 for oven/bun:99.0.0-slim'
-  );
-  await generateMiseToml(createConfig({ dirPath }));
+  const info = spyOn(console, 'info');
+  try {
+    expect(await generateMiseToml(createConfig({ dirPath }))).toBe(false);
+    expect(info.mock.calls.flat().join('\n')).toContain('Docker Hub answered 404 for oven/bun:99.0.0-slim');
+  } finally {
+    info.mockRestore();
+  }
 
   expect(fs.readFileSync(miseTomlPath, 'utf8')).toBe(miseToml);
   expect(fs.readFileSync(dockerfilePath, 'utf8')).toBe(dockerfile);

@@ -24,11 +24,10 @@ type Range = ReturnType<Instruction['getRange']>;
 interface ImageReference {
   range: Range;
   text: string;
-  /** The image with the default values of its variables. */
-  expandedText?: string;
 }
 
-const officialImagePattern = /^(?<name>(?:(?:index\.)?docker\.io\/)?oven\/bun)(?::(?<tag>[^@]*))?(?:@.*)?$/u;
+// The registry can also be a variable, whose value only the build knows.
+const bunImagePattern = /^(?<name>(?:(?:(?:index\.)?docker\.io|.*\$.*)\/)?oven\/bun)(?::(?<tag>[^@]*))?(?:@.*)?$/u;
 
 const dockerHubTagSchema = z.object({
   digest: z.string().regex(/^sha256:[\da-f]{64}$/u),
@@ -112,17 +111,14 @@ async function updateBunImages(
   const toOffset = ({ line, character }: Range['start']): number => (lineOffsets[line] ?? content.length) + character;
   let newContent = content;
   // From the last one, so that the ranges of the remaining ones stay valid.
-  for (const { range, text, expandedText } of listImageReferences(content).toReversed()) {
-    // A FROM that is nothing but a variable gets its image from the ARG, which is listed on its own.
-    const isVariable = /^\$(?:\w+|\{\w+\})$/u.test(text);
-    const literalImage = officialImagePattern.exec(text)?.groups;
-    const image = literalImage ?? (isVariable ? undefined : officialImagePattern.exec(expandedText ?? '')?.groups);
+  for (const { range, text } of listImageReferences(content).toReversed()) {
+    const image = bunImagePattern.exec(text)?.groups;
     if (!image) continue;
     const { version, variant = '' } =
-      /^(?<version>\d+\.\d+\.\d+)(?<variant>-[\w.-]+)?$/u.exec(literalImage?.tag ?? '')?.groups ?? {};
-    if (!version) {
+      /^(?<version>\d+\.\d+\.\d+)(?<variant>-[\w.-]+)?$/u.exec(image.tag ?? '')?.groups ?? {};
+    if (!version || image.name?.includes('$')) {
       throw new Error(
-        `${filePath}:${range.start.line + 1} uses ${text}, which wbfy cannot keep at the Bun ${bunVersion} of mise.toml. Write the image with an exact version, such as ${image.name}:${bunVersion}-slim, or copy the Bun that mise installs.`
+        `${filePath}:${range.start.line + 1} uses ${text}, which wbfy cannot keep at the Bun ${bunVersion} of mise.toml. Write the image with an exact version, such as oven/bun:${bunVersion}-slim, or copy the Bun that mise installs.`
       );
     }
     if (semver.gte(version, bunVersion)) continue;
@@ -144,13 +140,7 @@ function listImageReferences(content: string): ImageReference[] {
       switch (instruction.getKeyword()) {
         case 'FROM': {
           const from = instruction as From;
-          return [
-            {
-              range: from.getImageRange(),
-              text: from.getImage(),
-              expandedText: from.getExpandedArguments()[0]?.getValue(),
-            },
-          ];
+          return [{ range: from.getImageRange(), text: from.getImage() }];
         }
         case 'COPY': {
           // getFromFlag() finds the flag only when it is the only one.
