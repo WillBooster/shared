@@ -22,13 +22,16 @@ import { spawnOrUndefined } from '../utils/spawnUtil.js';
 type Range = ReturnType<Instruction['getRange']>;
 
 interface ImageReference {
+  isArg?: boolean;
   range: Range;
   text: string;
 }
 
-// A prefix with a variable counts as Docker Hub whatever its default value names, because evaluating variables as
-// Docker does is error-prone and such a reference could not be rewritten anyway.
-const bunImagePattern = /^(?<name>(?:(?:index\.)?docker\.io\/|.*\$.*)?oven\/bun)(?::(?<tag>[^@]*))?(?:@.*)?$/u;
+const bunImagePattern =
+  /^(?<name>(?:(?:index\.)?docker\.io\/)?oven\/bun):(?<version>\d+\.\d+\.\d+)(?<variant>-[\w.-]+)?(?:@sha256:[\da-f]{64})?$/u;
+// Everything else that may name the official image is refused instead of interpreted: quotes and variables follow rules
+// of Docker that are error-prone to imitate. Only a literal other registry is certain to be another image.
+const otherRegistryPattern = /^(?!(?:index\.)?docker\.io\/)[\w.:/-]+\/oven\/bun/u;
 
 const dockerHubTagSchema = z.object({
   digest: z.string().regex(/^sha256:[\da-f]{64}$/u),
@@ -112,19 +115,18 @@ async function updateBunImages(
   const toOffset = ({ line, character }: Range['start']): number => (lineOffsets[line] ?? content.length) + character;
   let newContent = content;
   // From the last one, so that the ranges of the remaining ones stay valid.
-  for (const { range, text } of listImageReferences(content).toReversed()) {
-    const image = bunImagePattern.exec(text)?.groups;
-    if (!image) continue;
-    const { version, variant = '' } =
-      /^(?<version>\d+\.\d+\.\d+)(?<variant>-[\w.-]+)?$/u.exec(image.tag ?? '')?.groups ?? {};
-    if (!version || text.includes('$')) {
+  for (const { isArg, range, text } of listImageReferences(content).toReversed()) {
+    if (!/oven\/bun(?![\w./-])/u.test(text) || otherRegistryPattern.test(text)) continue;
+    const { name, version, variant = '' } = bunImagePattern.exec(text)?.groups ?? {};
+    if (version && semver.gte(version, bunVersion)) continue;
+    // A FROM can append a variant to the value of an ARG, which must not follow a digest.
+    if (!version || isArg) {
       throw new Error(
-        `${filePath}:${range.start.line + 1} uses ${text}, which wbfy cannot keep at the Bun ${bunVersion} of mise.toml. Write the image with an exact version, such as oven/bun:${bunVersion}-slim, or copy the Bun that mise installs.`
+        `${filePath}:${range.start.line + 1} uses ${text}, which wbfy cannot raise to the Bun ${bunVersion} of mise.toml. Write the image literally where it is used, with an exact version such as oven/bun:${bunVersion}-slim, or copy the Bun that mise installs.`
       );
     }
-    if (semver.gte(version, bunVersion)) continue;
     const tag = `${bunVersion}${variant}`;
-    newContent = `${newContent.slice(0, toOffset(range.start))}${image.name}:${tag}@${await resolveDigest(tag)}${newContent.slice(toOffset(range.end))}`;
+    newContent = `${newContent.slice(0, toOffset(range.start))}${name}:${tag}@${await resolveDigest(tag)}${newContent.slice(toOffset(range.end))}`;
   }
   return newContent;
 }
@@ -163,6 +165,7 @@ function listImageReferences(content: string): ImageReference[] {
         case 'ARG': {
           // A FROM can take the whole image reference from the default value.
           return (instruction as Arg).getProperties().map((property) => ({
+            isArg: true,
             range: property.getValueRange(),
             text: property.getValue(),
           }));

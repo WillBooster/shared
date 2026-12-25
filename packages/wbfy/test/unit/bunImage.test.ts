@@ -81,9 +81,16 @@ test.each([
   '${REGISTRY}/oven/bun:1.4.3',
   '${REGISTRY:-docker.io}/oven/bun:1.4.3',
   '${REGISTRY_WITH_SLASH}oven/bun:1.4.3',
-])('rejects %s, whose Bun version is unknown', async (image) => {
-  writeFile('Dockerfile', `ARG BUN_VERSION=1.4.3\nARG REGISTRY=docker.io\nARG BASE=${image}\nFROM \${BASE}\n`);
-  await expect(planBunImageUpdates(dirPath, '1.4.5')).rejects.toThrow(`Dockerfile:3 uses ${image}`);
+  '${IMAGE:-oven/bun}',
+  '"oven/bun:1.4.3"',
+])('refuses %s, which is not a plain image with an exact version', async (image) => {
+  writeFile('Dockerfile', `FROM debian\nCOPY --from=${image} /usr/local/bin/bun /usr/local/bin/\n`);
+  await expect(planBunImageUpdates(dirPath, '1.4.5')).rejects.toThrow(`Dockerfile:2 uses ${image}`);
+});
+
+test('refuses an older image in an ARG, to which a FROM can append a variant', async () => {
+  writeFile('Dockerfile', 'ARG BASE=oven/bun:1.4.3\nFROM ${BASE}-slim\n');
+  await expect(planBunImageUpdates(dirPath, '1.4.5')).rejects.toThrow('Dockerfile:1 uses oven/bun:1.4.3');
 });
 
 test('changes neither mise.toml nor the Dockerfile when no image exists for the pinned Bun', async () => {
@@ -127,7 +134,7 @@ test('raises neither wb nor Bun when an image cannot follow', async () => {
 
 function buildDockerfile(image: string): string {
   return `# FROM oven/bun:1.4.3
-ARG PORT=8080 RUNTIME=${image}
+ARG PORT=8080 RUNTIME=oven/bun:99.0.0-slim URL=https://hub.docker.com/r/oven/bun
 FROM --platform=linux/amd64 ${image} AS bun
 RUN <<EOF
 FROM oven/bun:1.4.3
