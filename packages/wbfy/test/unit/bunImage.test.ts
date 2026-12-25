@@ -79,12 +79,10 @@ test.each([
   'oven/bun:1.4',
   'oven/bun:${BUN_VERSION}-slim',
   '${REGISTRY}/oven/bun:1.4.3',
-  '${UNSET:-docker.io}/oven/bun:1.4.3',
-  '${UNSET}/oven/bun:1.4.3',
-  '${EMPTY}oven/bun:1.4.3',
-  '${EMPTY:-docker.io}/oven/bun:1.4.3',
+  '${REGISTRY:-docker.io}/oven/bun:1.4.3',
+  '${REGISTRY_WITH_SLASH}oven/bun:1.4.3',
 ])('rejects %s, whose Bun version is unknown', async (image) => {
-  writeFile('Dockerfile', `ARG BUN_VERSION=1.4.3\nARG REGISTRY=docker.io EMPTY=\nARG BASE=${image}\nFROM \${BASE}\n`);
+  writeFile('Dockerfile', `ARG BUN_VERSION=1.4.3\nARG REGISTRY=docker.io\nARG BASE=${image}\nFROM \${BASE}\n`);
   await expect(planBunImageUpdates(dirPath, '1.4.5')).rejects.toThrow(`Dockerfile:3 uses ${image}`);
 });
 
@@ -130,7 +128,6 @@ test('raises neither wb nor Bun when an image cannot follow', async () => {
 function buildDockerfile(image: string): string {
   return `# FROM oven/bun:1.4.3
 ARG PORT=8080 RUNTIME=${image}
-ARG MIRROR=ghcr.io MIRRORED=\${MIRROR}/oven/bun:1.4.3
 FROM --platform=linux/amd64 ${image} AS bun
 RUN <<EOF
 FROM oven/bun:1.4.3
@@ -139,8 +136,6 @@ RUN --mount=type=bind,from=${image},target=/bun \\
     true
 ONBUILD RUN --mount=type=bind,FROM=${image},target=/bun true
 FROM ghcr.io/oven/bun:1.4.3
-ARG MIRROR=docker.io
-FROM \${MIRROR}/oven/bun:1.4.3
 COPY --from=${image} /usr/local/bin/bun /usr/local/bin/
 COPY --link --chown=1000:1000 --from=${image} /usr/local/bin/bun /usr/local/bin/
 COPY --from=bun /a /b\r

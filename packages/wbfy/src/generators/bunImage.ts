@@ -22,13 +22,13 @@ import { spawnOrUndefined } from '../utils/spawnUtil.js';
 type Range = ReturnType<Instruction['getRange']>;
 
 interface ImageReference {
-  argName?: string;
   range: Range;
   text: string;
 }
 
-// A variable without a default value can hold any registry, so it counts as the official one.
-const bunImagePattern = /^(?<name>(?:(?:index\.)?docker\.io\/|.*\$.*[/}])?oven\/bun)(?::(?<tag>[^@]*))?(?:@.*)?$/u;
+// A prefix with a variable counts as Docker Hub whatever its default value names, because evaluating variables as
+// Docker does is error-prone and such a reference could not be rewritten anyway.
+const bunImagePattern = /^(?<name>(?:(?:index\.)?docker\.io\/|.*\$.*)?oven\/bun)(?::(?<tag>[^@]*))?(?:@.*)?$/u;
 
 const dockerHubTagSchema = z.object({
   digest: z.string().regex(/^sha256:[\da-f]{64}$/u),
@@ -112,12 +112,8 @@ async function updateBunImages(
   const toOffset = ({ line, character }: Range['start']): number => (lineOffsets[line] ?? content.length) + character;
   let newContent = content;
   // From the last one, so that the ranges of the remaining ones stay valid.
-  for (const { range, text, image: resolvedImage } of resolveImageReferences(
-    listImageReferences(content)
-  ).toReversed()) {
-    // A reference that is nothing but a variable takes its image from the ARG, which is listed on its own.
-    if (/^\$(?:\w+|\{\w+\})$/u.test(text)) continue;
-    const image = bunImagePattern.exec(resolvedImage)?.groups;
+  for (const { range, text } of listImageReferences(content).toReversed()) {
+    const image = bunImagePattern.exec(text)?.groups;
     if (!image) continue;
     const { version, variant = '' } =
       /^(?<version>\d+\.\d+\.\d+)(?<variant>-[\w.-]+)?$/u.exec(image.tag ?? '')?.groups ?? {};
@@ -131,29 +127,6 @@ async function updateBunImages(
     newContent = `${newContent.slice(0, toOffset(range.start))}${image.name}:${tag}@${await resolveDigest(tag)}${newContent.slice(toOffset(range.end))}`;
   }
   return newContent;
-}
-
-/** Fills in the default values as Docker does for FROM, which sees only the ARGs above the first FROM. */
-function resolveImageReferences(references: ImageReference[]): (ImageReference & { image: string })[] {
-  const globalArgs = new Map<string, string>();
-  let isGlobalScope = true;
-  return references.flatMap((reference) => {
-    isGlobalScope &&= reference.argName !== undefined;
-    if (!isGlobalScope && reference.argName !== undefined) return [];
-    const image = expandVariables(reference.text, globalArgs);
-    if (reference.argName !== undefined) globalArgs.set(reference.argName, image);
-    return [{ ...reference, image }];
-  });
-}
-
-function expandVariables(text: string, values: ReadonlyMap<string, string>): string {
-  return text.replaceAll(
-    /\$(?:(?<name>\w+)|\{(?<bracedName>\w+)(?:(?<operator>:?-)(?<fallback>[^{}]*))?\})/gu,
-    (variable: string, name?: string, bracedName?: string, operator?: string, fallback?: string) => {
-      const value = values.get(name ?? bracedName ?? '');
-      return (operator === ':-' ? value || fallback : (value ?? fallback)) ?? variable;
-    }
-  );
 }
 
 function listImageReferences(content: string): ImageReference[] {
@@ -190,7 +163,6 @@ function listImageReferences(content: string): ImageReference[] {
         case 'ARG': {
           // A FROM can take the whole image reference from the default value.
           return (instruction as Arg).getProperties().map((property) => ({
-            argName: property.getName(),
             range: property.getValueRange(),
             text: property.getValue(),
           }));
