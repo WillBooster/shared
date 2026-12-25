@@ -73,7 +73,7 @@ export async function buildAgentsMd(rootConfig: PackageConfig, allConfigs: Packa
   const description = rootConfig.packageJson?.description;
   const projectInformation = renderProjectInformation(direction);
   const coAuthorInstruction = rootConfig.isWillBoosterRepo
-    ? ` End the commit message with a blank line followed by \`${getWillBoosterCoAuthorTrailer('AGENT_NAME')}\`, replacing only \`AGENT_NAME\` with your agent name (e.g., \`Claude Code\`), the only AI attribution to add.`
+    ? ` End the commit message with a blank line followed by \`${getWillBoosterCoAuthorTrailer('AGENT_NAME')}\`, replacing \`AGENT_NAME\` with your agent name (e.g., \`Claude Code\`), the only AI attribution to add.`
     : '';
   const languageInstruction =
     getDefaultProseLanguage(rootConfig) === 'Japanese'
