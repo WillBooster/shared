@@ -293,9 +293,14 @@ async function willboosterifyRepository(
   // packages/* or apps/* while bunfig.toml exists only at the repository root.
   const useGlobalStore = resolveBunGlobalStore(allPackageConfigs, previousBunGlobalStore, skipDeps);
   await generateBunfigToml(rootConfig, useGlobalStore, allPackageConfigs);
-  await generateMiseToml(rootConfig);
-  const rustVersion = await generateRustToolchain(rootConfig);
-  if (!(await setUpMiseTools(rootConfig, rustVersion))) {
+  const isMiseTomlUpToDate = await generateMiseToml(rootConfig);
+  if (!isMiseTomlUpToDate) {
+    // Going on would raise wb, which can need a newer Bun than the image that could not follow.
+    console.error(
+      `Stopped before changing the dependencies of ${rootDirPath}: resolve the generateMiseToml error above and re-run.`
+    );
+  }
+  if (!isMiseTomlUpToDate || !(await setUpMiseTools(rootConfig, await generateRustToolchain(rootConfig)))) {
     // Left running, it would write into this repository and report its failure during the next one.
     await fixTyposPromise;
     return false;
@@ -375,7 +380,7 @@ async function setUpMiseTools(config: PackageConfig, rustVersion: string | undef
   const bunVersion = await spawnAndReturnStdout('bun', ['--version'], rootDirPath);
   if (!bunVersion || lt(bunVersion, minimumBunVersion)) {
     console.error(
-      `wbfy requires the Bun >= ${minimumBunVersion} pinned in ${rootDirPath}/mise.toml (found ${bunVersion}). If generateMiseToml reported an error above, resolve that one; otherwise fix the mise installation. Then re-run.`
+      `wbfy requires the Bun >= ${minimumBunVersion} pinned in ${rootDirPath}/mise.toml (found ${bunVersion}). Fix mise installation and re-run.`
     );
     return false;
   }

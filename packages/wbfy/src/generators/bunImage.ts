@@ -2,7 +2,15 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { type Arg, type Copy, DockerfileParser, type From, type Instruction, type Run } from 'dockerfile-ast';
+import {
+  type Arg,
+  type Copy,
+  DockerfileParser,
+  type From,
+  type Instruction,
+  type Onbuild,
+  type Run,
+} from 'dockerfile-ast';
 import fg from 'fast-glob';
 import semver from 'semver';
 import { z } from 'zod';
@@ -127,6 +135,11 @@ async function updateBunImages(
 function listImageReferences(content: string): ImageReference[] {
   return DockerfileParser.parse(content)
     .getInstructions()
+    .map((instruction) =>
+      instruction.getKeyword() === 'ONBUILD'
+        ? ((instruction as Onbuild).getTriggerInstruction() ?? instruction)
+        : instruction
+    )
     .flatMap((instruction) => {
       switch (instruction.getKeyword()) {
         case 'FROM': {
@@ -148,7 +161,11 @@ function listImageReferences(content: string): ImageReference[] {
         }
         case 'RUN': {
           return (instruction as Run).getFlags().map((flag) => {
-            const option = flag.getName() === 'mount' ? flag.getOption('from') : undefined;
+            // BuildKit ignores the case of the option names.
+            const option =
+              flag.getName() === 'mount'
+                ? flag.getOptions().find((candidate) => candidate.getName().toLowerCase() === 'from')
+                : undefined;
             return { range: option?.getValueRange(), text: option?.getValue() };
           });
         }

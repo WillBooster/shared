@@ -6,6 +6,7 @@ import { spawnAsync } from '@willbooster/shared-lib-node/src';
 import semver from 'semver';
 import { z } from 'zod';
 
+import wbPackageJson from '../../../wb/package.json' with { type: 'json' };
 import releaseAgeGate from '../../configs/releaseAgeGate.json' with { type: 'json' };
 import { generateMiseToml, minimumBunVersion, minimumPinnedNodeVersion } from '../../src/generators/miseToml.js';
 import { fsUtil } from '../../src/utils/fsUtil.js';
@@ -36,6 +37,11 @@ async function generateFrom(files: Record<string, string>): Promise<string> {
 function miseToml(node: string, bun: string, fnoxLine: string): string {
   return `# Toolchain\n[tools]\nnode = "${node}"\nbun = "${bun}" # inline\npython = "3.12.0"\n${fnoxLine}\n# Tasks\n[tasks.hello]\n# Multi-line on purpose.\nrun = """\necho hello\n"""\n`;
 }
+
+test('requires the Bun that wb requires', () => {
+  // wbfy installs the latest wb, so a lower minimum could leave mise.toml and the images too old for it.
+  expect(wbPackageJson.engines.bun).toBe(`>=${minimumBunVersion}`);
+});
 
 test('updates Node.js 26, Bun, and fnox without downgrading newer pins or rewriting the rest of the file', async () => {
   // Require successful live lookups: accepting original pins would let a broken updater pass.

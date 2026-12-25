@@ -17,13 +17,13 @@ interface MiseToml {
   tools?: Record<string, unknown>;
 }
 
-// Enforce the same floor even when mise's release-age filter hides the latest Bun.
 export const minimumBunVersion = '1.5.0';
 
 export const minimumPinnedNodeVersion = '26.15.1';
 
-export async function generateMiseToml(config: PackageConfig): Promise<void> {
-  return logger.functionIgnoringException('generateMiseToml', async () => {
+/** Returns false, changing nothing, when Bun cannot be raised in mise.toml and the Docker images alike. */
+export async function generateMiseToml(config: PackageConfig): Promise<boolean> {
+  return logger.bestEffortFunction('generateMiseToml', async () => {
     const miseTomlPath = path.resolve(config.dirPath, 'mise.toml');
     const content = readMiseToml(miseTomlPath);
     // A parse failure must abort: editing pins in a broken mise.toml would hide the breakage.
@@ -36,7 +36,7 @@ export async function generateMiseToml(config: PackageConfig): Promise<void> {
         config.dirPath,
         minimumPinnedNodeVersion
       ),
-      bun: await pinLatestToolVersion('bun', tools.bun, config.dirPath, minimumBunVersion, releaseAgeGate.days),
+      bun: await pinLatestToolVersion('bun', tools.bun, config.dirPath, undefined, releaseAgeGate.days),
     };
     if (fs.existsSync(path.resolve(config.dirPath, 'fnox.toml'))) {
       pins.fnox = await pinLatestToolVersion('fnox', tools.fnox, config.dirPath);
@@ -49,7 +49,10 @@ export async function generateMiseToml(config: PackageConfig): Promise<void> {
       newContent = setTomlTableString(newContent, 'tools', tool, version);
     }
     // Planned before any write, so that an image that cannot follow leaves the Bun of mise.toml unchanged too.
-    assert.ok(typeof pins.bun === 'string', 'The resolved bun pin must be a version string.');
+    assert.ok(
+      typeof pins.bun === 'string' && semver.valid(pins.bun) && semver.gte(pins.bun, minimumBunVersion),
+      `wbfy requires Bun >= ${minimumBunVersion}, but mise offers only ${String(pins.bun)}. A release is offered ${releaseAgeGate.days} days after its publication.`
+    );
     const dockerfiles = await planBunImageUpdates(config.dirPath, pins.bun);
     // mise.toml comes last, because a failed write must not leave an image behind it.
     for (const [filePath, dockerfile] of dockerfiles) {
