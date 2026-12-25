@@ -137,7 +137,11 @@ export function resolveRailwayCliPath(project: Project): string {
     const { resolve } = createRequire(path.join(project.dirPath, 'package.json'));
     return path.join(path.dirname(resolve('@railway/cli/package.json')), 'bin', 'railway');
   } catch {
-    const ret = childProcess.spawnSync('mise', ['which', 'railway'], { cwd: project.dirPath, encoding: 'utf8' });
+    const ret = childProcess.spawnSync('mise', ['which', 'railway'], {
+      cwd: project.dirPath,
+      env: project.env,
+      encoding: 'utf8',
+    });
     if (ret.status === 0) return ret.stdout.trim();
     exitWithError(
       `Add "github:railwayapp/cli" to mise.toml and run \`mise install\` to use the Railway CLI: ${ret.error?.message ?? ret.stderr.trim()}`

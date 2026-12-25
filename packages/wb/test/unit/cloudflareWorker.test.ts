@@ -276,10 +276,10 @@ it('reports the steps of a dry-run deploy as skipped instead of finished', async
 
   expect(result.status, result.stdout + result.stderr).toBe(0);
   const stdout = stripVTControlCharacters(result.stdout);
-  for (const step of ['cf build', 'cf d1 migrations apply', 'cf deploy']) {
+  for (const step of ['cf build', 'cf d1 migrations apply', 'cf deploy .*--dry-run', 'cf deploy .*--secrets-file']) {
     expect(stdout).toMatch(new RegExp(`^Skipped \\(dry run\\): .*${step}`, 'mu'));
   }
-  expect(stdout).not.toContain('Finished:');
+  expect(stdout).not.toMatch(/^(Finished|Running):/mu);
   expect(await fs.exists(path.join(dirPath, '.cloudflare/output'))).toBe(false);
 }, 120_000);
 

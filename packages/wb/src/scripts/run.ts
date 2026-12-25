@@ -251,7 +251,7 @@ export function printStart(normalizedScript: string, project: Project, prefix = 
   );
 }
 
-function printSkippedByDryRun(script: string): void {
+export function printSkippedByDryRun(script: string): void {
   console.info(chalk.yellow(chalk.bold('Skipped (dry run):'), script));
 }
 
