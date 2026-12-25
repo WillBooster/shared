@@ -153,14 +153,17 @@ function listImageReferences(content: string): ImageReference[] {
             .map((flag) => ({ range: flag.getValueRange(), text: flag.getValue() }));
         }
         case 'RUN': {
-          return (instruction as Run).getFlags().map((flag) => {
-            // BuildKit ignores the case of the option names.
-            const option =
-              flag.getName() === 'mount'
-                ? flag.getOptions().find((candidate) => candidate.getName().toLowerCase() === 'from')
-                : undefined;
-            return { range: option?.getValueRange(), text: option?.getValue() };
-          });
+          return (instruction as Run)
+            .getFlags()
+            .filter((flag) => flag.getName() === 'mount')
+            .map((flag) => {
+              // The parser does not split a quoted option list, so check it as a whole.
+              const source = /["']/u.test(flag.getValue() ?? '')
+                ? flag
+                : // BuildKit ignores the case of the option names.
+                  flag.getOptions().find((option) => option.getName().toLowerCase() === 'from');
+              return { range: source?.getValueRange(), text: source?.getValue() };
+            });
         }
         case 'ARG': {
           // A FROM can take the whole image reference from the default value.

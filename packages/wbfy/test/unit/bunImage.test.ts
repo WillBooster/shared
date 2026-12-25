@@ -88,6 +88,14 @@ test.each([
   await expect(planBunImageUpdates(dirPath, '1.4.5')).rejects.toThrow(`Dockerfile:2 uses ${image}`);
 });
 
+test.each(['"from=oven/bun:1.4.3,target=/bun"', 'target=/bun,"from=oven/bun:1.4.3"'])(
+  'refuses the quoted mount %s',
+  async (mount) => {
+    writeFile('Dockerfile', `FROM debian\nRUN --mount=${mount} true\n`);
+    await expect(planBunImageUpdates(dirPath, '1.4.5')).rejects.toThrow(`Dockerfile:2 uses ${mount}`);
+  }
+);
+
 test('refuses an older image in an ARG, to which a FROM can append a variant', async () => {
   writeFile('Dockerfile', 'ARG BASE=oven/bun:1.4.3\nFROM ${BASE}-slim\n');
   await expect(planBunImageUpdates(dirPath, '1.4.5')).rejects.toThrow('Dockerfile:1 uses oven/bun:1.4.3');
