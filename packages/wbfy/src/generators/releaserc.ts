@@ -14,8 +14,8 @@ import { overwriteMerge } from '../utils/mergeUtil.js';
  * Conventional Commits parsing on top of the plugins' bundled Angular preset, shared by the commit
  * analyzer and the release notes generator so that a `type!:` header both bumps the major version
  * and appears in the notes. The `conventionalcommits` preset is not used because
- * `conventional-changelog-conventionalcommits` v10 cannot render with the
- * `conventional-changelog-writer` v8 that `@semantic-release/release-notes-generator` 14 depends on.
+ * repositories may still have `@semantic-release/release-notes-generator` 14, whose
+ * `conventional-changelog-writer` v8 cannot render with `conventional-changelog-conventionalcommits` v10.
  */
 const parserOpts = {
   headerPattern: String.raw`^(\w*)(?:\((.*)\))?!?: (.*)$`,

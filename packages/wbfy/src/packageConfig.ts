@@ -357,7 +357,7 @@ async function readReleaseConfig(
   packageJson: PackageJson
 ): Promise<ReleaseConfig | typeof UNINSPECTABLE> {
   // cosmiconfig searches package.json's `release` key BEFORE any rc/config file
-  // (semantic-release 25 delegates to cosmiconfig 9's default searchPlaces).
+  // (semantic-release uses cosmiconfig's default searchPlaces).
   const releaseConfig = (packageJson as { release?: ReleaseConfig }).release;
   if (releaseConfig !== undefined) return releaseConfig;
   for (const { fileName, jsonParseable } of semanticReleaseConfigSearchPlaces) {
