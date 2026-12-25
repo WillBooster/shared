@@ -249,8 +249,8 @@ function pluginsIncludeNpm(plugins: readonly unknown[]): boolean {
 }
 
 /**
- * cosmiconfig 9's default searchPlaces order for module "release" (what semantic-release 25
- * delegates to), minus the leading package.json entry, which the caller checks first. The FIRST
+ * cosmiconfig's default searchPlaces order for module "release" (which semantic-release searches),
+ * minus the leading package.json entry, which the caller checks first. The FIRST
  * existing place wins; places whose format JSON.parse cannot read make the effective plugin
  * list 'unknown'.
  */
@@ -261,20 +261,20 @@ const semanticReleaseConfigSearchPlaces: { fileName: string; jsonParseable: bool
   { fileName: '.releaserc.yml', jsonParseable: false },
   { fileName: '.releaserc.js', jsonParseable: false },
   { fileName: '.releaserc.ts', jsonParseable: false },
-  { fileName: '.releaserc.mjs', jsonParseable: false },
   { fileName: '.releaserc.cjs', jsonParseable: false },
+  { fileName: '.releaserc.mjs', jsonParseable: false },
   { fileName: '.config/releaserc', jsonParseable: true },
   { fileName: '.config/releaserc.json', jsonParseable: true },
   { fileName: '.config/releaserc.yaml', jsonParseable: false },
   { fileName: '.config/releaserc.yml', jsonParseable: false },
   { fileName: '.config/releaserc.js', jsonParseable: false },
   { fileName: '.config/releaserc.ts', jsonParseable: false },
-  { fileName: '.config/releaserc.mjs', jsonParseable: false },
   { fileName: '.config/releaserc.cjs', jsonParseable: false },
+  { fileName: '.config/releaserc.mjs', jsonParseable: false },
   { fileName: 'release.config.js', jsonParseable: false },
   { fileName: 'release.config.ts', jsonParseable: false },
-  { fileName: 'release.config.mjs', jsonParseable: false },
   { fileName: 'release.config.cjs', jsonParseable: false },
+  { fileName: 'release.config.mjs', jsonParseable: false },
 ];
 
 function readExplicitSemanticReleasePlugins(

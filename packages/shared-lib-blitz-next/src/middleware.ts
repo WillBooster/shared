@@ -1,10 +1,16 @@
-import type { RequestMiddleware } from 'blitz';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 
 interface BasicAuthMiddlewareOptions {
   password: string;
   realm?: string;
   username: string;
 }
+
+type RequestMiddleware = (
+  request: IncomingMessage,
+  response: ServerResponse,
+  next: (error?: Error) => Promise<void> | void
+) => Promise<void> | void;
 
 /**
  * Timing-safe comparison of two buffers to prevent timing attacks.
