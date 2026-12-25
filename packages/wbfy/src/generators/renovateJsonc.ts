@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
 import merge from 'deepmerge';
 
@@ -80,9 +81,9 @@ export async function generateRenovateJsonc(
     }
 
     const newSettings = buildSettings(config, allPackageConfigs, oldSettings);
-    await (oldFilePath === filePath
-      ? updateManagedFile(filePath, oldContent, newSettings)
-      : moveManagedFile(filePath, oldFilePath, oldContent, newSettings));
+    await (config.isFork
+      ? writeForkFile(filePath, oldFilePath, oldContent, newSettings)
+      : updateManagedFile(filePath, oldContent, newSettings));
   });
 }
 
@@ -131,17 +132,28 @@ async function updateManagedFile(
   }
 }
 
-async function moveManagedFile(
+/** Writes strict JSON, which `renovate.json` must be, and leaves a file that already is and has the settings as it is. */
+async function writeForkFile(
   filePath: string,
   oldFilePath: string,
   oldContent: string | undefined,
   newSettings: Settings
 ): Promise<void> {
-  if (!(await fsUtil.generateFile(filePath, JSON.stringify(newSettings, undefined, 2)))) return;
+  const content = JSON.stringify(newSettings, undefined, 2);
+  if (oldFilePath === filePath && isDeepStrictEqual(parseStrictJson(oldContent), JSON.parse(content))) return;
+  if (!(await fsUtil.generateFile(filePath, content))) return;
 
-  await fs.promises.rm(oldFilePath);
+  if (oldFilePath !== filePath) await fs.promises.rm(oldFilePath);
   if (oldContent !== undefined && jsoncUtil.containsComment(oldContent)) {
-    console.warn(`Comments were dropped while moving ${oldFilePath} to ${filePath}.`);
+    console.warn(`Comments of ${oldFilePath} were dropped while writing ${filePath}.`);
+  }
+}
+
+function parseStrictJson(content: string | undefined): unknown {
+  try {
+    return JSON.parse(content ?? '');
+  } catch {
+    return undefined;
   }
 }
 

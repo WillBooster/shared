@@ -80,6 +80,12 @@ test.each([
   ['without a Renovate config', {}, {}],
   ['with a renovate.jsonc', { 'renovate.jsonc': '{ "labels": ["dependencies"], }' }, { labels: ['dependencies'] }],
   ['with a renovate.json', { 'renovate.json': '{ "labels": ["dependencies"] }' }, { labels: ['dependencies'] }],
+  [
+    'with comments and trailing commas in renovate.json',
+    { 'renovate.json': '// header\n{\n  // keep\n  "labels": ["dependencies"],\n}\n' },
+    { labels: ['dependencies'] },
+  ],
+  ['with only a comment in renovate.json', { 'renovate.json': '// header\n' }, {}],
   ['that opts out', { 'renovate.json': '{ "forkProcessing": "disabled" }' }, { forkProcessing: 'disabled' }],
 ])('writes the settings of a fork %s to renovate.json', async (_, files, expected) => {
   await withRepository(files, async (dirPath) => {
@@ -93,6 +99,14 @@ test.each([
       forkProcessing: 'enabled',
       ...expected,
     });
+  });
+});
+
+test('keeps the formatting of a complete renovate.json of a fork', async () => {
+  const content = `{"forkProcessing":"enabled","description":"Why","extends":["${sharedPreset}"],"$schema":"https://docs.renovatebot.com/renovate-schema.json"}`;
+  await withRepository({ 'renovate.json': content }, async (dirPath) => {
+    await generateRenovateJsonc(createConfig({ dirPath, isFork: true }));
+    expect(fs.readFileSync(path.join(dirPath, 'renovate.json'), 'utf8')).toBe(content);
   });
 });
 
