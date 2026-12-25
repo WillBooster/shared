@@ -529,7 +529,7 @@ async function syncVariables(
   if (context.project.env.WB_VERSION) variables.set('WB_VERSION', context.project.env.WB_VERSION);
   if (variables.size === 0) return;
   await pushRailwayVariables(
-    [context.binaryPath],
+    context.binaryPath,
     [`--project=${context.projectId}`, `--environment=${envName}`, `--service=${serviceName}`],
     [...variables],
     envName,

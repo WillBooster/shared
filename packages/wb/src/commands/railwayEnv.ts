@@ -79,7 +79,7 @@ export const railwayEnvCommand: CommandModule<unknown, RailwayEnvCommandOptions>
     if (project.env.RAILWAY_PROJECT_ID) targetArgs.push(`--project=${project.env.RAILWAY_PROJECT_ID}`);
     if (project.env.RAILWAY_SERVICE_ID) targetArgs.push(`--service=${project.env.RAILWAY_SERVICE_ID}`);
     targetArgs.push(`--environment=${envName}`);
-    await pushRailwayVariables([resolveRailwayCliPath(project)], targetArgs, entries, envName, {
+    await pushRailwayVariables(resolveRailwayCliPath(project), targetArgs, entries, envName, {
       cwd: project.dirPath,
       env: project.env,
     });
@@ -88,25 +88,18 @@ export const railwayEnvCommand: CommandModule<unknown, RailwayEnvCommandOptions>
 
 /** Set `entries` on a Railway service without redeploying it; exits on failure. */
 export async function pushRailwayVariables(
-  command: readonly [string, ...string[]],
+  cliPath: string,
   targetArgs: readonly string[],
   entries: readonly (readonly [string, string])[],
   envName: string,
   options: { cwd: string; env: NodeJS.ProcessEnv }
 ): Promise<void> {
-  const [executable, ...commandArgs] = command;
   const keyNames = entries.map(([key]) => key).join(', ');
   // stdio: 'pipe' keeps the Railway CLI's stdout, a variable listing that echoes values, out of CI
   // logs: wb prints only key names plus the CLI's stderr, which carries its error.
   const ret = await spawnAsync(
-    executable,
-    [
-      ...commandArgs,
-      'variables',
-      '--skip-deploys',
-      ...targetArgs,
-      ...entries.flatMap(([key, value]) => ['--set', `${key}=${value}`]),
-    ],
+    cliPath,
+    ['variables', '--skip-deploys', ...targetArgs, ...entries.flatMap(([key, value]) => ['--set', `${key}=${value}`])],
     { ...options, stdio: 'pipe', killOnExit: true }
   );
   if (ret.status !== 0) {
