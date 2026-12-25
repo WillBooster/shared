@@ -263,7 +263,10 @@ async function updateHashWithDiffResult(
     const filteredEntries = normalizedEntries.filter(({ filePath, hashPath }) => {
       const directorySegments = hashPath.split('/').slice(0, -1);
       // The name of a workspace (e.g. `packages/app`) does not make its files build inputs.
-      const inWorkspaceSegments = directorySegments[0] === 'packages' ? directorySegments.slice(2) : directorySegments;
+      const isInWorkspace =
+        directorySegments.length >= 2 &&
+        fs.existsSync(path.join(project.rootDirPath, ...directorySegments.slice(0, 2), 'package.json'));
+      const inWorkspaceSegments = isInWorkspace ? directorySegments.slice(2) : directorySegments;
       return (
         (inWorkspaceSegments.some((segment) => includeDirNames.has(segment)) ||
           includeSuffix.some((suffix) => hashPath.endsWith(suffix))) &&
