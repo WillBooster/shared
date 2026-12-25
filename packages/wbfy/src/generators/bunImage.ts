@@ -1,0 +1,154 @@
+import assert from 'node:assert';
+import path from 'node:path';
+
+import { type Arg, type Copy, DockerfileParser, type From, type Instruction, type Run } from 'dockerfile-ast';
+import semver from 'semver';
+import { z } from 'zod';
+
+import releaseAgeGate from '../../configs/releaseAgeGate.json' with { type: 'json' };
+import { fsUtil } from '../utils/fsUtil.js';
+import { spawnOrUndefined } from '../utils/spawnUtil.js';
+
+type Range = ReturnType<Instruction['getRange']>;
+
+interface ImageReference {
+  range: Range;
+  text: string;
+}
+
+const dockerHubTagSchema = z.object({
+  digest: z.string().regex(/^sha256:[\da-f]{64}$/u),
+  tag_last_pushed: z.iso.datetime(),
+});
+
+/**
+ * Returns the new contents of the Dockerfiles whose official Bun image is older than `bunVersion`.
+ * An image runs `wb` with its own Bun, so one left behind by `mise.toml` stops at startup when `wb`
+ * needs the newer Bun, which no check of the repository itself notices.
+ * Throws when an image cannot follow, so that the caller changes neither place.
+ */
+export async function planBunImageUpdates(dirPath: string, bunVersion: string): Promise<Map<string, string>> {
+  const newContents = new Map<string, string>();
+  const digests = new Map<string, Promise<string>>();
+  for (const filePath of await listDockerfilePaths(dirPath)) {
+    const content = await fsUtil.readFileConfinedIfExists(filePath);
+    if (!content) continue;
+    const newContent = await updateBunImages(content, filePath, bunVersion, async (tag) => {
+      const digest = digests.get(tag) ?? fetchBunImageDigest(tag);
+      digests.set(tag, digest);
+      return await digest;
+    });
+    if (newContent !== content) newContents.set(filePath, newContent);
+  }
+  return newContents;
+}
+
+async function listDockerfilePaths(dirPath: string): Promise<string[]> {
+  // The directories that Renovate's config:recommended ignores hold samples, not images of the repository.
+  const ignored = [
+    'node_modules',
+    'bower_components',
+    'vendor',
+    'examples',
+    '__tests__',
+    'test',
+    'tests',
+    '__fixtures__',
+  ];
+  const result = await spawnOrUndefined(
+    'git',
+    [
+      'ls-files',
+      '-z',
+      '--cached',
+      '--others',
+      '--exclude-standard',
+      '--',
+      ':(glob,icase)**/*dockerfile*',
+      ':(glob,icase)**/*containerfile*',
+      ...ignored.map((name) => `:(exclude,glob)**/${name}/**`),
+    ],
+    { cwd: dirPath }
+  );
+  if (result?.status !== 0) throw new Error(`git ls-files failed in ${dirPath}: ${result?.stderr.trim()}`);
+  return result.stdout
+    .split('\0')
+    .filter((filePath) =>
+      /^(?:(?:.+\.)?(?:docker|container)file|(?:docker|container)file\.[^.]+)$/iu.test(path.basename(filePath))
+    )
+    .map((filePath) => path.resolve(dirPath, filePath));
+}
+
+async function updateBunImages(
+  content: string,
+  filePath: string,
+  bunVersion: string,
+  resolveDigest: (tag: string) => Promise<string>
+): Promise<string> {
+  const lineOffsets = [0, ...[...content.matchAll(/\r\n|\r|\n/gu)].map((match) => match.index + match[0].length)];
+  const toOffset = ({ line, character }: Range['start']): number => (lineOffsets[line] ?? content.length) + character;
+  let newContent = content;
+  // From the last one, so that the ranges of the remaining ones stay valid.
+  for (const { range, text } of listImageReferences(content).toReversed()) {
+    const image = /^(?<name>(?:(?:index\.)?docker\.io\/)?oven\/bun)(?::(?<tag>[^@]*))?(?:@.*)?$/u.exec(text)?.groups;
+    if (!image) continue;
+    const { version, variant = '' } =
+      /^(?<version>\d+\.\d+\.\d+)(?<variant>-[\w.-]+)?$/u.exec(image.tag ?? '')?.groups ?? {};
+    if (!version) {
+      throw new Error(
+        `${filePath}:${range.start.line + 1} uses ${text}, which wbfy cannot keep at the Bun ${bunVersion} of mise.toml. Write the image with an exact version, such as ${image.name}:${bunVersion}-slim, or copy the Bun that mise installs.`
+      );
+    }
+    if (semver.gte(version, bunVersion)) continue;
+    const tag = `${bunVersion}${variant}`;
+    newContent = `${newContent.slice(0, toOffset(range.start))}${image.name}:${tag}@${await resolveDigest(tag)}${newContent.slice(toOffset(range.end))}`;
+  }
+  return newContent;
+}
+
+function listImageReferences(content: string): ImageReference[] {
+  return DockerfileParser.parse(content)
+    .getInstructions()
+    .flatMap((instruction) => {
+      switch (instruction.getKeyword()) {
+        case 'FROM': {
+          const from = instruction as From;
+          return [{ range: from.getImageRange(), text: from.getImage() }];
+        }
+        case 'COPY': {
+          const flag = (instruction as Copy).getFromFlag();
+          return [{ range: flag?.getValueRange(), text: flag?.getValue() }];
+        }
+        case 'RUN': {
+          return (instruction as Run).getFlags().map((flag) => {
+            const option = flag.getName() === 'mount' ? flag.getOption('from') : undefined;
+            return { range: option?.getValueRange(), text: option?.getValue() };
+          });
+        }
+        case 'ARG': {
+          // A FROM can take the whole image reference from the default value.
+          const property = (instruction as Arg).getProperty();
+          return [{ range: property?.getValueRange(), text: property?.getValue() }];
+        }
+        default: {
+          return [];
+        }
+      }
+    })
+    .filter((reference): reference is ImageReference => !!reference.range && !!reference.text);
+}
+
+async function fetchBunImageDigest(tag: string): Promise<string> {
+  const response = await fetch(`https://hub.docker.com/v2/repositories/oven/bun/tags/${tag}`, {
+    signal: AbortSignal.timeout(30_000),
+  });
+  assert.ok(response.ok, `Docker Hub answered ${response.status} for oven/bun:${tag}, so the image cannot be updated.`);
+  const { digest, tag_last_pushed: pushedAt } = dockerHubTagSchema.parse(await response.json());
+  const availableAt = new Date(Date.parse(pushedAt) + releaseAgeGate.days * 86_400_000);
+  if (availableAt.getTime() > Date.now()) {
+    throw new Error(
+      `oven/bun:${tag} was pushed at ${pushedAt}, less than ${releaseAgeGate.days} days ago. Re-run wbfy after ${availableAt.toISOString()}.`
+    );
+  }
+  return digest;
+}

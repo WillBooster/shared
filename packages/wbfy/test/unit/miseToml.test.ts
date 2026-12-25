@@ -6,6 +6,7 @@ import { spawnAsync } from '@willbooster/shared-lib-node/src';
 import semver from 'semver';
 import { z } from 'zod';
 
+import releaseAgeGate from '../../configs/releaseAgeGate.json' with { type: 'json' };
 import { generateMiseToml, minimumBunVersion, minimumPinnedNodeVersion } from '../../src/generators/miseToml.js';
 import { fsUtil } from '../../src/utils/fsUtil.js';
 import { createConfig } from '../helpers/testConfig.js';
@@ -39,7 +40,13 @@ function miseToml(node: string, bun: string, fnoxLine: string): string {
 test('updates Node.js 26, Bun, and fnox without downgrading newer pins or rewriting the rest of the file', async () => {
   // Require successful live lookups: accepting original pins would let a broken updater pass.
   const { stdout: latestNodeOutput } = await spawnAsync('mise', ['--no-config', 'latest', 'node@26']);
-  const { stdout: latestBunOutput } = await spawnAsync('mise', ['--no-config', 'latest', 'bun']);
+  const { stdout: latestBunOutput } = await spawnAsync('mise', [
+    '--no-config',
+    'latest',
+    '--minimum-release-age',
+    `${releaseAgeGate.days}d`,
+    'bun',
+  ]);
   const { stdout: latestFnoxOutput } = await spawnAsync('mise', ['--no-config', 'latest', 'fnox']);
   const latestNode = latestNodeOutput.trim();
   const latestBun = latestBunOutput.trim();

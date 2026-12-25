@@ -1,0 +1,88 @@
+import { afterEach, beforeEach, expect, test } from 'bun:test';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { spawnAsync } from '@willbooster/shared-lib-node/src';
+
+import { planBunImageUpdates } from '../../src/generators/bunImage.js';
+import { generateMiseToml } from '../../src/generators/miseToml.js';
+import { fsUtil } from '../../src/utils/fsUtil.js';
+import { createConfig } from '../helpers/testConfig.js';
+
+const oldDigest = `sha256:${'0'.repeat(64)}`;
+// The digests that Docker Hub serves for these released, immutable versions.
+const slimImage = 'oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643';
+
+let dirPath: string;
+
+beforeEach(async () => {
+  fs.mkdirSync('.tmp', { recursive: true });
+  dirPath = fs.mkdtempSync(path.resolve('.tmp', 'wbfy-bun-image-'));
+  await spawnAsync('git', ['init', '--quiet'], { cwd: dirPath });
+  fsUtil.setRootDirPath(dirPath);
+});
+
+afterEach(() => {
+  // Process-wide state, which would confine a later test to the deleted directory.
+  fsUtil.setRootDirPath(undefined);
+  fs.rmSync(dirPath, { force: true, recursive: true });
+});
+
+function writeFile(filePath: string, content: string): string {
+  const absolutePath = path.join(dirPath, filePath);
+  fs.mkdirSync(path.dirname(absolutePath), { recursive: true });
+  fs.writeFileSync(absolutePath, content);
+  return absolutePath;
+}
+
+test('raises every older official Bun image and keeps the rest of the Dockerfile', async () => {
+  const dockerfilePath = writeFile('Dockerfile', buildDockerfile(`oven/bun:1.4.3-slim@${oldDigest}`));
+  const nestedPath = writeFile('container/worker.Dockerfile', 'FROM oven/bun:1.4.3-slim\n');
+  writeFile('test/fixtures/Dockerfile', 'FROM oven/bun:1.4.3-slim\n');
+  writeFile('.gitignore', 'Dockerfile.generated\n');
+  writeFile('Dockerfile.generated', 'FROM oven/bun:1.4.3-slim\n');
+
+  expect(await planBunImageUpdates(dirPath, '1.4.5')).toEqual(
+    new Map([
+      [dockerfilePath, buildDockerfile(slimImage)],
+      [nestedPath, `FROM ${slimImage}\n`],
+    ])
+  );
+}, 60_000);
+
+test.each(['oven/bun', 'oven/bun:slim', `oven/bun@${oldDigest}`, 'oven/bun:1.4', 'oven/bun:${BUN_VERSION}-slim'])(
+  'rejects %s, whose Bun version is unknown',
+  async (image) => {
+    writeFile('Dockerfile', `ARG BUN_VERSION=1.4.3\nFROM ${image}\n`);
+    await expect(planBunImageUpdates(dirPath, '1.4.5')).rejects.toThrow(`Dockerfile:2 uses ${image}`);
+  }
+);
+
+test('changes neither mise.toml nor the Dockerfile when no image exists for the pinned Bun', async () => {
+  const miseToml = '[tools]\nbun = "99.0.0"\n';
+  const dockerfile = 'FROM oven/bun:1.4.3-slim\n';
+  const miseTomlPath = writeFile('mise.toml', miseToml);
+  const dockerfilePath = writeFile('Dockerfile', dockerfile);
+
+  await generateMiseToml(createConfig({ dirPath }));
+
+  expect(fs.readFileSync(miseTomlPath, 'utf8')).toBe(miseToml);
+  expect(fs.readFileSync(dockerfilePath, 'utf8')).toBe(dockerfile);
+}, 60_000);
+
+function buildDockerfile(image: string): string {
+  return `# FROM oven/bun:1.4.3
+ARG RUNTIME=${image}
+FROM --platform=linux/amd64 ${image} AS bun
+RUN <<EOF
+FROM oven/bun:1.4.3
+EOF
+RUN --mount=type=bind,from=${image},target=/bun \\
+    true
+FROM ghcr.io/oven/bun:1.4.3
+COPY --from=${image} /usr/local/bin/bun /usr/local/bin/
+COPY --from=bun /a /b\r
+FROM docker.io/${image}
+FROM oven/bun:99.0.0-slim
+`;
+}

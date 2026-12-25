@@ -5,11 +5,13 @@ import path from 'node:path';
 import semver from 'semver';
 import { parse as parseToml } from 'smol-toml';
 
+import releaseAgeGate from '../../configs/releaseAgeGate.json' with { type: 'json' };
 import { logger } from '../logger.js';
 import type { PackageConfig } from '../packageConfig.js';
 import { fsUtil } from '../utils/fsUtil.js';
 import { spawnAndReturnStdout } from '../utils/spawnUtil.js';
 import { setTomlTableString } from '../utils/tomlUtil.js';
+import { planBunImageUpdates } from './bunImage.js';
 
 interface MiseToml {
   tools?: Record<string, unknown>;
@@ -34,7 +36,7 @@ export async function generateMiseToml(config: PackageConfig): Promise<void> {
         config.dirPath,
         minimumPinnedNodeVersion
       ),
-      bun: await pinLatestToolVersion('bun', tools.bun, config.dirPath, minimumBunVersion),
+      bun: await pinLatestToolVersion('bun', tools.bun, config.dirPath, minimumBunVersion, releaseAgeGate.days),
     };
     if (fs.existsSync(path.resolve(config.dirPath, 'fnox.toml'))) {
       pins.fnox = await pinLatestToolVersion('fnox', tools.fnox, config.dirPath);
@@ -46,7 +48,15 @@ export async function generateMiseToml(config: PackageConfig): Promise<void> {
       assert.ok(typeof version === 'string', `The resolved ${tool} pin must be a version string.`);
       newContent = setTomlTableString(newContent, 'tools', tool, version);
     }
+    // Planned before any write, so that an image that cannot follow leaves the Bun of mise.toml unchanged too.
+    const dockerfiles =
+      typeof pins.bun === 'string' && semver.valid(pins.bun)
+        ? await planBunImageUpdates(config.dirPath, pins.bun)
+        : new Map<string, string>();
     await fsUtil.generateFile(miseTomlPath, newContent);
+    for (const [filePath, dockerfile] of dockerfiles) {
+      assert.ok(await fsUtil.writeFileConfined(filePath, dockerfile), `Could not update the Bun image in ${filePath}.`);
+    }
   });
 }
 
@@ -54,10 +64,20 @@ export async function pinLatestToolVersion(
   tool: string,
   version: unknown,
   cwd: string,
-  minimumVersion?: string
+  minimumVersion?: string,
+  minimumReleaseAgeDays?: number
 ): Promise<unknown> {
   // Resolve independently of the target's trust state and tool aliases.
-  const resolvedVersion = await spawnAndReturnStdout('mise', ['--no-config', 'latest', tool], cwd);
+  const resolvedVersion = await spawnAndReturnStdout(
+    'mise',
+    [
+      '--no-config',
+      'latest',
+      ...(minimumReleaseAgeDays === undefined ? [] : ['--minimum-release-age', `${minimumReleaseAgeDays}d`]),
+      tool,
+    ],
+    cwd
+  );
   // A cached release listing can lag behind another machine that already updated the pin.
   const candidates = [resolvedVersion, version, minimumVersion].filter(
     (candidate): candidate is string => typeof candidate === 'string' && semver.valid(candidate) !== null
