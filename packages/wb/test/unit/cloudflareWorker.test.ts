@@ -6,6 +6,7 @@ import fs from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { createServer } from 'node:net';
 import path from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
 
@@ -264,6 +265,22 @@ it('stops a deploy before running cf when the config is invalid, naming the wron
   expect(result.status).not.toBe(0);
   expect(result.stdout + result.stderr).toContain('worker.name');
   expect(await fs.exists(callsPath)).toBe(false);
+}, 120_000);
+
+it('reports the steps of a dry-run deploy as skipped instead of finished', async () => {
+  const result = await spawnAsync('node', [cliPath, 'deploy', '--dry-run'], {
+    cwd: dirPath,
+    env: { ...workerEnv, CLOUDFLARE_API_TOKEN: 'unused-token', WB_ENV: 'staging' },
+    timeout: 100_000,
+  });
+
+  expect(result.status, result.stdout + result.stderr).toBe(0);
+  const stdout = stripVTControlCharacters(result.stdout);
+  for (const step of ['cf build', 'cf d1 migrations apply', 'cf deploy .*--dry-run', 'cf deploy .*--secrets-file']) {
+    expect(stdout).toMatch(new RegExp(`^Skipped \\(dry run\\): .*${step}`, 'mu'));
+  }
+  expect(stdout).not.toMatch(/^(Finished|Running):/mu);
+  expect(await fs.exists(path.join(dirPath, '.cloudflare/output'))).toBe(false);
 }, 120_000);
 
 it('deploys a Worker whose wrangler.config.ts build command creates its assets directory', async () => {

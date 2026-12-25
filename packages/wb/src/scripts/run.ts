@@ -51,7 +51,7 @@ export async function runWithSpawn(
     printStart(normalizedScript.runnable, project, 'Start (raw)', true);
   }
   if (argv.dryRun) {
-    printFinishedAndExitIfNeeded(normalizedScript.printable, 0, opts, { silentSuccess: argv.silent });
+    if (!argv.silent) printSkippedByDryRun(normalizedScript.printable);
     return 0;
   }
 
@@ -139,7 +139,7 @@ export function runWithSpawnInParallel(
       if (argv.verbose) {
         printStart(normalizedScript.runnable, project, 'Started (raw)', true);
       }
-      printFinishedAndExitIfNeeded(normalizedScript.printable, 0, opts);
+      printSkippedByDryRun(normalizedScript.printable);
       return 0;
     }
 
@@ -249,6 +249,10 @@ export function printStart(normalizedScript: string, project: Project, prefix = 
       (weak ? chalk.gray : chalk.cyan)(chalk.bold(`${prefix}:`), normalizedScript) +
       chalk.gray(` at ${project.dirPath}`)
   );
+}
+
+export function printSkippedByDryRun(script: string): void {
+  console.info(chalk.yellow(chalk.bold('Skipped (dry run):'), script));
 }
 
 export function printFinishedAndExitIfNeeded(

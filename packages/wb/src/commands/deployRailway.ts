@@ -1,7 +1,6 @@
 import childProcess from 'node:child_process';
 import { once } from 'node:events';
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
@@ -17,7 +16,7 @@ import { exitWithError } from '../utils/exit.js';
 import { collectFnoxKeyNamesForProfile } from '../utils/fnoxToml.js';
 import type { CheckEnvArgv } from './checkEnv.js';
 import { checkEnv } from './checkEnv.js';
-import { isNonRailwayKey, pushRailwayVariables, resolveRailwayVariables } from './railwayEnv.js';
+import { isNonRailwayKey, pushRailwayVariables, resolveRailwayCliPath, resolveRailwayVariables } from './railwayEnv.js';
 
 export const RAILWAY_IAC_FILE_PATH = '.railway/railway.ts';
 
@@ -467,13 +466,7 @@ async function createRailwayContext(project: Project): Promise<RailwayContext> {
     );
   }
 
-  let packageJsonPath: string;
-  try {
-    packageJsonPath = createRequire(path.join(project.dirPath, 'package.json')).resolve('@railway/cli/package.json');
-  } catch {
-    exitWithError('Add @railway/cli to devDependencies to deploy to Railway.');
-  }
-  return { project, ...result.data, binaryPath: path.join(path.dirname(packageJsonPath), 'bin', 'railway') };
+  return { project, ...result.data, binaryPath: resolveRailwayCliPath(project) };
 }
 
 /** Plan `envName` and check the saved plan file; `rejection` explains why it must not be applied. */
@@ -536,7 +529,7 @@ async function syncVariables(
   if (context.project.env.WB_VERSION) variables.set('WB_VERSION', context.project.env.WB_VERSION);
   if (variables.size === 0) return;
   await pushRailwayVariables(
-    [context.binaryPath],
+    context.binaryPath,
     [`--project=${context.projectId}`, `--environment=${envName}`, `--service=${serviceName}`],
     [...variables],
     envName,
