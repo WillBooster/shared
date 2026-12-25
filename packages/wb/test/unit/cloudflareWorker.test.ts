@@ -245,10 +245,11 @@ it("deploys the build with the declared secrets and the version to the config's 
   });
 }, 120_000);
 
-it('stops a deploy before any Cloudflare call when the config is invalid, naming the wrong field', async () => {
-  const logDirPath = path.join(dirPath, 'cf-log');
-  await fs.mkdir(logDirPath);
-  await recordAuthenticatedCfCalls();
+it('stops a deploy before running cf when the config is invalid, naming the wrong field', async () => {
+  const cfPath = path.join(dirPath, 'node_modules/.bin/cf');
+  const callsPath = path.join(dirPath, 'cf-calls');
+  await fs.rm(cfPath);
+  await fs.writeFile(cfPath, `#!/bin/sh\necho "$*" >> "${callsPath}"\n`, { mode: 0o755 });
   await fs.writeFile(
     path.join(dirPath, 'cloudflare.config.ts'),
     "export default { worker: { entrypoint: './src/index.ts', compatibilityDate: '2026-09-01' } };\n"
@@ -256,18 +257,13 @@ it('stops a deploy before any Cloudflare call when the config is invalid, naming
 
   const result = await spawnAsync('node', [cliPath, 'deploy'], {
     cwd: dirPath,
-    env: {
-      ...workerEnv,
-      CLOUDFLARE_API_TOKEN: 'unused-token',
-      WB_ENV: 'staging',
-      WB_TEST_CF_LOG: logDirPath,
-    },
+    env: { ...workerEnv, CLOUDFLARE_API_TOKEN: 'unused-token', WB_ENV: 'staging' },
     timeout: 100_000,
   });
 
   expect(result.status).not.toBe(0);
   expect(result.stdout + result.stderr).toContain('worker.name');
-  expect(await fs.exists(path.join(logDirPath, 'calls'))).toBe(false);
+  expect(await fs.exists(callsPath)).toBe(false);
 }, 120_000);
 
 it('deploys a Worker whose wrangler.config.ts build command creates its assets directory', async () => {
