@@ -6,6 +6,7 @@ import {
   type Arg,
   type Copy,
   DockerfileParser,
+  type Flag,
   type From,
   type Instruction,
   type Onbuild,
@@ -121,9 +122,11 @@ async function updateBunImages(
     if (!/oven\/bun(?![\w./-])/u.test(text) || otherRegistryPattern.test(text)) continue;
     const { name, version, variant = '' } = bunImagePattern.exec(text)?.groups ?? {};
     if (version && semver.gte(version, bunVersion)) continue;
-    if (!version || !isLiteral) {
+    // The parser reports a wrong range for an option after a line continuation inside a flag.
+    const isRangeExact = content.slice(toOffset(range.start), toOffset(range.end)) === text;
+    if (!version || !isLiteral || !isRangeExact) {
       throw new Error(
-        `${filePath}:${range.start.line + 1} uses ${text}, which wbfy cannot raise to the Bun ${bunVersion} of mise.toml. Write the image literally where it is used, with an exact version such as oven/bun:${bunVersion}-slim, or copy the Bun that mise installs.`
+        `${filePath}:${range.start.line + 1} uses ${text}, which wbfy cannot raise to the Bun ${bunVersion} of mise.toml. Write the image literally where it is used, in options without quotes or line breaks, with an exact version such as oven/bun:${bunVersion}-slim, or copy the Bun that mise installs.`
       );
     }
     const tag = `${bunVersion}${variant}`;
@@ -152,22 +155,20 @@ function listImageReferences(content: string): ImageReference[] {
           return (instruction as Copy)
             .getFlags()
             .filter((flag) => flag.getName() === 'from')
-            .map((flag) => ({ range: flag.getValueRange(), ...unquote(flag.getValue()) }));
+            .map((flag) => toImageReference(instruction, flag, flag));
         }
         case 'RUN': {
           return (instruction as Run)
             .getFlags()
             .filter((flag) => flag.getName() === 'mount')
-            .map((flag) => {
-              const { isLiteral, text } = unquote(flag.getValue());
-              if (isLiteral) {
-                const option = flag.getOptions().find((candidate) => isFromOption(candidate.getName()));
-                return { isLiteral, range: option?.getValueRange(), text: option?.getValue() };
-              }
-              // The parser does not split a quoted option list.
-              const option = text?.split(',').find((candidate) => isFromOption(candidate.split('=')[0]));
-              return { isLiteral, range: flag.getValueRange(), text: option?.slice('from='.length) };
-            });
+            .map((flag) =>
+              toImageReference(
+                instruction,
+                flag,
+                // BuildKit ignores the case of the option names.
+                flag.getOptions().find((option) => option.getName().toLowerCase() === 'from')
+              )
+            );
         }
         case 'ARG': {
           // FROM sees only the ARGs above the first one. It can append a variant to their value, which must not follow a
@@ -187,14 +188,15 @@ function listImageReferences(content: string): ImageReference[] {
     .filter((reference): reference is ImageReference => !!reference.range && typeof reference.text === 'string');
 }
 
-function isFromOption(name: string | undefined): boolean {
-  // BuildKit ignores the case of the option names.
-  return name?.toLowerCase() === 'from';
-}
-
-function unquote(value: string | null): { isLiteral: boolean; text: string | undefined } {
-  const text = value?.replaceAll(/["']/gu, '');
-  return { isLiteral: !value || text === value, text };
+function toImageReference(
+  instruction: Instruction,
+  flag: Flag,
+  source: Pick<Flag, 'getValue' | 'getValueRange'> | undefined
+): Nullable<ImageReference> {
+  // The parser neither splits a quoted option list nor reads a quoted value beyond a space, so the image can be anywhere.
+  return /["']/u.test(flag.getValue() ?? '')
+    ? { isLiteral: false, range: instruction.getRange(), text: instruction.toString() }
+    : { isLiteral: true, range: source?.getValueRange(), text: source?.getValue() };
 }
 
 async function fetchBunImageDigest(tag: string): Promise<string> {

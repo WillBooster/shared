@@ -48,8 +48,17 @@ test('refuses to raise Bun while no release that wb accepts is old enough', asyn
   const dirPath = fs.mkdtempSync(path.resolve('.tmp', 'wbfy-mise-'));
   const originalPath = process.env.PATH;
   try {
-    // What mise answers during the waiting time of the minimum version.
-    fs.writeFileSync(path.join(dirPath, 'mise'), '#!/bin/sh\necho 1.4.5\n', { mode: 0o755 });
+    // What mise answers during the waiting time of the minimum version. Without the wait it offers a version that would do.
+    fs.writeFileSync(
+      path.join(dirPath, 'mise'),
+      `#!/bin/sh
+case "$*" in
+  *"--minimum-release-age ${releaseAgeGate.days}d bun") echo 1.4.5 ;;
+  *) echo 99.0.0 ;;
+esac
+`,
+      { mode: 0o755 }
+    );
     process.env.PATH = `${dirPath}${path.delimiter}${originalPath}`;
     const content = miseToml('24.22.1', '1.4.5', '');
     fs.writeFileSync(path.join(dirPath, 'mise.toml'), content);
@@ -76,6 +85,8 @@ test('updates Node.js 26, Bun, and fnox without downgrading newer pins or rewrit
   const latestNode = latestNodeOutput.trim();
   const latestBun = latestBunOutput.trim();
   const latestFnox = latestFnoxOutput.trim();
+  // Keeps a minimum from being released before every repository can get that Bun.
+  expect(semver.gte(latestBun, minimumBunVersion)).toBe(true);
   const content = await generateFrom({ 'mise.toml': miseToml('24.22.1', '1.4.5', ''), 'fnox.toml': '' });
   const { tools } = z.object({ tools: z.object({ node: z.string(), bun: z.string() }) }).parse(Bun.TOML.parse(content));
 
