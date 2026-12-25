@@ -88,6 +88,7 @@ test.each([
     expect(fs.readdirSync(dirPath)).toEqual(['renovate.json']);
     expect(JSON.parse(fs.readFileSync(path.join(dirPath, 'renovate.json'), 'utf8'))).toEqual({
       $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+      description: expect.any(String),
       extends: [sharedPreset],
       forkProcessing: 'enabled',
       ...expected,

@@ -26,12 +26,16 @@ interface PackageRule {
   description?: string;
 }
 
-type Settings = Partial<typeof generatedSettings> & { forkProcessing?: string; packageRules?: PackageRule[] };
+type Settings = Partial<typeof generatedSettings> & {
+  description?: string;
+  forkProcessing?: string;
+  packageRules?: PackageRule[];
+};
 
 const defaultManagedFileName = 'renovate.jsonc';
-// Renovate skips a fork unless the file with exactly this name enables `forkProcessing`; it does not read the setting
-// from any other config location.
 const forkManagedFileName = 'renovate.json';
+const forkDescription =
+  'Where the Renovate app is installed for all repositories, it skips a fork unless a file with exactly this name (not renovate.jsonc) enables forkProcessing';
 const blitzNextRuleDescription = 'Keep Blitz apps on Next.js 15';
 const managedRuleDescriptions = new Set([blitzNextRuleDescription]);
 
@@ -151,7 +155,10 @@ function buildSettings(
         arrayMerge: overwriteMerge,
       }) as Settings)
     : structuredClone(generatedSettings);
-  if (config.isFork) settings.forkProcessing ??= 'enabled';
+  if (config.isFork) {
+    settings.description ??= forkDescription;
+    settings.forkProcessing ??= 'enabled';
+  }
   const existingExtends = oldSettings?.extends ?? [];
   settings.extends = config.isWillBoosterConfigs
     ? existingExtends.filter((preset) => preset !== sharedPreset)
