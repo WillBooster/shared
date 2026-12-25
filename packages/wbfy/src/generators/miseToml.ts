@@ -49,10 +49,8 @@ export async function generateMiseToml(config: PackageConfig): Promise<void> {
       newContent = setTomlTableString(newContent, 'tools', tool, version);
     }
     // Planned before any write, so that an image that cannot follow leaves the Bun of mise.toml unchanged too.
-    const dockerfiles =
-      typeof pins.bun === 'string' && semver.valid(pins.bun)
-        ? await planBunImageUpdates(config.dirPath, pins.bun)
-        : new Map<string, string>();
+    assert.ok(typeof pins.bun === 'string', 'The resolved bun pin must be a version string.');
+    const dockerfiles = await planBunImageUpdates(config.dirPath, pins.bun);
     // mise.toml comes last, because a failed write must not leave an image behind it.
     for (const [filePath, dockerfile] of dockerfiles) {
       assert.ok(await fsUtil.writeFileConfined(filePath, dockerfile), `Could not update the Bun image in ${filePath}.`);

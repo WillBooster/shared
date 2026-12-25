@@ -375,7 +375,7 @@ async function setUpMiseTools(config: PackageConfig, rustVersion: string | undef
   const bunVersion = await spawnAndReturnStdout('bun', ['--version'], rootDirPath);
   if (!bunVersion || lt(bunVersion, minimumBunVersion)) {
     console.error(
-      `wbfy requires the Bun >= ${minimumBunVersion} pinned in ${rootDirPath}/mise.toml (found ${bunVersion}). Fix mise installation and re-run.`
+      `wbfy requires the Bun >= ${minimumBunVersion} pinned in ${rootDirPath}/mise.toml (found ${bunVersion}). If generateMiseToml reported an error above, resolve that one; otherwise fix the mise installation. Then re-run.`
     );
     return false;
   }

@@ -38,7 +38,7 @@ function writeFile(filePath: string, content: string): string {
 
 test('raises every older official Bun image and keeps the rest of the Dockerfile', async () => {
   const dockerfilePath = writeFile('Dockerfile', buildDockerfile(`oven/bun:1.4.3-slim@${oldDigest}`));
-  const nestedPath = writeFile('container/worker.Dockerfile', 'FROM oven/bun:1.4.3-slim\n');
+  const nestedPath = writeFile('container/Dockerfile.worker.prod', 'FROM oven/bun:1.4.3-slim\n');
   writeFile('test/fixtures/Dockerfile', 'FROM oven/bun:1.4.3-slim\n');
   writeFile('.gitignore', 'Dockerfile.generated\n');
   writeFile('Dockerfile.generated', 'FROM oven/bun:1.4.3-slim\n');
@@ -72,13 +72,17 @@ test('updates the file that a linked Dockerfile names', async () => {
   expect(await planBunImageUpdates(dirPath, '1.4.5')).toEqual(new Map([[sharedPath, `FROM ${slimImage}\n`]]));
 }, 60_000);
 
-test.each(['oven/bun', 'oven/bun:slim', `oven/bun@${oldDigest}`, 'oven/bun:1.4', 'oven/bun:${BUN_VERSION}-slim'])(
-  'rejects %s, whose Bun version is unknown',
-  async (image) => {
-    writeFile('Dockerfile', `ARG BUN_VERSION=1.4.3\nFROM ${image}\n`);
-    await expect(planBunImageUpdates(dirPath, '1.4.5')).rejects.toThrow(`Dockerfile:2 uses ${image}`);
-  }
-);
+test.each([
+  'oven/bun',
+  'oven/bun:slim',
+  `oven/bun@${oldDigest}`,
+  'oven/bun:1.4',
+  'oven/bun:${BUN_VERSION}-slim',
+  '${REGISTRY}/oven/bun:1.4.3',
+])('rejects %s, whose Bun version is unknown', async (image) => {
+  writeFile('Dockerfile', `ARG BUN_VERSION=1.4.3\nARG REGISTRY=docker.io\nFROM ${image}\n`);
+  await expect(planBunImageUpdates(dirPath, '1.4.5')).rejects.toThrow(`Dockerfile:3 uses ${image}`);
+});
 
 test('changes neither mise.toml nor the Dockerfile when no image exists for the pinned Bun', async () => {
   const miseToml = '[tools]\nbun = "99.0.0"\n';
@@ -86,6 +90,10 @@ test('changes neither mise.toml nor the Dockerfile when no image exists for the 
   const miseTomlPath = writeFile('mise.toml', miseToml);
   const dockerfilePath = writeFile('Dockerfile', dockerfile);
 
+  // generateMiseToml only logs the error, so check its reason here.
+  await expect(planBunImageUpdates(dirPath, '99.0.0')).rejects.toThrow(
+    'Docker Hub answered 404 for oven/bun:99.0.0-slim'
+  );
   await generateMiseToml(createConfig({ dirPath }));
 
   expect(fs.readFileSync(miseTomlPath, 'utf8')).toBe(miseToml);
@@ -94,7 +102,7 @@ test('changes neither mise.toml nor the Dockerfile when no image exists for the 
 
 function buildDockerfile(image: string): string {
   return `# FROM oven/bun:1.4.3
-ARG RUNTIME=${image}
+ARG PORT=8080 RUNTIME=${image}
 FROM --platform=linux/amd64 ${image} AS bun
 RUN <<EOF
 FROM oven/bun:1.4.3
@@ -103,6 +111,7 @@ RUN --mount=type=bind,from=${image},target=/bun \\
     true
 FROM ghcr.io/oven/bun:1.4.3
 COPY --from=${image} /usr/local/bin/bun /usr/local/bin/
+COPY --link --chown=1000:1000 --from=${image} /usr/local/bin/bun /usr/local/bin/
 COPY --from=bun /a /b\r
 FROM docker.io/${image}
 FROM oven/bun:99.0.0-slim
