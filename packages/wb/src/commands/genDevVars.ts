@@ -59,17 +59,18 @@ export const genDevVarsCommand: CommandModule<unknown, GenDevVarsCommandOptions>
  * Its rules differ from those of `parseEnv` in `node:util`, so a round trip through the latter
  * proves nothing: `dotenv` takes single-quoted and backtick-quoted values literally except that it
  * turns a CR into a LF, and in double quotes it only turns `\n` and `\r` into a LF and a CR.
+ * After a trailing backslash it can miss the closing quote and read on into the following lines.
  */
 export function quoteDotenvValue(key: string, value: string): string {
   if (!/^[\w.-]+$/.test(key)) {
     throw new Error(`The secret name ${key} cannot be written to .dev.vars: the Worker runtime would skip its line.`);
   }
-  if (!value.includes('\r')) {
-    if (!value.includes("'")) return `'${value}'`;
-    if (!value.includes('`')) return `\`${value}\``;
-  }
-  if (!/"|\\[nr]/.test(value)) {
-    return `"${value.replaceAll('\n', String.raw`\n`).replaceAll('\r', String.raw`\r`)}"`;
+  if (!value.endsWith('\\')) {
+    if (!/['\r]/.test(value)) return `'${value}'`;
+    if (!/[`\r]/.test(value)) return `\`${value}\``;
+    if (!/"|\\[nr]/.test(value)) {
+      return `"${value.replaceAll('\n', String.raw`\n`).replaceAll('\r', String.raw`\r`)}"`;
+    }
   }
   throw new Error(`The value of ${key} cannot be losslessly serialized into .dev.vars; simplify its quoting.`);
 }

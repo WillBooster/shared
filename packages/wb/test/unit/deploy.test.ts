@@ -167,6 +167,7 @@ describe('quoteDotenvValue', () => {
 
   it('rejects a value that no quoting keeps', () => {
     expect(() => quoteDotenvValue('K', 'a\r"#b')).toThrow('losslessly');
+    expect(() => quoteDotenvValue('K', 'a\\')).toThrow('losslessly');
     expect(() => quoteDotenvValue('K', "a'b`" + String.raw`\n`)).toThrow('losslessly');
   });
 
