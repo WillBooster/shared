@@ -30,15 +30,15 @@ const cfPackageJsonPath = realpathSync(createRequire(configPath).resolve('cf/pac
 const loaderPackageJsonPath = findPackageJSON('@cloudflare/config', pathToFileURL(cfPackageJsonPath));
 const loaderEntry = JSON.parse(readFileSync(loaderPackageJsonPath, 'utf8')).exports['.'].import;
 const loaderPath = path.join(path.dirname(loaderPackageJsonPath), loaderEntry);
-const { loadAndParseConfig, loadConfig } = await import(pathToFileURL(loaderPath).href);
+const { loadConfig, resolveAndParseConfig } = await import(pathToFileURL(loaderPath).href);
 const context = { mode: mode || undefined, isPreview: false };
+const { config } = await loadConfig(configPath);
 let data;
 if (kind === 'wrangler') {
-  const { config } = await loadConfig(configPath);
   data = await (typeof config === 'function' ? config(context) : config);
 } else {
-  const { result } = await loadAndParseConfig(configPath, context);
-  if (!result.success) throw new Error(JSON.stringify(result.error?.issues ?? result.error ?? result));
+  const result = await resolveAndParseConfig(config, context);
+  if (!result.success) throw new Error(JSON.stringify(result.error.issues));
   data = result.data;
 }
 writeFileSync(resultPath, JSON.stringify(data ?? {}));

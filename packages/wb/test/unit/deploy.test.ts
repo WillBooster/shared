@@ -70,6 +70,11 @@ describe('resolving cloudflare.config.ts', () => {
     expect(() => resolveLocalCloudflareConfig({ dirPath, env: process.env }, 'production')).toThrow(
       'Migration incomplete.'
     );
+
+    await fs.writeFile(path.join(dirPath, 'cloudflare.config.ts'), 'export default { worker: { name: 1 } };');
+    expect(() => resolveLocalCloudflareConfig({ dirPath, env: process.env }, 'production')).toThrow(
+      '"path":["worker","name"]'
+    );
   });
 });
 
