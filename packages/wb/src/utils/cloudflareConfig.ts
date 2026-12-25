@@ -37,9 +37,7 @@ if (kind === 'wrangler') {
   const { config } = await loadConfig(configPath);
   data = await (typeof config === 'function' ? config(context) : config);
 } else {
-  const { result } = await loadAndParseConfig(configPath, context);
-  if (!result.success) throw new Error(JSON.stringify(result.error?.issues ?? result.error ?? result));
-  data = result.data;
+  ({ config: data } = await loadAndParseConfig(configPath, context));
 }
 writeFileSync(resultPath, JSON.stringify(data ?? {}));
 `;
