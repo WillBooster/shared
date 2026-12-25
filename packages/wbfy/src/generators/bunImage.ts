@@ -112,12 +112,12 @@ async function updateBunImages(
   const toOffset = ({ line, character }: Range['start']): number => (lineOffsets[line] ?? content.length) + character;
   let newContent = content;
   // From the last one, so that the ranges of the remaining ones stay valid.
-  const references = listImageReferences(content);
-  const argDefaults = new Map(references.flatMap(({ argName, text }) => (argName ? [[argName, text]] : [])));
-  for (const { range, text } of references.toReversed()) {
+  for (const { range, text, image: resolvedImage } of resolveImageReferences(
+    listImageReferences(content)
+  ).toReversed()) {
     // A reference that is nothing but a variable takes its image from the ARG, which is listed on its own.
     if (/^\$(?:\w+|\{\w+\})$/u.test(text)) continue;
-    const image = bunImagePattern.exec(expandVariables(text, argDefaults))?.groups;
+    const image = bunImagePattern.exec(resolvedImage)?.groups;
     if (!image) continue;
     const { version, variant = '' } =
       /^(?<version>\d+\.\d+\.\d+)(?<variant>-[\w.-]+)?$/u.exec(image.tag ?? '')?.groups ?? {};
@@ -133,14 +133,27 @@ async function updateBunImages(
   return newContent;
 }
 
-function expandVariables(text: string, defaults: ReadonlyMap<string, string>, depth = 0): string {
-  const expanded = text.replaceAll(
-    /\$(?:(\w+)|\{(\w+)(?::?-([^}]*))?\})/gu,
-    (variable: string, name: string | undefined, bracedName: string | undefined, fallback: string | undefined) =>
-      defaults.get(name ?? bracedName ?? '') ?? fallback ?? variable
+/** Fills in the default values as Docker does for FROM, which sees only the ARGs above the first FROM. */
+function resolveImageReferences(references: ImageReference[]): (ImageReference & { image: string })[] {
+  const globalArgs = new Map<string, string>();
+  let isGlobalScope = true;
+  return references.flatMap((reference) => {
+    isGlobalScope &&= reference.argName !== undefined;
+    if (!isGlobalScope && reference.argName !== undefined) return [];
+    const image = expandVariables(reference.text, globalArgs);
+    if (reference.argName !== undefined) globalArgs.set(reference.argName, image);
+    return [{ ...reference, image }];
+  });
+}
+
+function expandVariables(text: string, values: ReadonlyMap<string, string>): string {
+  return text.replaceAll(
+    /\$(?:(?<name>\w+)|\{(?<bracedName>\w+)(?:(?<operator>:?-)(?<fallback>[^{}]*))?\})/gu,
+    (variable: string, name?: string, bracedName?: string, operator?: string, fallback?: string) => {
+      const value = values.get(name ?? bracedName ?? '');
+      return (operator === ':-' ? value || fallback : (value ?? fallback)) ?? variable;
+    }
   );
-  // The limit ends the expansion of an ARG that refers to itself.
-  return expanded === text || depth > 9 ? expanded : expandVariables(expanded, defaults, depth + 1);
 }
 
 function listImageReferences(content: string): ImageReference[] {

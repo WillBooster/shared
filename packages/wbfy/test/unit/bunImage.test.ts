@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
 
 import { planBunImageUpdates } from '../../src/generators/bunImage.js';
-import { generateMiseToml } from '../../src/generators/miseToml.js';
+import { generateMiseToml, minimumBunVersion } from '../../src/generators/miseToml.js';
 import { fsUtil } from '../../src/utils/fsUtil.js';
 import { createConfig } from '../helpers/testConfig.js';
 
@@ -82,6 +82,7 @@ test.each([
   '${UNSET:-docker.io}/oven/bun:1.4.3',
   '${UNSET}/oven/bun:1.4.3',
   '${EMPTY}oven/bun:1.4.3',
+  '${EMPTY:-docker.io}/oven/bun:1.4.3',
 ])('rejects %s, whose Bun version is unknown', async (image) => {
   writeFile('Dockerfile', `ARG BUN_VERSION=1.4.3\nARG REGISTRY=docker.io EMPTY=\nARG BASE=${image}\nFROM \${BASE}\n`);
   await expect(planBunImageUpdates(dirPath, '1.4.5')).rejects.toThrow(`Dockerfile:3 uses ${image}`);
@@ -105,33 +106,31 @@ test('changes neither mise.toml nor the Dockerfile when no image exists for the 
   expect(fs.readFileSync(dockerfilePath, 'utf8')).toBe(dockerfile);
 }, 60_000);
 
-test.each(['1.4.5', '1.5.0'])(
-  'raises neither wb nor Bun when an image cannot follow and mise.toml has Bun %s',
-  async (bunVersion) => {
-    const contents = {
-      'mise.toml': `[tools]\nbun = "${bunVersion}"\n`,
-      Dockerfile: 'FROM oven/bun:slim\n',
-      'package.json': '{ "name": "example", "private": true, "devDependencies": { "@willbooster/wb": "24.5.0" } }\n',
-    };
-    for (const [filePath, content] of Object.entries(contents)) writeFile(filePath, content);
-    // wbfy writes the release-age policy to the package managers' global configs.
-    const homeDirPath = path.join(dirPath, '.git/home');
-    const { status } = await spawnAsync(process.execPath, [path.resolve('src/index.ts'), dirPath], {
-      cwd: dirPath,
-      env: { ...process.env, CARGO_HOME: path.join(homeDirPath, '.cargo'), HOME: homeDirPath, XDG_CONFIG_HOME: '' },
-    });
+test('raises neither wb nor Bun when an image cannot follow', async () => {
+  const contents = {
+    'mise.toml': `[tools]\nbun = "${minimumBunVersion}"\n`,
+    Dockerfile: 'FROM oven/bun:slim\n',
+    'package.json': '{ "name": "example", "private": true, "devDependencies": { "@willbooster/wb": "24.5.0" } }\n',
+  };
+  for (const [filePath, content] of Object.entries(contents)) writeFile(filePath, content);
+  // wbfy writes the release-age policy to the package managers' global configs.
+  const homeDirPath = path.join(dirPath, '.git/home');
+  const { status, stdout, stderr } = await spawnAsync(process.execPath, [path.resolve('src/index.ts'), dirPath], {
+    cwd: dirPath,
+    env: { ...process.env, CARGO_HOME: path.join(homeDirPath, '.cargo'), HOME: homeDirPath, XDG_CONFIG_HOME: '' },
+  });
 
-    expect(status).toBe(1);
-    for (const [filePath, content] of Object.entries(contents)) {
-      expect(fs.readFileSync(path.join(dirPath, filePath), 'utf8')).toBe(content);
-    }
-  },
-  120_000
-);
+  expect(status).toBe(1);
+  expect(stdout + stderr).toContain('Dockerfile:1 uses oven/bun:slim');
+  for (const [filePath, content] of Object.entries(contents)) {
+    expect(fs.readFileSync(path.join(dirPath, filePath), 'utf8')).toBe(content);
+  }
+}, 120_000);
 
 function buildDockerfile(image: string): string {
   return `# FROM oven/bun:1.4.3
 ARG PORT=8080 RUNTIME=${image}
+ARG MIRROR=ghcr.io MIRRORED=\${MIRROR}/oven/bun:1.4.3
 FROM --platform=linux/amd64 ${image} AS bun
 RUN <<EOF
 FROM oven/bun:1.4.3
@@ -140,7 +139,7 @@ RUN --mount=type=bind,from=${image},target=/bun \\
     true
 ONBUILD RUN --mount=type=bind,FROM=${image},target=/bun true
 FROM ghcr.io/oven/bun:1.4.3
-ARG MIRROR=ghcr.io
+ARG MIRROR=docker.io
 FROM \${MIRROR}/oven/bun:1.4.3
 COPY --from=${image} /usr/local/bin/bun /usr/local/bin/
 COPY --link --chown=1000:1000 --from=${image} /usr/local/bin/bun /usr/local/bin/
