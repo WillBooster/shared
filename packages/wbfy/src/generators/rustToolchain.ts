@@ -1,14 +1,14 @@
 import assert from 'node:assert';
 import path from 'node:path';
 
+import { parse as parseToml } from '@willbooster/toml';
 import semver from 'semver';
-import { parse as parseToml } from 'smol-toml';
 import { z } from 'zod';
 
 import type { PackageConfig } from '../packageConfig.js';
 import { fsUtil } from '../utils/fsUtil.js';
 import { spawnAndReturnStatus, spawnAndReturnStdout, spawnOrUndefined } from '../utils/spawnUtil.js';
-import { setTomlTableString, setTomlTableValue } from '../utils/tomlUtil.js';
+import { setTomlTableValue } from '../utils/tomlUtil.js';
 import { pinLatestToolVersion } from './miseToml.js';
 
 export const minimumRustVersion = '1.100.0';
@@ -47,9 +47,7 @@ export async function generateRustToolchain(config: PackageConfig): Promise<stri
   const versions = options
     .map((option) => option.version)
     .filter((version) => semver.valid(version) && semver.prerelease(version) === null);
-  const version = z
-    .string()
-    .parse(await pinLatestToolVersion('rust', semver.rsort(versions)[0], config.dirPath, minimumRustVersion));
+  const version = await pinLatestToolVersion('rust', semver.rsort(versions)[0], config.dirPath, minimumRustVersion);
   const profiles = ['minimal', 'default', 'complete'] as const;
   const profile =
     profiles.toReversed().find((candidate) => options.some((option) => option.profile === candidate)) ?? 'minimal';
@@ -69,7 +67,7 @@ export async function generateRustToolchain(config: PackageConfig): Promise<stri
     },
     ...toolchains.map(({ filePath, content }) => ({
       filePath,
-      content: setTomlTableString(content, 'toolchain', 'channel', version),
+      content: setTomlTableValue(content, 'toolchain', 'channel', version),
     })),
   ];
   for (const { filePath } of writes) {

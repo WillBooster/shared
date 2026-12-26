@@ -160,11 +160,15 @@ status_line = ["model"]
 """
 
 `;
-  const existing = `${instructions}[tui]\nstatus_line = ["current-dir"]\n`;
-  const { exitCode, files } = await generateUserAgentConfigs({ [configPath]: existing }, 2);
+  const existing = `${instructions}[tui]\nstatus_line = [\n  "model", "current-dir",\n]\n`;
+  const { exitCode, files } = await generateUserAgentConfigs({ [configPath]: existing });
 
   expect(exitCode).toBe(0);
-  expect(files[configPath]).toBe(instructions + initial.files[configPath]);
+  const updated = files[configPath] ?? '';
+  expect(updated.startsWith(instructions)).toBe(true);
+  expect(Bun.TOML.parse(updated.slice(instructions.length))).toEqual(Bun.TOML.parse(initial.files[configPath] ?? ''));
+  const reapplied = await generateUserAgentConfigs({ [configPath]: updated });
+  expect(reapplied.files[configPath]).toBe(updated);
 });
 
 test('returns a failure and preserves malformed Codex settings', async () => {

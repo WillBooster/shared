@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { parse as parseToml } from 'smol-toml';
+import { parse as parseToml, parseDocument } from '@willbooster/toml';
 
 import releaseAgeGate from '../../configs/releaseAgeGate.json' with { type: 'json' };
 import { logger } from '../logger.js';
@@ -52,11 +52,6 @@ export function updateBunReleaseAgeExcludes(rootDirPath: string): void {
   // Without a bunfig.toml the repository has no gate of its own to lift.
   if (!fs.existsSync(filePath)) return;
   const content = fs.readFileSync(filePath, 'utf8');
-  const excludesBlock = `minimumReleaseAgeExcludes = [\n${bunMinimumReleaseAgeExcludes.map((packageName) => `  "${packageName}",`).join('\n')}\n]`;
-  const excludesPattern = /^[ \t]*minimumReleaseAgeExcludes\s*=\s*\[[^\]]*\]/mu;
-  const newContent = excludesPattern.test(content)
-    ? content.replace(excludesPattern, excludesBlock)
-    : content.replace(/^[ \t]*minimumReleaseAge\s*=.*$/mu, (gateLine) => `${gateLine}\n${excludesBlock}`);
   const install = parseBunfigToml(content)?.install;
   const sharedExcludes = bunMinimumReleaseAgeExcludes.join('\n');
   // Neither key (the global policy alone applies), or already the shared list. A list without a
@@ -67,13 +62,9 @@ export function updateBunReleaseAgeExcludes(rootDirPath: string): void {
   ) {
     return;
   }
-  // A text edit of a file wbfy did not just generate: write it only when the result is the
-  // intended TOML (e.g. a quoted key would otherwise be defined twice).
-  if (parseBunfigToml(newContent)?.install?.minimumReleaseAgeExcludes?.join('\n') !== sharedExcludes) {
-    throw new Error(
-      `Could not update the release-age excludes in ${filePath}: write minimumReleaseAge and minimumReleaseAgeExcludes as unquoted assignments under [install], the latter as an array without comments, and rerun.`
-    );
-  }
+  const document = parseDocument(content);
+  document.setIn(['install', 'minimumReleaseAgeExcludes'], bunMinimumReleaseAgeExcludes);
+  const newContent = document.toString();
   // Written in place, not renamed over: a replacement file would drop the original's mode, ACL,
   // and links. This run changes nothing else, so an interrupted write must not cost the repository
   // its working bunfig.toml either.

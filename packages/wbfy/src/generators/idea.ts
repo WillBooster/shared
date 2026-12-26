@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { stringify, type XmlElement, type XmlNode } from '@willbooster/xml';
+
 import { logger } from '../logger.js';
 import type { PackageConfig } from '../packageConfig.js';
 import { runWithConcurrencyLimit } from '../utils/concurrencyLimit.js';
@@ -48,25 +50,44 @@ function getWatcherTasksContent(config: PackageConfig): string {
 }
 
 function createTaskOptions(runner: string, args: string, name: string, extension: string): string {
-  return `    <TaskOptions isEnabled="true">
-      <option name="arguments" value="${args} $FilePathRelativeToProjectRoot$" />
-      <option name="checkSyntaxErrors" value="false" />
-      <option name="description" />
-      <option name="exitCodeBehavior" value="ERROR" />
-      <option name="fileExtension" value="${extension}" />
-      <option name="immediateSync" value="false" />
-      <option name="name" value="${name} (.${extension})" />
-      <option name="output" value="$FilePathRelativeToProjectRoot$" />
-      <option name="outputFilters">
-        <array />
-      </option>
-      <option name="outputFromStdout" value="false" />
-      <option name="program" value="${runner}" />
-      <option name="runOnExternalChanges" value="false" />
-      <option name="scopeName" value="Project Files" />
-      <option name="trackOnlyRoot" value="false" />
-      <option name="workingDir" value="$ProjectFileDir$" />
-      <envs />
-    </TaskOptions>
-`;
+  const task = element('TaskOptions', { isEnabled: 'true' }, [
+    option('arguments', `${args} $FilePathRelativeToProjectRoot$`),
+    option('checkSyntaxErrors', 'false'),
+    element('option', { name: 'description' }),
+    option('exitCodeBehavior', 'ERROR'),
+    option('fileExtension', extension),
+    option('immediateSync', 'false'),
+    option('name', `${name} (.${extension})`),
+    option('output', '$FilePathRelativeToProjectRoot$'),
+    element('option', { name: 'outputFilters' }, [element('array')]),
+    option('outputFromStdout', 'false'),
+    option('program', runner),
+    option('runOnExternalChanges', 'false'),
+    option('scopeName', 'Project Files'),
+    option('trackOnlyRoot', 'false'),
+    option('workingDir', '$ProjectFileDir$'),
+    element('envs'),
+  ]);
+  indent(task, '    ');
+  // IDEA spaces empty tags. The XML writer escapes > in attributes, so only empty tags produce this suffix.
+  return `    ${stringify(task).replaceAll('/>', ' />')}\n`;
+}
+
+function option(name: string, value: string): XmlElement {
+  return element('option', { name, value });
+}
+
+function element(name: string, attributes: Record<string, string> = {}, children: XmlElement[] = []): XmlElement {
+  return { type: 'element', name, attributes, children };
+}
+
+function indent(parent: XmlElement, prefix: string): void {
+  if (parent.children.length === 0) return;
+  const children: XmlNode[] = [];
+  for (const child of parent.children) {
+    if (child.type === 'element') indent(child, prefix + '  ');
+    children.push({ type: 'text', value: `\n${prefix}  ` }, child);
+  }
+  children.push({ type: 'text', value: `\n${prefix}` });
+  parent.children = children;
 }

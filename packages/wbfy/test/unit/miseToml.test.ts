@@ -18,7 +18,7 @@ afterEach(() => {
   fsUtil.setRootDirPath(undefined);
 });
 
-async function generateFrom(files: Record<string, string>): Promise<string> {
+async function generateFrom(files: Record<string, string>, expectedSuccess = true): Promise<string> {
   fs.mkdirSync('.tmp', { recursive: true });
   const dirPath = fs.mkdtempSync(path.resolve('.tmp', 'wbfy-mise-'));
   try {
@@ -27,7 +27,7 @@ async function generateFrom(files: Record<string, string>): Promise<string> {
       fs.writeFileSync(path.join(dirPath, fileName), content);
     }
     fsUtil.setRootDirPath(dirPath);
-    await generateMiseToml(createConfig({ dirPath }));
+    expect(await generateMiseToml(createConfig({ dirPath }))).toBe(expectedSuccess);
     return fs.readFileSync(path.join(dirPath, 'mise.toml'), 'utf8');
   } finally {
     fs.rmSync(dirPath, { force: true, recursive: true });
@@ -70,6 +70,17 @@ esac
     fs.rmSync(dirPath, { force: true, recursive: true });
   }
 });
+
+test.each([
+  `[tools.bun]\nversion = "1.4.0"\n# Keep setup\npostinstall = "bun run setup"\n`,
+  `[tools]\nbun = { version = "1.4.0", os = [\n  "macos", # local only\n] }\n`,
+])(
+  'keeps structured Bun options and comments intact in %s',
+  async (content) => {
+    expect(await generateFrom({ 'mise.toml': content }, false)).toBe(content);
+  },
+  60_000
+);
 
 test('updates Node.js 26, Bun, and fnox without downgrading newer pins or rewriting the rest of the file', async () => {
   // Require successful live lookups: accepting original pins would let a broken updater pass.

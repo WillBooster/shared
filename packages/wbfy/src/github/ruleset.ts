@@ -1,6 +1,6 @@
 import type { Octokit } from '@octokit/core';
 import { withRetry } from '@willbooster/shared-lib/src';
-import * as yaml from 'js-yaml';
+import * as yaml from '@willbooster/yaml';
 import { z } from 'zod';
 
 import { isReusableWorkflowsRepo } from '../generators/workflow.js';
@@ -180,7 +180,7 @@ function listRequiredChecks(config: PackageConfig, testWorkflow: string | undefi
 
 /** The names of the checks that the jobs calling the reusable `test.yml` report on every pull request. */
 export function listReusableTestChecks(testWorkflow: string): string[] {
-  const { jobs } = testWorkflowSchema.parse(yaml.load(testWorkflow));
+  const { jobs } = testWorkflowSchema.parse(yaml.parse(testWorkflow));
   return (
     Object.entries(jobs)
       // GitHub reports no `<job> / test` for a caller whose `if` is false, so a pull request would wait for it forever.

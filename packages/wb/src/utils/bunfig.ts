@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { parse as parseToml } from 'smol-toml';
+import { parse as parseToml } from '@willbooster/toml';
 import { z } from 'zod';
 
 const bunfigSchema = z.object({

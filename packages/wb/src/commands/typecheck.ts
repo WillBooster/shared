@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { parseDocument } from '@willbooster/jsonc';
 import chalk from 'chalk';
-import { findNodeAtLocation, parseTree } from 'jsonc-parser';
 import type { ArgumentsCamelCase, CommandModule, InferredOptionTypes } from 'yargs';
 
 import { findDescendantProjects } from '../project.js';
@@ -103,14 +103,24 @@ function buildTypeScriptTypeCheckCommands(project: Project, projects: Project[])
 
   // Bun applies a CLI cache path to every referenced project, causing their writes to collide.
   const configPath = path.join(project.dirPath, 'tsconfig.json');
-  const config = fs.existsSync(configPath) && parseTree(fs.readFileSync(configPath, 'utf8'));
-  if (!config || findNodeAtLocation(config, ['references']))
-    return [ci ? `${bunCheckCommand} --force` : bunCheckCommand];
+  if (!canUseProjectCache(configPath)) return [ci ? `${bunCheckCommand} --force` : bunCheckCommand];
 
   // A cache in outDir would make buildIfNeeded mistake it for an existing build.
   return [
     `${bunCheckCommand} ${ci ? '--force' : '--incremental'} --tsBuildInfoFile node_modules/.cache/wb.tsbuildinfo`,
   ];
+}
+
+function canUseProjectCache(configPath: string): boolean {
+  if (!fs.existsSync(configPath)) return false;
+  const content = fs.readFileSync(configPath, 'utf8');
+  try {
+    const config = parseDocument(content);
+    return config.hasIn([]) && !config.has('references');
+  } catch {
+    // Let the compiler report malformed configs.
+    return false;
+  }
 }
 
 function compilesItself(project: Project): boolean {

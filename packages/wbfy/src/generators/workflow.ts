@@ -4,8 +4,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import * as yaml from '@willbooster/yaml';
 import merge from 'deepmerge';
-import * as yaml from 'js-yaml';
 
 import { logger } from '../logger.js';
 import type { PackageConfig } from '../packageConfig.js';
@@ -357,15 +357,13 @@ function mergeExistingWorkflow(
 ): Workflow | undefined {
   let oldSettings: Workflow;
   try {
-    oldSettings = yaml.load(oldContent) as Workflow;
+    oldSettings = yaml.parse(oldContent) as Workflow;
   } catch {
     // An existing workflow wbfy cannot parse must be left untouched: writing the template
     // without merging would silently discard the repository's workflow.
     console.warn(`Skipped generating ${filePath} because the existing content is not parsable as YAML.`);
     return undefined;
   }
-  // yaml.load returns undefined for empty/comment-only files and non-objects for scalar
-  // documents without throwing; deepmerge would crash on them.
   if (typeof oldSettings !== 'object' || oldSettings === null || Array.isArray(oldSettings)) {
     console.warn(`Skipped generating ${filePath} because the existing content is not a workflow.`);
     return undefined;
@@ -468,8 +466,7 @@ const reusableWorkflowPermissions: Record<string, Record<string, string>> = {
 };
 
 function normalizeJob(config: PackageConfig, job: Job, kind: KnownKind): void {
-  job.with ??= {};
-  // `secrets: inherit` (parsed by js-yaml as a plain string) already forwards every caller secret
+  // `secrets: inherit` already forwards every caller secret
   // including the ones injected below, so preserve it untouched — property assignments on the
   // string would throw. Caveat: `inherit` forwards secrets under their existing NAMES, so it can
   // never feed PUBLIC_FNOX_AGE_KEY into the callee's declared FNOX_AGE_KEY; a hand-written
@@ -508,6 +505,23 @@ function normalizeJob(config: PackageConfig, job: Job, kind: KnownKind): void {
   if (secrets) {
     setCalleeSecrets(config, secrets, calledReusableWorkflow);
   }
+  // Reconstruct from the parsed call so a differently cased owner (GitHub is case-insensitive
+  // there) is also normalized.
+  const organization = findReusableWorkflowsOrganization(config);
+  if (orgWorkflowCall && organization) {
+    job.uses = `${organization}/reusable-workflows/.github/workflows/${orgWorkflowCall.workflowName}.${orgWorkflowCall.extension}@${orgWorkflowCall.ref}`;
+  }
+
+  normalizeJobInputs(config, job, kind, orgWorkflowCall?.workflowName);
+  if (secrets) {
+    // Delete-then-assign moves `secrets` to the end of the job's keys.
+    delete job.secrets;
+    if (Object.keys(secrets).length > 0) job.secrets = sortKeys(secrets);
+  }
+}
+
+function normalizeJobInputs(config: PackageConfig, job: Job, kind: KnownKind, workflowName: string | undefined): void {
+  job.with ??= {};
   if (kind === 'test-rust') {
     const [rustDirPath] = config.cargoTomlDirPaths;
     if (rustDirPath && rustDirPath !== '.') {
@@ -517,27 +531,15 @@ function normalizeJob(config: PackageConfig, job: Job, kind: KnownKind): void {
     }
   }
 
-  // Reconstruct from the parsed call so a differently cased owner (GitHub is case-insensitive
-  // there) is also normalized.
-  const organization = findReusableWorkflowsOrganization(config);
-  if (orgWorkflowCall && organization) {
-    job.uses = `${organization}/reusable-workflows/.github/workflows/${orgWorkflowCall.workflowName}.${orgWorkflowCall.extension}@${orgWorkflowCall.ref}`;
-  }
-
   if (config.doesContainDockerfile && !job.with.ci_label && kind.startsWith('test')) {
     job.with.ci_label = 'large';
   }
-  normalizeRunnerInputs(config, job.with, job.uses, orgWorkflowCall?.workflowName);
+  normalizeRunnerInputs(config, job.with, job.uses, workflowName);
 
   if (Object.keys(job.with).length > 0) {
     sortKeys(job.with);
   } else {
     delete job.with;
-  }
-  if (secrets) {
-    // Delete-then-assign moves `secrets` to the end of the job's keys.
-    delete job.secrets;
-    if (Object.keys(secrets).length > 0) job.secrets = sortKeys(secrets);
   }
 }
 

@@ -57,12 +57,10 @@ test('updates Rust pins together while preserving components, targets, and unrel
       expect(Bun.TOML.parse(fs.readFileSync(path.join(dirPath, 'native/rust-toolchain.toml'), 'utf8'))).toMatchObject({
         toolchain: { channel: version, targets: ['wasm32-unknown-unknown'] },
       });
-      fs.writeFileSync(
-        path.join(dirPath, 'mise.toml'),
-        await run('bun', ['fmt', '--no-config', '--stdin-filepath=mise.toml'], process.cwd(), content)
-      );
+      const formatted = await run('bun', ['fmt', '--no-config', '--stdin-filepath=mise.toml'], process.cwd(), content);
+      fs.writeFileSync(path.join(dirPath, 'mise.toml'), formatted);
       await generateRustToolchain(config);
-      expect(fs.readFileSync(path.join(dirPath, 'mise.toml'), 'utf8')).toBe(content);
+      expect(fs.readFileSync(path.join(dirPath, 'mise.toml'), 'utf8')).toBe(formatted);
 
       const newer = semver.inc(version, 'patch')!;
       fs.writeFileSync(path.join(dirPath, 'native/rust-toolchain.toml'), `[toolchain]\nchannel = "${newer}"\n`);
@@ -76,25 +74,29 @@ test('updates Rust pins together while preserving components, targets, and unrel
 
 test('rejects an uneditable toolchain without updating either pin', async () => {
   const mise = '[tools]\nrust = "1.99.1"\n';
-  const toolchain = 'toolchain.channel = "1.99.1"\n';
+  const toolchain = 'toolchain.channel = [\n';
   await withFixture({ 'mise.toml': mise, 'Cargo.toml': '', 'rust-toolchain.toml': toolchain }, async (dirPath) => {
     const config = await getPackageConfig(dirPath);
     assert.ok(config);
-    const error: unknown = await generateRustToolchain(config).catch((error: unknown) => error);
-    expect(error).toBeInstanceOf(Error);
-    expect(String(error)).toContain('Write channel as one');
+    await expect(generateRustToolchain(config)).rejects.toThrow();
     expect(fs.readFileSync(path.join(dirPath, 'mise.toml'), 'utf8')).toBe(mise);
     expect(fs.readFileSync(path.join(dirPath, 'rust-toolchain.toml'), 'utf8')).toBe(toolchain);
   });
 }, 60_000);
 
-test('refuses annotated continuation lines without changing configuration', async () => {
+test('keeps annotations on Rust components and updates dotted toolchain keys', async () => {
   const mise = '[tools]\nrust = { version = "1.99.1", components = [\n  "clippy", # required for checks\n] }\n';
-  await withFixture({ 'mise.toml': mise, 'Cargo.toml': '' }, async (dirPath) => {
+  const toolchain = 'toolchain.channel = "1.99.1" # pin\n';
+  await withFixture({ 'mise.toml': mise, 'Cargo.toml': '', 'rust-toolchain.toml': toolchain }, async (dirPath) => {
     const config = await getPackageConfig(dirPath);
     assert.ok(config);
-    await expect(generateRustToolchain(config)).rejects.toThrow('Comments inside a multiline TOML assignment');
-    expect(fs.readFileSync(path.join(dirPath, 'mise.toml'), 'utf8')).toBe(mise);
+    const version = await generateRustToolchain(config);
+    const updated = fs.readFileSync(path.join(dirPath, 'mise.toml'), 'utf8');
+    expect(updated).toContain('"clippy", # required for checks');
+    expect(toolsSchema.parse(Bun.TOML.parse(updated)).tools.rust.components).toEqual(['clippy', 'rustfmt']);
+    expect(fs.readFileSync(path.join(dirPath, 'rust-toolchain.toml'), 'utf8')).toBe(
+      `toolchain.channel = "${version}" # pin\n`
+    );
   });
 }, 60_000);
 

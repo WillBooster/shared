@@ -146,9 +146,15 @@ test.each<CargoConfigCase>([
     exitCode: 0,
   },
   {
-    name: 'leaves a config whose gate does not read back untouched and fails',
+    name: 'keeps dotted registry keys together',
     files: { 'config.toml': 'registry.default = "crates-io"\n' },
-    expected: { 'config.toml': 'registry.default = "crates-io"\n' },
+    expected: { 'config.toml': 'registry.default = "crates-io"\nregistry.global-min-publish-age = "7 days"\n' },
+    exitCode: 0,
+  },
+  {
+    name: 'leaves a malformed config untouched and fails',
+    files: { 'config.toml': '[registry\n' },
+    expected: { 'config.toml': '[registry\n' },
     exitCode: 1,
   },
 ])('$name in the global Cargo config', async ({ files, expected, exitCode }) => {

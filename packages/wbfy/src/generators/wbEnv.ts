@@ -1,16 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { parse as parseToml } from 'smol-toml';
+import { parseDocument } from '@willbooster/toml';
 
 import { logger } from '../logger.js';
 import type { PackageConfig } from '../packageConfig.js';
 import { fsUtil } from '../utils/fsUtil.js';
-
-interface FnoxTomlSubtree {
-  secrets?: Record<string, unknown>;
-  profiles?: Record<string, { secrets?: Record<string, unknown> } | undefined>;
-}
 
 // The four standard WB_ENV modes; staging is optional and only completed when the repository
 // already declares the staging profile.
@@ -51,59 +46,25 @@ function requiresNextPublicWbEnv(config: PackageConfig): boolean {
   });
 }
 
-/**
- * Inserts missing WB_ENV (and optionally NEXT_PUBLIC_WB_ENV) entries into a fnox.toml: the base
- * `[secrets]` table carries the development defaults and `[profiles.<mode>.secrets]` overlays
- * each other mode, matching the org-standard layout. Formatting and comments are preserved; only
- * missing lines are inserted or missing sections appended. Returns undefined when the content
- * cannot be safely edited (unparsable before or after the edit).
- */
 export function insertWbEnvIntoFnoxToml(content: string, needsNextPublic: boolean): string | undefined {
-  let settings: FnoxTomlSubtree;
   try {
-    settings = parseToml(content) as FnoxTomlSubtree;
-  } catch {
-    console.warn('Skipped inserting WB_ENV into fnox.toml because it is not parsable as TOML.');
-    return undefined;
-  }
-
-  const keyNames = needsNextPublic ? ['WB_ENV', 'NEXT_PUBLIC_WB_ENV'] : ['WB_ENV'];
-  const modes = wbEnvModes.filter((mode) => mode !== 'staging' || settings.profiles?.staging);
-  let updatedContent = content;
-  for (const mode of modes) {
-    const definedKeys = getWbEnvSecrets(settings, mode);
-    for (const keyName of keyNames) {
-      warnOnUnexpectedWbEnvDefinition(keyName, definedKeys?.[keyName], mode);
+    const document = parseDocument(content);
+    const keys = needsNextPublic ? ['WB_ENV', 'NEXT_PUBLIC_WB_ENV'] : ['WB_ENV'];
+    for (const mode of wbEnvModes) {
+      if (mode === 'staging' && !document.hasIn(['profiles', mode])) continue;
+      const section = mode === 'development' ? ['secrets'] : ['profiles', mode, 'secrets'];
+      for (const key of keys) {
+        const entry = [...section, key];
+        const definition = document.getIn(entry);
+        if (definition === undefined) document.setIn(entry, { default: mode });
+        else warnOnUnexpectedWbEnvDefinition(key, definition, mode);
+      }
     }
-    const missingLines = keyNames
-      .filter((keyName) => definedKeys?.[keyName] === undefined)
-      .map((keyName) => `${keyName} = { default = "${mode}" }`);
-    if (missingLines.length === 0) continue;
-    updatedContent = insertIntoFnoxSection(
-      updatedContent,
-      mode === 'development' ? 'secrets' : `profiles.${mode}.secrets`,
-      missingLines
-    );
+    return document.toString();
+  } catch {
+    console.warn('Skipped inserting WB_ENV into fnox.toml because it could not be edited safely.');
+    return;
   }
-  if (updatedContent === content) return content;
-
-  // Re-parse before returning: an unusual layout (e.g. dotted keys without a table header) could
-  // make the textual edit produce a duplicate table; fail safely instead of corrupting the file.
-  try {
-    const updatedSettings = parseToml(updatedContent) as FnoxTomlSubtree;
-    const missingMode = modes.find((mode) =>
-      keyNames.some((keyName) => getWbEnvSecrets(updatedSettings, mode)?.[keyName] === undefined)
-    );
-    if (missingMode) throw new Error(`the inserted ${missingMode} entries did not take effect`);
-  } catch (error) {
-    console.warn(`Skipped inserting WB_ENV into fnox.toml because ${(error as Error).message}.`);
-    return undefined;
-  }
-  return updatedContent;
-}
-
-function getWbEnvSecrets(settings: FnoxTomlSubtree, mode: WbEnvMode): FnoxTomlSubtree['secrets'] {
-  return mode === 'development' ? settings.secrets : settings.profiles?.[mode]?.secrets;
 }
 
 /**
@@ -130,19 +91,4 @@ function warnOnUnexpectedWbEnvDefinition(keyName: string, definition: unknown, m
   console.warn(
     `${keyName} in fnox.toml is "${value}" but should be "${mode}" for the ${mode} mode; wb rejects values outside development/test/staging/production.`
   );
-}
-
-/**
- * Inserts lines at the top of a TOML section, right after its `[header]` line so profile-specific
- * entries stay grouped with their header; the section is appended at the end when it is absent.
- */
-function insertIntoFnoxSection(content: string, sectionName: string, insertedLines: string[]): string {
-  // wbfy writes the header without whitespace around the dotted-key components.
-  const headerPattern = new RegExp(String.raw`^\s*\[${sectionName.replaceAll('.', String.raw`\.`)}\]\s*(?:#.*)?$`, 'u');
-  const lines = content.split('\n');
-  const headerIndex = lines.findIndex((line) => headerPattern.test(line));
-  if (headerIndex === -1) {
-    return `${content.trimEnd()}\n\n[${sectionName}]\n${insertedLines.join('\n')}\n`;
-  }
-  return [...lines.slice(0, headerIndex + 1), ...insertedLines, ...lines.slice(headerIndex + 1)].join('\n');
 }
