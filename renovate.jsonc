@@ -21,5 +21,13 @@
       "groupName": "litestream",
       "groupSlug": "litestream",
     },
+    {
+      "description": "Release wbfy when a bundled format library changes, even though it is a development dependency",
+      "matchFileNames": ["packages/wbfy/package.json"],
+      "matchPackageNames": ["@willbooster/jsonc", "@willbooster/toml", "@willbooster/xml", "@willbooster/yaml"],
+      "semanticCommitType": "fix",
+      "groupName": "wbfy format libraries",
+      "groupSlug": "wbfy-format-libraries",
+    },
   ],
 }
