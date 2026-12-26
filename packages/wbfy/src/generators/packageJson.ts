@@ -9,7 +9,7 @@ import merge from 'deepmerge';
 import fg from 'fast-glob';
 import semver from 'semver';
 import type { PackageJson, SetRequired } from 'type-fest';
-import * as ast from 'typescript/unstable/ast';
+import * as ast from 'typescript/ast';
 
 import { logger } from '../logger.js';
 import { generatesCfWorkerTypes, getGenCodeScriptError, type PackageConfig } from '../packageConfig.js';

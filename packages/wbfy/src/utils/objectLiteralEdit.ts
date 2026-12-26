@@ -1,4 +1,4 @@
-import type * as ast from 'typescript/unstable/ast';
+import type * as ast from 'typescript/ast';
 
 export interface TextEdit {
   start: number;
