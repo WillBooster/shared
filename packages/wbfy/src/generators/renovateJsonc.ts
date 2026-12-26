@@ -141,9 +141,10 @@ async function writeForkFile(
 ): Promise<void> {
   const content = JSON.stringify(newSettings, undefined, 2);
   if (oldFilePath === filePath && isDeepStrictEqual(parseStrictJson(oldContent), JSON.parse(content))) return;
+  // Renaming before writing keeps one file at any time: a run that finds both refuses to choose, so an interrupted one could never be completed.
+  if (oldFilePath !== filePath) await fs.promises.rename(oldFilePath, filePath);
   if (!(await fsUtil.generateFile(filePath, content))) return;
 
-  if (oldFilePath !== filePath) await fs.promises.rm(oldFilePath);
   if (oldContent !== undefined && jsoncUtil.containsComment(oldContent)) {
     console.warn(`Comments of ${oldFilePath} were dropped while writing ${filePath}.`);
   }
