@@ -1,14 +1,14 @@
 import assert from 'node:assert';
 import path from 'node:path';
 
+import { parse as parseToml } from '@willbooster/toml';
 import semver from 'semver';
-import { parse as parseToml } from 'smol-toml';
 import { z } from 'zod';
 
 import type { PackageConfig } from '../packageConfig.js';
 import { fsUtil } from '../utils/fsUtil.js';
 import { spawnAndReturnStatus, spawnAndReturnStdout, spawnOrUndefined } from '../utils/spawnUtil.js';
-import { setTomlTableString, setTomlTableValue } from '../utils/tomlUtil.js';
+import { setTomlTableValue } from '../utils/tomlUtil.js';
 import { pinLatestToolVersion } from './miseToml.js';
 
 export const minimumRustVersion = '1.100.0';
@@ -69,7 +69,7 @@ export async function generateRustToolchain(config: PackageConfig): Promise<stri
     },
     ...toolchains.map(({ filePath, content }) => ({
       filePath,
-      content: setTomlTableString(content, 'toolchain', 'channel', version),
+      content: setTomlTableValue(content, 'toolchain', 'channel', version),
     })),
   ];
   for (const { filePath } of writes) {

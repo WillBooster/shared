@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import * as yaml from 'js-yaml';
+import * as yaml from '@willbooster/yaml';
 import { z } from 'zod';
 
 import { matchFrontMatter } from './utils/frontMatter.js';
@@ -38,10 +38,9 @@ export type ProductDirection = Omit<ProjectDirection, 'products'>;
 export async function readProjectDirection(rootDirPath: string): Promise<ProjectDirection> {
   const readme = await fsUtil.readFileConfinedIfExists(path.resolve(rootDirPath, 'README.md'));
   const frontMatter = matchFrontMatter(readme?.replace(/^﻿/u, '') ?? '');
-  // js-yaml throws on a body that holds no document, which states nothing rather than something invalid.
-  if (!frontMatter || /^(?:\s*(?:#.*)?(?:\r?\n|$))*$/u.test(frontMatter.body)) return {};
+  if (!frontMatter) return {};
   try {
-    return projectDirectionSchema.parse(yaml.load(frontMatter.body) ?? {});
+    return projectDirectionSchema.parse(yaml.parse(frontMatter.body) ?? {});
   } catch (error) {
     throw new Error(`The front matter of README.md is invalid: ${String(error)}`, { cause: error });
   }

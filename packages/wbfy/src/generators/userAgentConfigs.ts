@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
 import { WILLBOOSTER_ORGANIZATIONS } from '@willbooster/shared-lib/src';
-import { parse as parseToml } from 'smol-toml';
+import { parse as parseToml } from '@willbooster/toml';
 import { z } from 'zod';
 
 import { mergeAgentSettingsFile } from '../utils/agentSettingsFile.js';

@@ -1,7 +1,7 @@
 import path from 'node:path';
 
+import { parse as parseYaml, stringify as stringifyYaml } from '@willbooster/yaml';
 import merge from 'deepmerge';
-import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 
 import { logger } from '../logger.js';
 import type { PackageConfig } from '../packageConfig.js';

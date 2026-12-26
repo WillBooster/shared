@@ -46,6 +46,9 @@
     "verify": "bun wb verify",
     "verify-full": "bun wb verify --full"
   },
+  "dependencies": {
+    "@willbooster/yaml": "1.0.2"
+  },
   "devDependencies": {
     "@tsconfig/bun": "1.0.12",
     "@tsconfig/node-lts": "26.0.1",
@@ -56,7 +59,6 @@
     "@willbooster/wb": "workspace:*",
     "build-ts": "21.0.47",
     "oxlint": "1.98.0",
-    "oxlint-tsgolint": "7.1.2000",
-    "yaml": "2.9.1"
+    "oxlint-tsgolint": "7.1.2000"
   }
 }

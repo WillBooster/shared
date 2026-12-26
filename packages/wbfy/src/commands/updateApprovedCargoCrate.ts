@@ -9,8 +9,8 @@ import { Writable } from 'node:stream';
 
 import { isErrnoException, spawnAsync } from '@willbooster/shared-lib-node/src';
 import { getErrorMessage } from '@willbooster/shared-lib/src';
+import { parse } from '@willbooster/toml';
 import { gte, valid } from 'semver';
-import { parse } from 'smol-toml';
 import { z } from 'zod';
 
 import releaseAgeGate from '../../configs/releaseAgeGate.json' with { type: 'json' };

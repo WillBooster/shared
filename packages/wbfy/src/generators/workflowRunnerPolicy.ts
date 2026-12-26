@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import * as yaml from 'js-yaml';
+import * as yaml from '@willbooster/yaml';
 import { z } from 'zod';
 
 import type { PackageConfig } from '../packageConfig.js';
@@ -45,41 +45,45 @@ export async function assertPrivateWorkflowRunners(config: PackageConfig, workfl
     throw error;
   });
   for (const { name: fileName } of entries.filter((entry) => entry.isFile() && /\.ya?ml$/u.test(entry.name))) {
-    const workflow = workflowSchema.parse(yaml.load(await fs.readFile(path.join(workflowsPath, fileName), 'utf8')));
-    const skipsReleaseCaller =
-      fileName === 'release.yml' &&
-      workflow.jobs.release &&
-      isSkippedReleaseCaller(config.repoAuthor, workflow.jobs.release.uses);
-    for (const [jobName, job] of Object.entries(workflow.jobs)) {
-      if (
-        skipsReleaseCaller &&
-        job &&
-        parseOrgReusableWorkflowCall(job.uses) &&
-        !privateCallerInputsSchema.safeParse(job.with ?? {}).success
-      ) {
-        throw new Error(
-          `${fileName}: jobs.${jobName}.with must select self-hosted runners in a private repository. Fix the workflow before running wbfy.`
-        );
-      }
-      if (!job?.['runs-on']) continue;
-      const runner = job['runs-on'];
-      if (isSelfHosted(runner)) continue;
-      const candidates = listRunnerCandidates(runner, job.strategy?.matrix);
-      const allowed =
-        candidates.length > 0 &&
-        candidates.every(
-          (candidate) =>
-            isSelfHosted(candidate) ||
-            (config.repository?.toLowerCase() === 'github:willbooster/cheerlings' &&
-              fileName === 'build-desktop-apps.yml' &&
-              jobName === 'build' &&
-              candidate === 'windows-latest')
-        );
-      if (!allowed) {
-        throw new Error(
-          `${fileName}: jobs.${jobName}.runs-on must select self-hosted runners in a private repository. Fix the workflow before running wbfy.`
-        );
-      }
+    const workflow = workflowSchema.parse(yaml.parse(await fs.readFile(path.join(workflowsPath, fileName), 'utf8')));
+    assertJobRunners(config, fileName, workflow);
+  }
+}
+
+function assertJobRunners(config: PackageConfig, fileName: string, workflow: z.infer<typeof workflowSchema>): void {
+  const skipsReleaseCaller =
+    fileName === 'release.yml' &&
+    workflow.jobs.release &&
+    isSkippedReleaseCaller(config.repoAuthor, workflow.jobs.release.uses);
+  for (const [jobName, job] of Object.entries(workflow.jobs)) {
+    if (
+      skipsReleaseCaller &&
+      job &&
+      parseOrgReusableWorkflowCall(job.uses) &&
+      !privateCallerInputsSchema.safeParse(job.with ?? {}).success
+    ) {
+      throw new Error(
+        `${fileName}: jobs.${jobName}.with must select self-hosted runners in a private repository. Fix the workflow before running wbfy.`
+      );
+    }
+    if (!job?.['runs-on']) continue;
+    const runner = job['runs-on'];
+    if (isSelfHosted(runner)) continue;
+    const candidates = listRunnerCandidates(runner, job.strategy?.matrix);
+    const allowed =
+      candidates.length > 0 &&
+      candidates.every(
+        (candidate) =>
+          isSelfHosted(candidate) ||
+          (config.repository?.toLowerCase() === 'github:willbooster/cheerlings' &&
+            fileName === 'build-desktop-apps.yml' &&
+            jobName === 'build' &&
+            candidate === 'windows-latest')
+      );
+    if (!allowed) {
+      throw new Error(
+        `${fileName}: jobs.${jobName}.runs-on must select self-hosted runners in a private repository. Fix the workflow before running wbfy.`
+      );
     }
   }
 }

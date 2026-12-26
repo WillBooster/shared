@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { quoteForShell } from '@willbooster/shared-lib/src';
-import * as yaml from 'js-yaml';
+import * as yaml from '@willbooster/yaml';
 
 import { logger } from '../logger.js';
 import type { PackageConfig } from '../packageConfig.js';
@@ -176,7 +176,7 @@ async function core(config: PackageConfig, allConfigs: PackageConfig[]): Promise
     delete settings['pre-push'];
   }
   await Promise.all([
-    fsUtil.writeFileConfined(path.join(config.dirPath, 'lefthook.yml'), yaml.dump(settings, { lineWidth: -1 })),
+    fsUtil.writeFileConfined(path.join(config.dirPath, 'lefthook.yml'), yaml.stringify(settings, { lineWidth: 0 })),
     fs.promises.rm(dirPath, { force: true, recursive: true }),
   ]);
 

@@ -3,8 +3,8 @@ import path from 'node:path';
 
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
 import { getErrorMessage } from '@willbooster/shared-lib/src';
+import { parse } from '@willbooster/yaml';
 import { globby } from 'globby';
-import { parse } from 'yaml';
 
 import { isInTestFixtures } from './japaneseSpacing.js';
 

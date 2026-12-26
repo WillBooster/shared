@@ -2,15 +2,15 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { parse as parseToml } from '@willbooster/toml';
 import semver from 'semver';
-import { parse as parseToml } from 'smol-toml';
 
 import releaseAgeGate from '../../configs/releaseAgeGate.json' with { type: 'json' };
 import { logger } from '../logger.js';
 import type { PackageConfig } from '../packageConfig.js';
 import { fsUtil } from '../utils/fsUtil.js';
 import { spawnAndReturnStdout } from '../utils/spawnUtil.js';
-import { setTomlTableString } from '../utils/tomlUtil.js';
+import { setTomlTableValue } from '../utils/tomlUtil.js';
 import { planBunImageUpdates } from './bunImage.js';
 
 interface MiseToml {
@@ -46,7 +46,7 @@ export async function generateMiseToml(config: PackageConfig): Promise<boolean> 
     for (const [tool, version] of Object.entries(pins)) {
       if (version === tools[tool]) continue;
       assert.ok(typeof version === 'string', `The resolved ${tool} pin must be a version string.`);
-      newContent = setTomlTableString(newContent, 'tools', tool, version);
+      newContent = setTomlTableValue(newContent, 'tools', tool, version);
     }
     // Planned before any write, so that an image that cannot follow leaves the Bun of mise.toml unchanged too.
     assert.ok(

@@ -4,8 +4,8 @@ import path from 'node:path';
 
 import { getGlobIgnore } from '@willbooster/shared-lib-node/src';
 import { escapeRegExp, findWillBoosterOrganization } from '@willbooster/shared-lib/src';
+import { parse as parseToml } from '@willbooster/toml';
 import fg from 'fast-glob';
-import { parse as parseToml } from 'smol-toml';
 import type { PackageJson } from 'type-fest';
 import { z } from 'zod';
 

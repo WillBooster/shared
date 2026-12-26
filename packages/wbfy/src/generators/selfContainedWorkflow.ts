@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import * as yaml from 'js-yaml';
+import * as yaml from '@willbooster/yaml';
 import semver from 'semver';
 import { z } from 'zod';
 
@@ -157,7 +157,7 @@ async function writeSelfContainedWorkflow(filePath: string, workflow: Workflow):
   keepExistingActionRefs(workflow, oldWorkflow);
 
   const header = `${selfContainedWorkflowMarker} Remove this line to stop wbfy from overwriting this file.\n`;
-  const yamlText = yaml.dump(workflow, { lineWidth: -1 });
+  const yamlText = yaml.stringify(workflow, { lineWidth: 0 });
   await fsUtil.writeFileConfined(filePath, header + yamlText);
 }
 
@@ -206,7 +206,7 @@ function toVersion(ref: string): string | undefined {
 /** A broken generated file (e.g. after a merge conflict) holds nothing to keep and is regenerated. */
 function loadYamlIgnoringError(content: string): unknown {
   try {
-    return yaml.load(content);
+    return yaml.parse(content);
   } catch {
     return undefined;
   }

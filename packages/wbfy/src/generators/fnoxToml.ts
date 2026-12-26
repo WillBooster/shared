@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
 import { WILLBOOSTER_ORGANIZATIONS, type WillBoosterOrganization } from '@willbooster/shared-lib/src';
-import { parse as parseToml } from 'smol-toml';
+import { parse as parseToml, parseDocument } from '@willbooster/toml';
 
 import { logger } from '../logger.js';
 import type { PackageConfig } from '../packageConfig.js';
@@ -396,14 +396,10 @@ async function synchronizeFnoxAgeRecipients(
   // interruption left the migration itself incomplete).
   recoverStaleFnoxLocalBackup(rootDirPath, dirPath);
 
-  const layoutIssue = findFnoxLayoutIssue(originalContent);
-  if (layoutIssue) {
-    failFnoxSync(`Failed to synchronize fnox age recipients because ${fnoxTomlPath} ${layoutIssue}.`);
-    return 'failed';
-  }
-  const settings = parseToml(originalContent) as FnoxToml;
+  const settings = readFnoxSettings(originalContent, fnoxTomlPath);
+  if (!settings) return 'failed';
   const profileNames = Object.keys(settings.profiles ?? {});
-  const currentRecipients = readFnoxAgeRecipients(originalContent);
+  const currentRecipients = getAgeRecipients(settings);
 
   // A nested fnox.toml without its own age provider inherits the nearest ancestor's one through
   // fnox's hierarchical loading, so only the root config must declare the provider — but the
@@ -430,17 +426,7 @@ async function synchronizeFnoxAgeRecipients(
     return 'unchanged';
   }
 
-  // Rewrite only the recipients assignment so user-authored comments and formatting survive.
-  // Re-parse before writing: an unusual layout (e.g. dotted keys) could make the textual edit
-  // produce a duplicate table or leave the old recipients in effect.
-  const updatedContent = replaceAgeRecipients(originalContent, ageRecipients);
-  const updatedRecipients = [...(readFnoxAgeRecipients(updatedContent) ?? [])];
-  if (
-    updatedRecipients.length !== ageRecipients.length ||
-    !ageRecipients.every((recipient) => updatedRecipients.includes(recipient.publicKey))
-  ) {
-    throw new Error(`Rewriting the age recipients in ${fnoxTomlPath} did not take effect; update them manually.`);
-  }
+  const updatedContent = replaceAgeRecipients(originalContent, ageRecipients, fnoxTomlPath);
   writeMigrationMarker();
   await fsUtil.generateFile(fnoxTomlPath, updatedContent);
 
@@ -457,30 +443,32 @@ async function synchronizeFnoxAgeRecipients(
   return 'changed';
 }
 
-/**
- * Returns a description of a fnox.toml layout that recipient synchronization and the CI-key
- * verification cannot cover, or undefined when the standard single-file, single-age-provider
- * layout is used.
- */
-function findFnoxLayoutIssue(fnoxTomlContent: string): string | undefined {
+function readFnoxSettings(content: string, filePath: string): FnoxToml | undefined {
+  let settings: FnoxToml;
   try {
-    const settings = parseToml(fnoxTomlContent) as FnoxToml;
-    if (settings.import !== undefined) return 'uses the unsupported `import` setting';
-    const nonStandardAgeProviderNames = Object.entries(settings.providers ?? {})
-      .filter(([name, provider]) => (provider?.type === 'age') !== (name === 'age'))
-      .map(([name]) => name);
-    if (nonStandardAgeProviderNames.length > 0) {
-      return `declares age providers not named \`age\` (or an \`age\` provider of another type): ${nonStandardAgeProviderNames.join(', ')}`;
-    }
-    const profilesWithProviders = Object.entries(settings.profiles ?? {})
-      .filter(([, profile]) => profile?.providers)
-      .map(([name]) => name);
-    if (profilesWithProviders.length > 0) {
-      return `declares unsupported profile-specific providers: ${profilesWithProviders.join(', ')}`;
-    }
-    return undefined;
+    settings = parseToml(content) as FnoxToml;
   } catch {
-    return 'cannot be parsed as TOML';
+    failFnoxSync(`Failed to synchronize fnox age recipients because ${filePath} cannot be parsed as TOML.`);
+    return;
+  }
+  const issue = findFnoxLayoutIssue(settings);
+  if (!issue) return settings;
+  failFnoxSync(`Failed to synchronize fnox age recipients because ${filePath} ${issue}.`);
+}
+
+function findFnoxLayoutIssue(settings: FnoxToml): string | undefined {
+  if (settings.import !== undefined) return 'uses the unsupported `import` setting';
+  const nonStandardAgeProviderNames = Object.entries(settings.providers ?? {})
+    .filter(([name, provider]) => (provider?.type === 'age') !== (name === 'age'))
+    .map(([name]) => name);
+  if (nonStandardAgeProviderNames.length > 0) {
+    return `declares age providers not named \`age\` (or an \`age\` provider of another type): ${nonStandardAgeProviderNames.join(', ')}`;
+  }
+  const profilesWithProviders = Object.entries(settings.profiles ?? {})
+    .filter(([, profile]) => profile?.providers)
+    .map(([name]) => name);
+  if (profilesWithProviders.length > 0) {
+    return `declares unsupported profile-specific providers: ${profilesWithProviders.join(', ')}`;
   }
 }
 
@@ -490,14 +478,17 @@ function findFnoxLayoutIssue(fnoxTomlContent: string): string | undefined {
  */
 export function readFnoxAgeRecipients(fnoxTomlContent: string): Set<string> | undefined {
   try {
-    const settings = parseToml(fnoxTomlContent) as FnoxToml;
-    if (!settings.providers?.age) return undefined;
-    const recipients = settings.providers.age.recipients;
-    return new Set(Array.isArray(recipients) ? recipients.filter((r): r is string => typeof r === 'string') : []);
+    return getAgeRecipients(parseToml(fnoxTomlContent) as FnoxToml);
   } catch {
     // An unparsable fnox.toml yields no recipients, so the caller reports an error.
     return new Set();
   }
+}
+
+function getAgeRecipients(settings: FnoxToml): Set<string> | undefined {
+  if (!settings.providers?.age) return undefined;
+  const recipients = settings.providers.age.recipients;
+  return new Set(Array.isArray(recipients) ? recipients.filter((r): r is string => typeof r === 'string') : []);
 }
 
 type FnoxRepositoryIdentity = Pick<PackageConfig, 'repoAuthor' | 'repoName' | 'isPublicRepo' | 'isRepoVisibilityKnown'>;
@@ -548,37 +539,29 @@ export function matchesFnoxRepositoryScope(scope: FnoxRepositoryScope, repositor
   );
 }
 
-function replaceAgeRecipients(content: string, ageRecipients: readonly FnoxAgeRecipient[]): string {
-  // Trailing name comments let humans tell whose key each recipient is without consulting wbfy.
-  const recipientsText = `recipients = [\n${ageRecipients
-    .map((recipient) => `  "${recipient.publicKey}", # ${recipient.name}`)
-    .join('\n')}\n]`;
-  // wbfy writes a [providers.age] table (possibly with a trailing comment). Scan line-wise so that
-  // a `[` inside a comment or a string never terminates the table early; the table ends at the
-  // next line-start table header. The assignment match is line-anchored so a commented-out
-  // `# recipients = [...]` is never mistaken for the real one, while multiline arrays still match
-  // because the negated class [^\]] (unlike `.`) spans newlines. Any other spelling falls through
-  // to the caller's re-parse validation, which fails the run safely with instructions instead of
-  // corrupting the file.
-  const lines = content.split('\n');
-  const headerIndex = lines.findIndex((line) => /^\s*\[providers\.age\]\s*(?:#.*)?$/u.test(line));
-  if (headerIndex !== -1) {
-    let endIndex = lines.length;
-    for (let index = headerIndex + 1; index < lines.length; index++) {
-      if (/^\s*\[/u.test(lines[index] ?? '')) {
-        endIndex = index;
-        break;
-      }
+function replaceAgeRecipients(
+  content: string,
+  ageRecipients: readonly FnoxAgeRecipient[],
+  fnoxTomlPath: string
+): string {
+  const document = parseDocument(content);
+  if (!document.hasIn(['providers', 'age'])) document.setIn(['providers', 'age', 'type'], 'age');
+  document.setIn(
+    ['providers', 'age', 'recipients'],
+    ageRecipients.map(({ publicKey }) => publicKey),
+    {
+      comments: ageRecipients.map(({ name }) => name),
     }
-    const section = lines.slice(headerIndex, endIndex).join('\n');
-    const replacedSection = section.replace(/^\s*recipients\s*=\s*\[[^\]]*\]/mu, recipientsText);
-    const newSection =
-      replacedSection === section
-        ? [lines[headerIndex], recipientsText, ...lines.slice(headerIndex + 1, endIndex)].join('\n')
-        : replacedSection;
-    return [...lines.slice(0, headerIndex), newSection, ...lines.slice(endIndex)].join('\n');
+  );
+  const updatedContent = document.toString();
+  const updatedRecipients = readFnoxAgeRecipients(updatedContent);
+  if (
+    updatedRecipients?.size !== ageRecipients.length ||
+    !ageRecipients.every((recipient) => updatedRecipients.has(recipient.publicKey))
+  ) {
+    throw new Error(`Rewriting the age recipients in ${fnoxTomlPath} did not take effect; update them manually.`);
   }
-  return `${content.trimEnd()}\n\n[providers.age]\ntype = "age"\n${recipientsText}\n`;
+  return updatedContent;
 }
 
 // Re-encrypts the base secrets and each profile's own secrets (--no-defaults keeps the merged
