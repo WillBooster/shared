@@ -13,6 +13,7 @@
     "wbfy": "bin/wbfy.js"
   },
   "files": [
+    "NOTICE",
     "bin/",
     "configs/",
     "dist/"
@@ -37,10 +38,6 @@
   },
   "dependencies": {
     "@octokit/core": "7.0.8",
-    "@willbooster/jsonc": "1.1.1",
-    "@willbooster/toml": "1.1.2",
-    "@willbooster/xml": "1.0.2",
-    "@willbooster/yaml": "1.0.2",
     "deepmerge": "4.3.1",
     "dockerfile-ast": "0.7.1",
     "fast-glob": "3.3.3",
@@ -60,9 +57,13 @@
     "@types/node": "26.6.12",
     "@types/semver": "7.8.0",
     "@types/yargs": "17.0.35",
+    "@willbooster/jsonc": "1.1.1",
     "@willbooster/oxlint-config": "1.4.9",
     "@willbooster/shared-lib": "workspace:*",
+    "@willbooster/toml": "1.1.2",
     "@willbooster/wb": "workspace:*",
+    "@willbooster/xml": "1.0.2",
+    "@willbooster/yaml": "1.0.2",
     "build-ts": "21.0.47",
     "lefthook": "2.3.3",
     "oxlint": "1.98.0",
