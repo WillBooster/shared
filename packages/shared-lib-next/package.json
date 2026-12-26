@@ -57,7 +57,7 @@
     "next": "16.5.3",
     "oxlint": "1.98.0",
     "oxlint-tsgolint": "7.1.2000",
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
   },
   "peerDependencies": {
     "next": ">=16.3.0"
