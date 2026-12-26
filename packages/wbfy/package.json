@@ -38,7 +38,7 @@
   "dependencies": {
     "@octokit/core": "7.0.8",
     "@willbooster/jsonc": "1.1.1",
-    "@willbooster/toml": "1.1.1",
+    "@willbooster/toml": "1.1.2",
     "@willbooster/xml": "1.0.2",
     "@willbooster/yaml": "1.0.2",
     "deepmerge": "4.3.1",

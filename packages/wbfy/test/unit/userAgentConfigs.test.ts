@@ -160,7 +160,7 @@ status_line = ["model"]
 """
 
 `;
-  const existing = `${instructions}[tui]\nstatus_line = ["current-dir"]\n`;
+  const existing = `${instructions}[tui]\nstatus_line = [\n  "model", "current-dir",\n]\n`;
   const { exitCode, files } = await generateUserAgentConfigs({ [configPath]: existing });
 
   expect(exitCode).toBe(0);

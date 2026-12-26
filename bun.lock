@@ -136,7 +136,7 @@
         "@textlint/module-interop": "16.1.4",
         "@textlint/textlint-plugin-markdown": "16.1.4",
         "@willbooster/jsonc": "1.1.1",
-        "@willbooster/toml": "1.1.1",
+        "@willbooster/toml": "1.1.2",
         "@willbooster/yaml": "1.0.2",
         "chalk": "6.0.1",
         "code-gauge": "14.0.0",
@@ -179,7 +179,7 @@
       "dependencies": {
         "@octokit/core": "7.0.8",
         "@willbooster/jsonc": "1.1.1",
-        "@willbooster/toml": "1.1.1",
+        "@willbooster/toml": "1.1.2",
         "@willbooster/xml": "1.0.2",
         "@willbooster/yaml": "1.0.2",
         "deepmerge": "4.3.1",
@@ -969,7 +969,7 @@
 
     "@willbooster/shared-lib-react": ["@willbooster/shared-lib-react@workspace:packages/shared-lib-react"],
 
-    "@willbooster/toml": ["@willbooster/toml@1.1.1", "", {}, "sha512-GYzdJ07ajVR5OKXbRutzUTxtajw6esHcUUdv/qieTHf9b/BPlR+66fkFODVVxUruLnzRbpjNxY7w9htO55Knag=="],
+    "@willbooster/toml": ["@willbooster/toml@1.1.2", "", {}, "sha512-qeC5xhyWqoXzL9D2maed2NMM9pFrLt5MGFqCWmZ1X6mh/eHZGcB0BCAX0C8B++NoB1uK0vCczfGnov2fOQmSiQ=="],
 
     "@willbooster/wb": ["@willbooster/wb@workspace:packages/wb"],
 
