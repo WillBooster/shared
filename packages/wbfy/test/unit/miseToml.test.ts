@@ -71,6 +71,17 @@ esac
   }
 });
 
+test.each([
+  `[tools.bun]\nversion = "1.4.0"\n# Keep setup\npostinstall = "bun run setup"\n`,
+  `[tools]\nbun = { version = "1.4.0", os = [\n  "macos", # local only\n] }\n`,
+])(
+  'keeps structured Bun options and comments intact in %s',
+  async (content) => {
+    expect(await generateFrom({ 'mise.toml': content })).toBe(content);
+  },
+  60_000
+);
+
 test('updates Node.js 26, Bun, and fnox without downgrading newer pins or rewriting the rest of the file', async () => {
   // Require successful live lookups: accepting original pins would let a broken updater pass.
   const { stdout: latestNodeOutput } = await spawnAsync('mise', ['--no-config', 'latest', 'node@26']);

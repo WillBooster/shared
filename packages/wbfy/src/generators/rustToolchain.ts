@@ -47,9 +47,7 @@ export async function generateRustToolchain(config: PackageConfig): Promise<stri
   const versions = options
     .map((option) => option.version)
     .filter((version) => semver.valid(version) && semver.prerelease(version) === null);
-  const version = z
-    .string()
-    .parse(await pinLatestToolVersion('rust', semver.rsort(versions)[0], config.dirPath, minimumRustVersion));
+  const version = await pinLatestToolVersion('rust', semver.rsort(versions)[0], config.dirPath, minimumRustVersion);
   const profiles = ['minimal', 'default', 'complete'] as const;
   const profile =
     profiles.toReversed().find((candidate) => options.some((option) => option.profile === candidate)) ?? 'minimal';
