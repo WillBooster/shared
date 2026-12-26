@@ -40,19 +40,17 @@ function getWatcherTasksContent(config: PackageConfig): string {
     task.extensions.map((ext) => createTaskOptions(task.program, task.args, task.name, ext))
   );
 
-  const component = element('component', { name: 'ProjectTasksOptions' }, taskOptions);
-  const project = element('project', { version: '4' }, [component]);
-  indent(project, '');
-  return stringify({
-    type: 'document',
-    // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- XML uses the registered encoding name UTF-8.
-    declaration: { version: '1.0', encoding: 'UTF-8' },
-    children: [{ type: 'text', value: '\n' }, project, { type: 'text', value: '\n' }],
-  });
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="ProjectTasksOptions">
+    ${taskOptions.join('')}
+  </component>
+</project>
+`;
 }
 
-function createTaskOptions(runner: string, args: string, name: string, extension: string): XmlElement {
-  return element('TaskOptions', { isEnabled: 'true' }, [
+function createTaskOptions(runner: string, args: string, name: string, extension: string): string {
+  const task = element('TaskOptions', { isEnabled: 'true' }, [
     option('arguments', `${args} $FilePathRelativeToProjectRoot$`),
     option('checkSyntaxErrors', 'false'),
     element('option', { name: 'description' }),
@@ -70,6 +68,9 @@ function createTaskOptions(runner: string, args: string, name: string, extension
     option('workingDir', '$ProjectFileDir$'),
     element('envs'),
   ]);
+  indent(task, '    ');
+  // IDEA spaces empty tags. The XML writer escapes > in attributes, so only empty tags produce this suffix.
+  return `    ${stringify(task).replaceAll('/>', ' />')}\n`;
 }
 
 function option(name: string, value: string): XmlElement {
