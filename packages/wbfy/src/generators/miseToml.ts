@@ -25,7 +25,10 @@ export async function generateMiseToml(config: PackageConfig): Promise<boolean> 
     const pin = async (tool: string, selector = tool, minimum?: string, age?: number): Promise<string> => {
       const key = ['tools', tool];
       const existing = z.string().optional().safeParse(document.getIn(key));
-      assert.ok(existing.success, `Write ${tool} as a version string in [tools] to avoid losing tool options.`);
+      assert.ok(
+        existing.success,
+        `Unsupported tools.${tool} in mise.toml. Converting it to a version string removes its options. Preserve required setup commands and platform restrictions separately before converting it.`
+      );
       const version = await pinLatestToolVersion(selector, existing.data, config.dirPath, minimum, age);
       if (version !== existing.data) document.setIn(key, version);
       return version;
