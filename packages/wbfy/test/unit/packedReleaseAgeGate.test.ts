@@ -11,13 +11,7 @@ import { getWbfyDirPath } from '../../src/utils/version.js';
 test('packed wbfy refreshes a stale gate without fetching any other WillBooster package', async () => {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), 'wbfy-packed-'));
   try {
-    const tarball = path.join(home, 'wbfy.tgz');
-    const cwd = getWbfyDirPath();
-    const build = await spawnAsync('bun', ['run', 'build'], { cwd });
-    expect(build.status, build.stdout + build.stderr).toBe(0);
-    const pack = await spawnAsync('bun', ['pm', 'pack', '--filename', tarball], { cwd });
-    expect(pack.status, pack.stdout + pack.stderr).toBe(0);
-
+    const tarball = await packWbfy(home);
     const bunfig = path.join(home, '.bunfig.toml');
     // Keep the scoped registry unreachable so a redundant dependency still fails after it ages past the gate.
     await fs.writeFile(
@@ -47,3 +41,16 @@ minimumReleaseAgeExcludes = ["@willbooster/wbfy"]
     await fs.rm(home, { recursive: true, force: true });
   }
 }, 120_000);
+
+async function packWbfy(home: string): Promise<string> {
+  const cwd = getWbfyDirPath();
+  const staging = path.join(home, 'package');
+  const build = await spawnAsync('bun', ['run', 'build', '--out-dir', path.join(staging, 'dist')], { cwd });
+  expect(build.status, build.stdout + build.stderr).toBe(0);
+  for (const entry of ['package.json', 'bin', 'configs', 'LICENSE', 'NOTICE', 'README.md']) {
+    await fs.cp(path.join(cwd, entry), path.join(staging, entry), { recursive: true });
+  }
+  const pack = await spawnAsync('npm', ['pack', '--silent', '--ignore-scripts'], { cwd: staging });
+  expect(pack.status, pack.stdout + pack.stderr).toBe(0);
+  return path.join(staging, pack.stdout.trim());
+}
