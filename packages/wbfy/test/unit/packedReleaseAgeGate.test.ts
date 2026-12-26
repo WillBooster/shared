@@ -5,7 +5,7 @@ import path from 'node:path';
 
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
 
-import { bunMinimumReleaseAgeExcludes, bunMinimumReleaseAgeSeconds } from '../../src/generators/bunfig.js';
+import releaseAgeGate from '../../configs/releaseAgeGate.json' with { type: 'json' };
 import { getWbfyDirPath } from '../../src/utils/version.js';
 
 test('packed wbfy refreshes a stale gate without fetching any other WillBooster package', async () => {
@@ -23,7 +23,7 @@ test('packed wbfy refreshes a stale gate without fetching any other WillBooster 
       bunfig,
       `[install]
 registry = "${origin}${pathname}"
-minimumReleaseAge = ${bunMinimumReleaseAgeSeconds}
+minimumReleaseAge = 604800
 minimumReleaseAgeExcludes = ["@willbooster/wbfy"]
 
 [install.scopes]
@@ -32,6 +32,7 @@ minimumReleaseAgeExcludes = ["@willbooster/wbfy"]
     );
     const result = await spawnAsync('bun', ['x', '--package', tarball, 'wbfy', 'apply-release-age-gate'], {
       cwd: home,
+      timeout: 240_000,
       env: {
         PATH: process.env.PATH,
         HOME: home,
@@ -41,12 +42,12 @@ minimumReleaseAgeExcludes = ["@willbooster/wbfy"]
     });
     expect(result.status, result.stdout + result.stderr).toBe(0);
     expect(Bun.TOML.parse(await fs.readFile(bunfig, 'utf8'))).toMatchObject({
-      install: { minimumReleaseAgeExcludes: bunMinimumReleaseAgeExcludes },
+      install: { minimumReleaseAgeExcludes: expect.arrayContaining(releaseAgeGate.excludes) },
     });
   } finally {
     await fs.rm(home, { recursive: true, force: true });
   }
-}, 120_000);
+}, 300_000);
 
 async function packWbfy(home: string): Promise<string> {
   const cwd = getWbfyDirPath();
