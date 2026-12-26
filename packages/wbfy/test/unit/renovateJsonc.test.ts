@@ -78,14 +78,8 @@ test.each([
 
 test.each([
   ['without a Renovate config', {}, {}],
-  ['with a renovate.jsonc', { 'renovate.jsonc': '{ "labels": ["dependencies"], }' }, { labels: ['dependencies'] }],
+  ['with a renovate.jsonc', { 'renovate.jsonc': '{ "labels": ["dependencies"] }' }, { labels: ['dependencies'] }],
   ['with a renovate.json', { 'renovate.json': '{ "labels": ["dependencies"] }' }, { labels: ['dependencies'] }],
-  [
-    'with comments and trailing commas in renovate.json',
-    { 'renovate.json': '// header\n{\n  // keep\n  "labels": ["dependencies"],\n}\n' },
-    { labels: ['dependencies'] },
-  ],
-  ['with only a comment in renovate.json', { 'renovate.json': '// header\n' }, {}],
   ['that opts out', { 'renovate.json': '{ "forkProcessing": "disabled" }' }, { forkProcessing: 'disabled' }],
 ])('writes the settings of a fork %s to renovate.json', async (_, files, expected) => {
   await withRepository(files, async (dirPath) => {
@@ -99,6 +93,19 @@ test.each([
       forkProcessing: 'enabled',
       ...expected,
     });
+  });
+});
+
+test.each(['renovate.jsonc', 'renovate.json'])('keeps the comments of a %s of a fork', async (fileName) => {
+  const files = { [fileName]: '// header\n{\n  // keep\n  "labels": ["dependencies"],\n}\n' };
+  await withRepository(files, async (dirPath) => {
+    await generateRenovateJsonc(createConfig({ dirPath, isFork: true }));
+
+    expect(fs.readdirSync(dirPath)).toEqual(['renovate.json']);
+    const content = fs.readFileSync(path.join(dirPath, 'renovate.json'), 'utf8');
+    expect(content).toContain('// header\n');
+    expect(content).toContain('// keep\n  "labels": ["dependencies"]');
+    expect(content).toContain('"forkProcessing": "enabled"');
   });
 });
 

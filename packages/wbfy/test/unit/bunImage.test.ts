@@ -99,6 +99,16 @@ test.each([
   await expect(planBunImageUpdates(dirPath, '1.4.5')).rejects.toThrow(/Dockerfile:[23] uses .*oven\/bun:1\.4\.3/u);
 });
 
+test('raises an image beside a quoted option of another mount', async () => {
+  const instruction = 'RUN --mount=type=cache,target="/cache" --mount=type=bind,target=/bun,from=';
+  writeFile('Dockerfile', `FROM debian\n${instruction}oven/bun:1.4.3 true\n`);
+  const updates = await planBunImageUpdates(dirPath, '1.4.5');
+  const [content] = updates.values();
+  expect(content).toMatch(
+    /type=cache,target="\/cache" --mount=type=bind,target=\/bun,from=oven\/bun:1\.4\.5@sha256:[\da-f]{64} true/u
+  );
+});
+
 test('refuses an older image in an ARG, to which a FROM can append a variant', async () => {
   writeFile('Dockerfile', 'ARG BASE=oven/bun:1.4.3\nFROM ${BASE}-slim\n');
   await expect(planBunImageUpdates(dirPath, '1.4.5')).rejects.toThrow('Dockerfile:1 uses oven/bun:1.4.3');

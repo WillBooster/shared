@@ -193,10 +193,13 @@ function toImageReference(
   flag: Flag,
   source: Pick<Flag, 'getValue' | 'getValueRange'> | undefined
 ): Nullable<ImageReference> {
-  // The parser neither splits a quoted option list nor reads a quoted value beyond a space, so the image can be anywhere.
-  return /["']/u.test(flag.getValue() ?? '')
-    ? { isLiteral: false, range: instruction.getRange(), text: instruction.toString() }
-    : { isLiteral: true, range: source?.getValueRange(), text: source?.getValue() };
+  const value = flag.getValue() ?? '';
+  if (!/["']/u.test(value)) return { isLiteral: true, range: source?.getValueRange(), text: source?.getValue() };
+  // The parser does not split a quoted option list. It also ends a flag at a space inside quotes, which leaves a quote
+  // open and hides the rest of the instruction, so the image can then be anywhere in it.
+  return /^(?:[^"']|"[^"]*"|'[^']*')*$/u.test(value)
+    ? { isLiteral: false, range: flag.getRange(), text: value }
+    : { isLiteral: false, range: instruction.getRange(), text: instruction.toString() };
 }
 
 async function fetchBunImageDigest(tag: string): Promise<string> {

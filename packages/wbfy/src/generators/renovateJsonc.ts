@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { isDeepStrictEqual } from 'node:util';
 
 import merge from 'deepmerge';
 
@@ -81,9 +80,9 @@ export async function generateRenovateJsonc(
     }
 
     const newSettings = buildSettings(config, allPackageConfigs, oldSettings);
-    await (config.isFork
-      ? writeForkFile(filePath, oldFilePath, oldContent, newSettings)
-      : updateManagedFile(filePath, oldContent, newSettings));
+    // Renaming before writing keeps one file at any time: a run that finds both refuses to choose, so an interrupted one could never be completed.
+    if (oldFilePath !== filePath) await fs.promises.rename(oldFilePath, filePath);
+    await updateManagedFile(filePath, oldContent, newSettings);
   });
 }
 
@@ -129,32 +128,6 @@ async function updateManagedFile(
 
   for (const key of keysLosingComments) {
     console.warn(`Comments inside "${key}" were dropped while rewriting it in ${filePath}.`);
-  }
-}
-
-/** Writes strict JSON, which `renovate.json` must be, and leaves a file that already is and has the settings as it is. */
-async function writeForkFile(
-  filePath: string,
-  oldFilePath: string,
-  oldContent: string | undefined,
-  newSettings: Settings
-): Promise<void> {
-  const content = JSON.stringify(newSettings, undefined, 2);
-  if (oldFilePath === filePath && isDeepStrictEqual(parseStrictJson(oldContent), JSON.parse(content))) return;
-  // Renaming before writing keeps one file at any time: a run that finds both refuses to choose, so an interrupted one could never be completed.
-  if (oldFilePath !== filePath) await fs.promises.rename(oldFilePath, filePath);
-  if (!(await fsUtil.generateFile(filePath, content))) return;
-
-  if (oldContent !== undefined && jsoncUtil.containsComment(oldContent)) {
-    console.warn(`Comments of ${oldFilePath} were dropped while writing ${filePath}.`);
-  }
-}
-
-function parseStrictJson(content: string | undefined): unknown {
-  try {
-    return JSON.parse(content ?? '');
-  } catch {
-    return undefined;
   }
 }
 
