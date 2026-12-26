@@ -12,11 +12,16 @@ test('packed wbfy refreshes a stale gate without fetching any other WillBooster 
   const home = await fs.mkdtemp(path.join(os.tmpdir(), 'wbfy-packed-'));
   try {
     const tarball = await packWbfy(home);
+    const registry = await spawnAsync('npm', ['config', 'get', 'registry'], {
+      cwd: path.resolve(getWbfyDirPath(), '../..'),
+    });
+    expect(registry.status, registry.stderr).toBe(0);
     const bunfig = path.join(home, '.bunfig.toml');
     // Keep the scoped registry unreachable so a redundant dependency still fails after it ages past the gate.
     await fs.writeFile(
       bunfig,
       `[install]
+registry = "${new URL(registry.stdout.trim()).origin}/"
 minimumReleaseAge = ${bunMinimumReleaseAgeSeconds}
 minimumReleaseAgeExcludes = ["@willbooster/wbfy"]
 
