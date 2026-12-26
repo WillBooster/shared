@@ -13,7 +13,7 @@
         "@tsconfig/bun": "1.0.12",
         "@tsconfig/node-lts": "26.0.1",
         "@tsconfig/node-ts": "23.6.5",
-        "@types/bun": "1.4.5",
+        "@types/bun": "1.5.0",
         "@types/node": "26.6.12",
         "@visulima/yaml": "2.0.0",
         "@willbooster/oxlint-config": "1.4.9",
@@ -33,7 +33,7 @@
         "@tsconfig/bun": "1.0.12",
         "@tsconfig/node-lts": "26.0.1",
         "@tsconfig/node-ts": "23.6.5",
-        "@types/bun": "1.4.5",
+        "@types/bun": "1.5.0",
         "@types/node": "26.6.12",
         "@willbooster/oxlint-config": "1.4.9",
         "@willbooster/wb": "workspace:*",
@@ -50,7 +50,7 @@
         "@tsconfig/bun": "1.0.12",
         "@tsconfig/node-lts": "26.0.1",
         "@tsconfig/node-ts": "23.6.5",
-        "@types/bun": "1.4.5",
+        "@types/bun": "1.5.0",
         "@types/node": "26.6.12",
         "@willbooster/oxlint-config": "1.4.9",
         "@willbooster/wb": "workspace:*",
@@ -66,7 +66,7 @@
         "@tsconfig/bun": "1.0.12",
         "@tsconfig/node-lts": "26.0.1",
         "@tsconfig/node-ts": "23.6.5",
-        "@types/bun": "1.4.5",
+        "@types/bun": "1.5.0",
         "@types/node": "26.6.12",
         "@willbooster/oxlint-config": "1.4.9",
         "@willbooster/wb": "workspace:*",
@@ -91,7 +91,7 @@
         "@tsconfig/bun": "1.0.12",
         "@tsconfig/node-lts": "26.0.1",
         "@tsconfig/node-ts": "23.6.5",
-        "@types/bun": "1.4.5",
+        "@types/bun": "1.5.0",
         "@types/node": "26.6.12",
         "@willbooster/oxlint-config": "1.4.9",
         "@willbooster/wb": "workspace:*",
@@ -107,7 +107,7 @@
         "@tsconfig/bun": "1.0.12",
         "@tsconfig/node-lts": "26.0.1",
         "@tsconfig/node-ts": "23.6.5",
-        "@types/bun": "1.4.5",
+        "@types/bun": "1.5.0",
         "@types/node": "26.6.12",
         "@types/react": "19.3.4",
         "@types/react-dom": "19.3.0",
@@ -155,13 +155,13 @@
         "@tsconfig/bun": "1.0.12",
         "@tsconfig/node-lts": "26.0.1",
         "@tsconfig/node-ts": "23.6.5",
-        "@types/bun": "1.4.5",
+        "@types/bun": "1.5.0",
         "@types/node": "26.6.12",
         "@types/semver": "7.8.0",
         "@types/yargs": "17.0.35",
         "@willbooster/oxlint-config": "1.4.9",
         "build-ts": "21.0.47",
-        "cf": "1.1.0",
+        "cf": "1.2.0",
         "oxlint": "1.98.0",
         "oxlint-tsgolint": "7.1.2000",
         "semantic-release": "26.0.3",
@@ -195,7 +195,7 @@
         "@tsconfig/bun": "1.0.12",
         "@tsconfig/node-lts": "26.0.1",
         "@tsconfig/node-ts": "23.6.5",
-        "@types/bun": "1.4.5",
+        "@types/bun": "1.5.0",
         "@types/jest": "30.0.0",
         "@types/js-yaml": "4.0.9",
         "@types/mdast": "4.0.4",
@@ -784,7 +784,7 @@
 
     "@tsconfig/node-ts": ["@tsconfig/node-ts@23.6.5", "", {}, "sha512-Wi2qMgKqBddhC/rN1CfYAB+Ayk5KxR8i8bVOQGPI26+2URbY435D9f28pRKmplWOIR0Ii/MmyWPDH12P38pRXw=="],
 
-    "@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
+    "@types/bun": ["@types/bun@1.5.0", "", { "dependencies": { "bun-types": "1.5.0" } }, "sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ=="],
 
     "@types/convert-source-map": ["@types/convert-source-map@2.0.3", "", {}, "sha512-ag0BfJLZf6CQz8VIuRIEYQ5Ggwk/82uvTQf27RcpyDNbY0Vw49LIPqAxk5tqYfrCs9xDaIMvl4aj7ZopnYL8bA=="],
 
@@ -1112,7 +1112,7 @@
 
     "build-ts": ["build-ts@21.0.47", "", { "dependencies": { "@babel/core": "8.1.7", "@babel/plugin-proposal-decorators": "8.1.7", "@babel/preset-typescript": "8.1.5", "@willbooster/shared-lib-node": "13.10.3", "rolldown": "1.5.0", "signal-exit": "4.1.0", "tsx": "4.23.16", "typescript": "7.0.2", "yargs": "18.2.1" }, "bin": { "build-ts": "bin/index.js" } }, "sha512-+Gtn28xqF7+PDXiylWDRoorJZFCT/1MBOhk4GjHNHeQEv6jiBk5It+WoVecn9zUcOnpggnwipbxXqWud9kml7A=="],
 
-    "bun-types": ["bun-types@1.4.5", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
+    "bun-types": ["bun-types@1.5.0", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-HRxf3tNMrtEtkN0nxmBQYyMGxXufB67mFDxuDqxjvBsPsl7w1sdegPZbB7m8I57YhK+wMCNQt3yaKI4NFATr6w=="],
 
     "bundle-name": ["bundle-name@4.1.1", "", { "dependencies": { "run-applescript": "^7.0.0" } }, "sha512-DdH81/zPLVS11EUgWq3tEu/xn+EzljlMYooDNdzWEnFha3R3NBMpMV1UqYIpjYHV/SgpFKMIX1Oh7o06SjM/oA=="],
 
@@ -1124,7 +1124,7 @@
 
     "ccount": ["ccount@2.0.1", "", {}, "sha512-eyrF0jiFpY+3drT6383f1qhkbGsLSifNAjA61IUjZjmLCWjItY6LB9ft9YhoDgwfmclB2zhu51Lc7+95b8NRAg=="],
 
-    "cf": ["cf@1.1.0", "", { "dependencies": { "@cloudflare/build-output-utils": "^1.0.0", "@cloudflare/config": "^1.0.0", "@cloudflare/runtime-types": "^1.0.0", "miniflare": "^5.20261207.0" }, "bin": { "cf": "./bin/cf", "cloudflare": "./bin/cf" } }, "sha512-c271h/ZYq/icFbb2SieCNHlY17VQWrMXHntX8lYyMTvGpL04E6MS29wRGYoq4Jm1VObW/xFMGM18a9Yp+MIgQA=="],
+    "cf": ["cf@1.2.0", "", { "dependencies": { "@cloudflare/build-output-utils": "^1.0.0", "@cloudflare/config": "^1.0.0", "@cloudflare/runtime-types": "^1.0.0", "miniflare": "^5.20261207.0" }, "bin": { "cf": "./bin/cf", "cloudflare": "./bin/cf" } }, "sha512-9/FlEmSS5seV1udpDOh5kqBEZaHpqfRWFFbIGTB/jVpExG5EkvrMHS8kgzooarF//NBndvDmuZISMM5CFmm3iQ=="],
 
     "chalk": ["chalk@6.0.1", "", {}, "sha512-/Ce6KNm3vIbWdMlNna6RVIZ/ICQxnJxCicet5LBKK9ZffBkqzDw0xh9EiKSljdRtiIQ1S1z4YgcscUUGzNCWrA=="],
 
