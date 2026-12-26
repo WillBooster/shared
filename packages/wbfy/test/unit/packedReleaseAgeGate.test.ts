@@ -1,0 +1,49 @@
+import { expect, test } from 'bun:test';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+import { spawnAsync } from '@willbooster/shared-lib-node/src';
+
+import { bunMinimumReleaseAgeExcludes, bunMinimumReleaseAgeSeconds } from '../../src/generators/bunfig.js';
+import { getWbfyDirPath } from '../../src/utils/version.js';
+
+test('packed wbfy refreshes a stale gate without fetching any other WillBooster package', async () => {
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), 'wbfy-packed-'));
+  try {
+    const tarball = path.join(home, 'wbfy.tgz');
+    const cwd = getWbfyDirPath();
+    const build = await spawnAsync('bun', ['run', 'build'], { cwd });
+    expect(build.status, build.stdout + build.stderr).toBe(0);
+    const pack = await spawnAsync('bun', ['pm', 'pack', '--filename', tarball], { cwd });
+    expect(pack.status, pack.stdout + pack.stderr).toBe(0);
+
+    const bunfig = path.join(home, '.bunfig.toml');
+    // Keep the scoped registry unreachable so a redundant dependency still fails after it ages past the gate.
+    await fs.writeFile(
+      bunfig,
+      `[install]
+minimumReleaseAge = ${bunMinimumReleaseAgeSeconds}
+minimumReleaseAgeExcludes = ["@willbooster/wbfy"]
+
+[install.scopes]
+"@willbooster" = "http://127.0.0.1:1/"
+`
+    );
+    const result = await spawnAsync('bun', ['x', '--package', tarball, 'wbfy', 'apply-release-age-gate'], {
+      cwd: home,
+      env: {
+        PATH: process.env.PATH,
+        HOME: home,
+        CARGO_HOME: path.join(home, '.cargo'),
+        BUN_INSTALL_CACHE_DIR: path.join(home, 'cache'),
+      },
+    });
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+    expect(Bun.TOML.parse(await fs.readFile(bunfig, 'utf8'))).toMatchObject({
+      install: { minimumReleaseAgeExcludes: bunMinimumReleaseAgeExcludes },
+    });
+  } finally {
+    await fs.rm(home, { recursive: true, force: true });
+  }
+}, 120_000);
