@@ -5,7 +5,7 @@
     "": {
       "name": "willbooster-shared",
       "devDependencies": {
-        "@anolilab/multi-semantic-release": "4.6.6",
+        "@anolilab/multi-semantic-release": "4.6.7",
         "@semantic-release/commit-analyzer": "14.0.0",
         "@semantic-release/github": "13.0.2",
         "@semantic-release/npm": "14.0.1",
@@ -227,7 +227,7 @@
 
     "@actions/io": ["@actions/io@3.0.2", "", {}, "sha512-nRBchcMM+QK1pdjO7/idu86rbJI5YHUKCvKs0KxnSYbVe3F51UfGxuZX4Qy/fWlp6l7gWFwIkrOzN+oUK03kfw=="],
 
-    "@anolilab/multi-semantic-release": ["@anolilab/multi-semantic-release@4.6.6", "", { "dependencies": { "@semrel-extra/topo": "^1.14.1", "@visulima/fs": "^7.0.0", "@visulima/path": "^3.1.0", "cosmiconfig": "10.0.1", "debug": "^4.4.3", "detect-indent": "^7.0.2", "execa": "^10.2.1", "git-log-parser": "^1.2.1", "lodash-es": "4.18.1", "resolve-from": "^5.0.0", "semver": "7.8.6", "signale": "^1.4.0", "stream-buffers": "^3.0.3", "yaml": "2.9.1", "yargs": "18.2.0" }, "peerDependencies": { "semantic-release": ">=24.2.9" }, "os": [ "linux", "win32", "darwin", ], "bin": { "multi-semantic-release": "./dist/bin/cli.js" } }, "sha512-GRGLW6dFTaczxsBHut8GJhS9yPmpQEqUWIagM4czMyXSlGmOHoxzi0udNNq0pqIVl+fRCu1JciVxr3nPbMWsSw=="],
+    "@anolilab/multi-semantic-release": ["@anolilab/multi-semantic-release@4.6.7", "", { "dependencies": { "@semrel-extra/topo": "^1.14.1", "@visulima/fs": "^7.0.3", "@visulima/path": "^3.1.0", "cosmiconfig": "10.0.1", "debug": "^4.4.3", "detect-indent": "^7.0.2", "execa": "^10.2.1", "git-log-parser": "^1.2.1", "lodash-es": "4.18.1", "resolve-from": "^5.0.0", "semver": "7.8.6", "signale": "^1.4.0", "stream-buffers": "^3.0.3", "yaml": "2.9.1", "yargs": "18.2.0" }, "peerDependencies": { "semantic-release": ">=24.2.9" }, "os": [ "linux", "win32", "darwin", ], "bin": { "multi-semantic-release": "./dist/bin/cli.js" } }, "sha512-XUzIUd0IrHUX8KCIJJXxPMOBrNwTH0LAi890Z4Sy317CailbGOdPUwL+bXZel5ahFGXtR3BrF5+ovsfBoRbKqA=="],
 
     "@antfu/install-pkg": ["@antfu/install-pkg@1.1.0", "", { "dependencies": { "package-manager-detector": "^1.3.0", "tinyexec": "^1.0.1" } }, "sha512-MGQsmw10ZyI+EJo45CdSER4zEb+p31LpDAFp2Z3gkSd1yqVZGi0Ebx++YTEMonJy4oChEMLsxZ64j8FH6sSqtQ=="],
 
@@ -911,7 +911,7 @@
 
     "@unocss/vite": ["@unocss/vite@66.14.0", "", { "dependencies": { "@jridgewell/remapping": "^2.3.5", "@unocss/config": "66.14.0", "@unocss/core": "66.14.0", "@unocss/inspector": "66.14.0", "chokidar": "^5.0.0", "magic-string": "^1.4.5", "pathe": "^2.0.3", "tinyglobby": "^0.2.17", "unplugin-utils": "^0.3.2" }, "peerDependencies": { "vite": "^5.0.0-0 || ^6.0.0-0 || ^7.0.0-0 || ^8.0.0-0" } }, "sha512-Vf0pD/jHb5JWpOMX4BNlNcofs83S28VE6ZhxZrvddwZUBkFnngfRodEuKAKIgGp14vWD16S6wCdlHyI0HWf6XA=="],
 
-    "@visulima/fs": ["@visulima/fs@7.0.1", "", { "dependencies": { "@visulima/path": "5.0.0" }, "peerDependencies": { "@visulima/yaml": "2.0.0", "ini": "^7.0.0", "json5": "^2.2.3", "jsonc-parser": "^3.3.1", "smol-toml": "^1.8.1" }, "optionalPeers": ["@visulima/yaml", "ini", "json5", "jsonc-parser", "smol-toml"], "os": [ "linux", "win32", "darwin", ] }, "sha512-lq+QZdatF55+O7DAmep48ofgE3+k9zVndXXHTlU1sz1Ps2RG1lw5+aPcG+1ty18mjy32lOMAzVk4qk1/Ygg0JQ=="],
+    "@visulima/fs": ["@visulima/fs@7.0.3", "", { "dependencies": { "@visulima/path": "5.0.1" }, "peerDependencies": { "@visulima/yaml": "2.0.0", "ini": "^7.0.0", "json5": "^2.2.3", "jsonc-parser": "^3.3.1", "smol-toml": "^1.8.1" }, "optionalPeers": ["@visulima/yaml", "ini", "json5", "jsonc-parser", "smol-toml"], "os": [ "linux", "win32", "darwin", ] }, "sha512-G6g1xPiLenilFA5npS9HhY58yVI9wFNCiCNlnjmU73+/K9gH5GuDRNNEz4vIa1bqHjl8hm4EX90KBlo2k6eyXw=="],
 
     "@visulima/path": ["@visulima/path@3.1.0", "", { "os": [ "linux", "win32", "darwin", ] }, "sha512-vCncF9YVP4zf+GKPRx7PTyxtivlUqJP22jWFcFpLhrM8raGX+WckNQWV/uxeOpfkEWN363zBi9TWcc5XQLcagw=="],
 
@@ -2159,7 +2159,7 @@
 
     "@unocss/vite/magic-string": ["magic-string@1.4.5", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.6.0" } }, "sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w=="],
 
-    "@visulima/fs/@visulima/path": ["@visulima/path@5.0.0", "", { "os": [ "linux", "win32", "darwin", ] }, "sha512-4OBtMLJYmAWPHMxqpC2yijvdq1DLyX8aiG5H/qQLBHaeh7H2vCDGamXGA3hi9zvcA7NULAXpgLjQIHHgt5p1eQ=="],
+    "@visulima/fs/@visulima/path": ["@visulima/path@5.0.1", "", { "os": [ "linux", "win32", "darwin", ] }, "sha512-SkjjMmf3gwWuFrNZH/WEwxJ/WrlU3R2R9lRuRO4eDqHo6bXqM6OYakK2VNocLM5i3RkSwNMs/VZKg5F5RwnJZg=="],
 
     "@vitejs/plugin-vue-jsx/@babel/core": ["@babel/core@7.29.17", "", { "dependencies": { "@babel/code-frame": "^7.29.17", "@babel/generator": "^7.29.17", "@babel/helper-compilation-targets": "^7.29.17", "@babel/helper-module-transforms": "^7.29.17", "@babel/helpers": "^7.29.17", "@babel/parser": "^7.29.17", "@babel/template": "^7.29.17", "@babel/traverse": "^7.29.17", "@babel/types": "^7.29.17", "@jridgewell/remapping": "^2.3.5", "convert-source-map": "^2.0.0", "debug": "^4.1.0", "gensync": "^1.0.0-beta.2", "json5": "^2.2.3", "semver": "^6.3.1" } }, "sha512-dP4g0UpATLviwEEb46bBaeL5MyW3q7LwqGoaQJvjXGS8tdpxckLtDTI9FBwA5ioVHnYoR2nRqCf1BmlMwbZV5A=="],
 
@@ -2219,7 +2219,7 @@
 
     "code-gauge/@willbooster/shared-lib": ["@willbooster/shared-lib@10.18.0", "", {}, "sha512-R3wgsiueBaFvWU/uj8JXCvq3nkRQPfsb7j2ShZlkgAHYodiOBQt13kXuj/kDiEI9YJTdn9b0UvchuV3JBootOw=="],
 
-    "cosmiconfig/js-yaml": ["js-yaml@5.6.0", "", { "dependencies": { "argparse": "^3.0.3" }, "bin": { "js-yaml": "bin/js-yaml.mjs" } }, "sha512-fF1WnlbTX3gxmLf3gjj8qXnXFVMA1E7UcYQeUhI+FwyvAVE5kxaGqJWBIqBVyyxItIGfo3wU3xRzBJxR6iSG1g=="],
+    "cosmiconfig/js-yaml": ["js-yaml@5.6.1", "", { "dependencies": { "argparse": "^3.0.3" }, "bin": { "js-yaml": "bin/js-yaml.mjs" } }, "sha512-4JvNA7WykflevZVCbqF7eXF6rlAf6MJnjaHtglP4ZL5IILblKtqDvlrQPoGZ9UayRXn+C8SRMCMj7YV7YJlPrw=="],
 
     "cross-spawn/path-key": ["path-key@3.1.1", "", {}, "sha512-ojmeN0qd+y0jszEtoY48r0Peq5dwMEkIlCOu6Q5f41lfkswXuKtYrhgoTpLnyIcHm24Uhqx+5Tqm2InSwLhE6Q=="],
 
