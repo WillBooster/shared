@@ -1,5 +1,5 @@
-import type { SourceFile } from 'typescript/unstable/ast';
-import { API } from 'typescript/unstable/async';
+import type { SourceFile } from 'typescript/ast';
+import { API } from 'typescript/async';
 
 // TypeScript 7 ships the native (Go) compiler as the `typescript` package and no
 // longer exposes an in-process parser such as `ts.createSourceFile`. Parsing now
@@ -17,7 +17,7 @@ let connected: Promise<unknown> | undefined;
 export async function parseSourceFile(filePath: string): Promise<SourceFile | undefined> {
   try {
     const api = await getApi();
-    const snapshot = await api.updateSnapshot({ openFiles: [filePath] });
+    const snapshot = await api.createSnapshot({ openFiles: [filePath] });
     const project = await snapshot.getDefaultProjectForFile(filePath);
     return await project?.program.getSourceFile(filePath);
   } catch {
@@ -43,7 +43,7 @@ async function getApi(): Promise<API> {
   // extra servers are never closed and keep the process alive after `disposeTypeScriptApi`.
   // The first request is therefore awaited once before any other is sent; a failed one is
   // forgotten so that the next request connects again instead of failing for the whole run.
-  connected ??= api.updateSnapshot().catch((error: unknown) => {
+  connected ??= api.createSnapshot().catch((error: unknown) => {
     connected = undefined;
     throw error;
   });
