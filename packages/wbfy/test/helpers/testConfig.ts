@@ -12,6 +12,7 @@ export function createConfig(overrides: Partial<PackageConfig> = {}): PackageCon
     isRoot: false,
     isPublicRepo: true,
     isRepoVisibilityKnown: true,
+    isFork: false,
     isReferredByOtherRepo: false,
     repository: 'github:WillBooster/example',
     repoAuthor,

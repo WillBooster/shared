@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
+import { afterEach, beforeEach, expect, setSystemTime, spyOn, test } from 'bun:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -92,9 +92,21 @@ test.each([
   'RUN --mount=from="oven/bun:1.4.3",target=/bun true',
   'RUN --mount="from=oven/bun:1.4.3,target=/bun" true',
   'RUN --mount=target=/bun,"from=oven/bun:1.4.3" true',
-])('refuses the quoted image of %s', async (instruction) => {
+  'RUN --mount=target="/my bun",from=oven/bun:1.4.3 true',
+  'RUN --mount=type=bind,\\\nfrom=oven/bun:1.4.3,target=/bun true',
+])('refuses the quoted or wrapped option of %s', async (instruction) => {
   writeFile('Dockerfile', `FROM debian\n${instruction}\n`);
-  await expect(planBunImageUpdates(dirPath, '1.4.5')).rejects.toThrow('Dockerfile:2 uses oven/bun:1.4.3');
+  await expect(planBunImageUpdates(dirPath, '1.4.5')).rejects.toThrow(/Dockerfile:[23] uses .*oven\/bun:1\.4\.3/u);
+});
+
+test('raises an image beside a quoted option of another mount', async () => {
+  const instruction = 'RUN --mount=type=cache,target="/cache" --mount=type=bind,target=/bun,from=';
+  writeFile('Dockerfile', `FROM debian\n${instruction}oven/bun:1.4.3 true\n`);
+  const updates = await planBunImageUpdates(dirPath, '1.4.5');
+  const [content] = updates.values();
+  expect(content).toMatch(
+    /type=cache,target="\/cache" --mount=type=bind,target=\/bun,from=oven\/bun:1\.4\.5@sha256:[\da-f]{64} true/u
+  );
 });
 
 test('refuses an older image in an ARG, to which a FROM can append a variant', async () => {
@@ -118,6 +130,32 @@ test('changes neither mise.toml nor the Dockerfile when no image exists for the 
 
   expect(fs.readFileSync(miseTomlPath, 'utf8')).toBe(miseToml);
   expect(fs.readFileSync(dockerfilePath, 'utf8')).toBe(dockerfile);
+}, 60_000);
+
+test('refuses an image that Docker Hub got less than 7 days ago', async () => {
+  const contents = { 'mise.toml': '[tools]\nbun = "99.0.0"\n', Dockerfile: 'FROM oven/bun:1.4.3-slim\n' };
+  for (const [filePath, content] of Object.entries(contents)) writeFile(filePath, content);
+  const pushedAt = '2026-01-01T00:00:00.000Z';
+  const digest = `sha256:${'a'.repeat(64)}`;
+  const fetchMock = spyOn(globalThis, 'fetch').mockImplementation((async () =>
+    Response.json({ digest, tag_last_pushed: pushedAt })) as unknown as typeof fetch);
+  const info = spyOn(console, 'info');
+  try {
+    setSystemTime(new Date('2026-01-07T23:59:59.999Z'));
+    expect(await generateMiseToml(createConfig({ dirPath }))).toBe(false);
+    expect(info.mock.calls.flat().join('\n')).toContain('Re-run wbfy after 2026-01-08T00:00:00.000Z');
+    for (const [filePath, content] of Object.entries(contents)) {
+      expect(fs.readFileSync(path.join(dirPath, filePath), 'utf8')).toBe(content);
+    }
+
+    setSystemTime(new Date('2026-01-08T00:00:00.000Z'));
+    expect(await generateMiseToml(createConfig({ dirPath }))).toBe(true);
+    expect(fs.readFileSync(path.join(dirPath, 'Dockerfile'), 'utf8')).toBe(`FROM oven/bun:99.0.0-slim@${digest}\n`);
+  } finally {
+    setSystemTime();
+    info.mockRestore();
+    fetchMock.mockRestore();
+  }
 }, 60_000);
 
 test('raises neither wb nor Bun when an image cannot follow', async () => {
@@ -149,8 +187,9 @@ RUN <<EOF
 FROM oven/bun:1.4.3
 EOF
 ARG DESCRIPTION="Derived from oven/bun:1.4.3"
-RUN --mount=type=cache,target="/oven/bun" true
-RUN --mount=type=bind,from=ghcr.io/oven/bun:1.4.3,target="/bun" true
+RUN --mount=type=cache,target="/cache" true
+RUN --mount=type=cache,target=/oven/bun true
+RUN --mount=type=bind,from=ghcr.io/oven/bun:1.4.3,target=/bun true
 RUN --mount=type=bind,from=${image},target=/bun \\
     true
 ONBUILD RUN --mount=type=bind,FROM=${image},target=/bun true

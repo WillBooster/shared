@@ -76,6 +76,58 @@ test.each([
   });
 });
 
+test.each([
+  ['without a Renovate config', {}, {}],
+  ['with a renovate.jsonc', { 'renovate.jsonc': '{ "labels": ["dependencies"] }' }, { labels: ['dependencies'] }],
+  ['with a renovate.json', { 'renovate.json': '{ "labels": ["dependencies"] }' }, { labels: ['dependencies'] }],
+  ['that opts out', { 'renovate.json': '{ "forkProcessing": "disabled" }' }, { forkProcessing: 'disabled' }],
+])('writes the settings of a fork %s to renovate.json', async (_, files, expected) => {
+  await withRepository(files, async (dirPath) => {
+    await generateRenovateJsonc(createConfig({ dirPath, isFork: true }));
+
+    expect(fs.readdirSync(dirPath)).toEqual(['renovate.json']);
+    expect(JSON.parse(fs.readFileSync(path.join(dirPath, 'renovate.json'), 'utf8'))).toEqual({
+      $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+      description: expect.any(String),
+      extends: [sharedPreset],
+      forkProcessing: 'enabled',
+      ...expected,
+    });
+  });
+});
+
+test.each(['renovate.jsonc', 'renovate.json'])('keeps the comments of a %s of a fork', async (fileName) => {
+  const files = { [fileName]: '// header\n{\n  // keep\n  "labels": ["dependencies"],\n}\n' };
+  await withRepository(files, async (dirPath) => {
+    await generateRenovateJsonc(createConfig({ dirPath, isFork: true }));
+
+    expect(fs.readdirSync(dirPath)).toEqual(['renovate.json']);
+    const content = fs.readFileSync(path.join(dirPath, 'renovate.json'), 'utf8');
+    expect(content).toContain('// header\n');
+    expect(content).toContain('// keep\n  "labels": ["dependencies"]');
+    expect(content).toContain('"forkProcessing": "enabled"');
+  });
+});
+
+test('keeps the formatting of a complete renovate.json of a fork', async () => {
+  const content = `{"forkProcessing":"enabled","description":"Why","extends":["${sharedPreset}"],"$schema":"https://docs.renovatebot.com/renovate-schema.json"}`;
+  await withRepository({ 'renovate.json': content }, async (dirPath) => {
+    await generateRenovateJsonc(createConfig({ dirPath, isFork: true }));
+    expect(fs.readFileSync(path.join(dirPath, 'renovate.json'), 'utf8')).toBe(content);
+  });
+});
+
+test('leaves both Renovate configs of a fork untouched', async () => {
+  const files = { 'renovate.json': '{}', 'renovate.jsonc': '{ "labels": ["dependencies"] }' };
+  await withRepository(files, async (dirPath) => {
+    await generateRenovateJsonc(createConfig({ dirPath, isFork: true }));
+
+    for (const [name, content] of Object.entries(files)) {
+      expect(fs.readFileSync(path.join(dirPath, name), 'utf8')).toBe(content);
+    }
+  });
+});
+
 async function withRepository(files: Record<string, string>, run: (dirPath: string) => Promise<void>): Promise<void> {
   const dirPath = await fs.promises.realpath(fs.mkdtempSync(path.join(os.tmpdir(), 'wbfy-renovate-')));
   try {

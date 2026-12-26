@@ -29,6 +29,7 @@ export interface PackageConfig {
   // rate-limited, bad credential) collapses to isPublicRepo=false, which visibility-sensitive
   // generators must not mistake for a confirmed private repository.
   isRepoVisibilityKnown: boolean;
+  isFork: boolean;
   isReferredByOtherRepo: boolean;
   repository?: string;
   repoAuthor?: string;
@@ -214,6 +215,7 @@ export async function getPackageConfig(
       isRoot,
       isPublicRepo: repoInfo?.private === false,
       isRepoVisibilityKnown: typeof repoInfo?.private === 'boolean',
+      isFork: repoInfo?.fork === true,
       isReferredByOtherRepo: !!packageJson.files,
       repository,
       repoAuthor,
