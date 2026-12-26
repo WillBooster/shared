@@ -18,7 +18,7 @@ afterEach(() => {
   fsUtil.setRootDirPath(undefined);
 });
 
-async function generateFrom(files: Record<string, string>): Promise<string> {
+async function generateFrom(files: Record<string, string>, expectedSuccess = true): Promise<string> {
   fs.mkdirSync('.tmp', { recursive: true });
   const dirPath = fs.mkdtempSync(path.resolve('.tmp', 'wbfy-mise-'));
   try {
@@ -27,7 +27,7 @@ async function generateFrom(files: Record<string, string>): Promise<string> {
       fs.writeFileSync(path.join(dirPath, fileName), content);
     }
     fsUtil.setRootDirPath(dirPath);
-    await generateMiseToml(createConfig({ dirPath }));
+    expect(await generateMiseToml(createConfig({ dirPath }))).toBe(expectedSuccess);
     return fs.readFileSync(path.join(dirPath, 'mise.toml'), 'utf8');
   } finally {
     fs.rmSync(dirPath, { force: true, recursive: true });
@@ -77,7 +77,7 @@ test.each([
 ])(
   'keeps structured Bun options and comments intact in %s',
   async (content) => {
-    expect(await generateFrom({ 'mise.toml': content })).toBe(content);
+    expect(await generateFrom({ 'mise.toml': content }, false)).toBe(content);
   },
   60_000
 );
