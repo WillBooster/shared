@@ -13,6 +13,7 @@ const accountId = '0123456789abcdef0123456789abcdef';
 const {
   BUN_TEST_WORKER_ID: _bunWorkerId,
   JEST_WORKER_ID: _jestWorkerId,
+  VERDACCIO_TOKEN: _verdaccioToken,
   WB_CLOUDFLARE_STATE_DIR: _stateDir,
   ...baseEnv
 } = process.env;
@@ -107,7 +108,7 @@ it('builds an image from the committed context only when it is not published, an
   const first = await deploy(['--containers-rollout=gradual']);
   expect(first.status, first.stdout + first.stderr).toBe(0);
   const firstReference = await readBuiltImageReference();
-  expect(await readDockerBuilds()).toEqual([{ source: 'v1', untracked: false }]);
+  expect(await readDockerBuilds()).toEqual([{ source: 'v1', untracked: false, secrets: '' }]);
   expect(firstReference).toBe(
     `localhost:${registryServer.port}/${accountId}/wb/runner-app@${Object.values(await readRegistry())[0]}`
   );
@@ -125,13 +126,23 @@ it('builds an image from the committed context only when it is not published, an
   const third = await deploy(['--containers-rollout=gradual']);
   expect(third.status, third.stdout + third.stderr).toBe(0);
   expect(await readDockerBuilds()).toEqual([
-    { source: 'v1', untracked: false },
-    { source: 'v2', untracked: false },
+    { source: 'v1', untracked: false, secrets: '' },
+    { source: 'v2', untracked: false, secrets: '' },
   ]);
   const thirdReference = await readBuiltImageReference();
   expect(thirdReference).not.toBe(firstReference);
   expect(Object.values(await readRegistry())).toHaveLength(2);
 }, 240_000);
+
+it('hands the registry token to the image build as a secret without printing it', async () => {
+  const result = await deploy(['--containers-rollout=gradual'], { VERDACCIO_TOKEN: 's3cret-value' });
+
+  expect(result.status, result.stdout + result.stderr).toBe(0);
+  expect(await readDockerBuilds()).toEqual([
+    { source: 'v1', untracked: false, secrets: 'id=VERDACCIO_TOKEN,env=VERDACCIO_TOKEN s3cret-value' },
+  ]);
+  expect(result.stdout + result.stderr).not.toContain('s3cret-value');
+}, 120_000);
 
 it('stops before any build when the build context has uncommitted changes', async () => {
   await fs.writeFile(path.join(dirPath, 'agent/source.txt'), 'uncommitted');
@@ -174,7 +185,10 @@ it('stops before any image work when the config does not take the image referenc
   expect(await fs.exists(path.join(dirPath, '.cloudflare/output'))).toBe(false);
 }, 120_000);
 
-async function deploy(args: string[]): Promise<Awaited<ReturnType<typeof spawnAsync>>> {
+async function deploy(
+  args: string[],
+  env: Record<string, string> = {}
+): Promise<Awaited<ReturnType<typeof spawnAsync>>> {
   return spawnAsync('node', [cliPath, 'deploy', ...args], {
     cwd: dirPath,
     env: {
@@ -187,6 +201,7 @@ async function deploy(args: string[]): Promise<Awaited<ReturnType<typeof spawnAs
       NODE_EXTRA_CA_CERTS: path.join(certificateDirPath, 'cert.pem'),
       WB_ENV: 'staging',
       WB_TEST_LOG_DIR: path.join(dirPath, 'log'),
+      ...env,
     },
     timeout: 100_000,
   });
@@ -289,10 +304,14 @@ esac
     `#!/bin/sh
 # cf's build lists the tags of its previous builds, which tolerates a missing Docker.
 if [ "$1" != build ]; then exit 0; fi
-for context; do :; done
+secrets=
+for context; do
+  if [ "$previous" = --secret ]; then secrets="$context $VERDACCIO_TOKEN"; fi
+  previous=$context
+done
 untracked=false
 if [ -e "$context/untracked.txt" ]; then untracked=true; fi
-printf '{"source":"%s","untracked":%s}\\n' "$(cat "$context/source.txt")" "$untracked" >> "$WB_TEST_LOG_DIR/docker-builds"
+printf '{"source":"%s","untracked":%s,"secrets":"%s"}\\n' "$(cat "$context/source.txt")" "$untracked" "$secrets" >> "$WB_TEST_LOG_DIR/docker-builds"
 `,
     { mode: 0o755 }
   );

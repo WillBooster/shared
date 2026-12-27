@@ -311,6 +311,8 @@ async function buildAndPushImage(
         '-t',
         image,
         ...Object.entries(source.image.buildVars).flatMap(([name, value]) => ['--build-arg', `${name}=${value}`]),
+        // Named, never given by value: the command is printed, and build arguments stay in the image's history.
+        ...(project.env.VERDACCIO_TOKEN ? ['--secret', 'id=VERDACCIO_TOKEN,env=VERDACCIO_TOKEN'] : []),
         contextDir,
       ],
       project,
