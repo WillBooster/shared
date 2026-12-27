@@ -204,6 +204,8 @@ Options:
     && HOME=/run/install bun install --frozen-lockfile --ignore-scripts
   ```
 
+  `--ignore-scripts` keeps the scripts of dependencies from reading the token. A later step runs the scripts that the image needs, as a repeated `bun install` does not.
+
 ## Disk cleanup
 
 `wb gc` removes what is safe to lose and prints each removed path to stderr. `--dry-run` only lists them.
