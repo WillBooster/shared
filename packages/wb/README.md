@@ -191,7 +191,18 @@ Options:
   // A Container with one image: `image: process.env.WB_CONTAINER_IMAGE_<NAME> ? { reference: ... } : { dockerfile: ... }`, <NAME> from its `name`.
   ```
 
-  `wb deploy --containers-rollout=gradual|immediate` sets each variable to the digest-pinned reference of the image built from the build context's committed Git tree: it reuses the image an earlier deploy published to Cloudflare's managed registry for the same tree, Worker name, Dockerfile path, `buildVars`, and platform, and otherwise builds it from `git archive` with Docker and pushes it with `cf containers push` (when `VERDACCIO_TOKEN` is set, the build gets it as the BuildKit secret `VERDACCIO_TOKEN`, so that a `RUN --mount=type=secret,id=VERDACCIO_TOKEN,env=VERDACCIO_TOKEN,required=true` step can install private packages without leaving the token in the image); uncommitted changes to tracked files in a build context stop the deploy before any build. `--containers-rollout=none` sets placeholders instead, keeping the deployed Containers without building an image or accessing the registry; an omitted flag does the same for any config with a container image, so an image declared only by `{ reference }` also rolls out only with `gradual` or `immediate`. With `gradual` or `immediate`, `--dry-run` and `--build-only` print the image tag each context would use.
+  `wb deploy --containers-rollout=gradual|immediate` sets each variable to the digest-pinned reference of the image built from the build context's committed Git tree: it reuses the image an earlier deploy published to Cloudflare's managed registry for the same tree, Worker name, Dockerfile path, `buildVars`, and platform, and otherwise builds it from `git archive` with Docker and pushes it with `cf containers push`; uncommitted changes to tracked files in a build context stop the deploy before any build. `--containers-rollout=none` sets placeholders instead, keeping the deployed Containers without building an image or accessing the registry; an omitted flag does the same for any config with a container image, so an image declared only by `{ reference }` also rolls out only with `gradual` or `immediate`. With `gradual` or `immediate`, `--dry-run` and `--build-only` print the image tag each context would use.
+
+  When `VERDACCIO_TOKEN` is set, the build gets it as the BuildKit secret `VERDACCIO_TOKEN`. A step that installs private packages mounts it and writes the credential to a tmpfs, so that no layer holds the token:
+
+  ```dockerfile
+  RUN --mount=type=secret,id=VERDACCIO_TOKEN,env=VERDACCIO_TOKEN,required=true \
+    --mount=type=tmpfs,target=/run/install \
+    printf '%s\n' \
+      '@scope:registry=https://registry.example.com/' \
+      "//registry.example.com/:_authToken=$VERDACCIO_TOKEN" >/run/install/.npmrc \
+    && HOME=/run/install bun install --frozen-lockfile --ignore-scripts
+  ```
 
 ## Disk cleanup
 
