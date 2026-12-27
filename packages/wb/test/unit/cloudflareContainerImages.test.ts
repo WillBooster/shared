@@ -304,7 +304,7 @@ esac
     `#!/bin/sh
 # cf's build lists the tags of its previous builds, which tolerates a missing Docker.
 if [ "$1" != build ]; then exit 0; fi
-secrets=
+secrets= previous=
 for context; do
   if [ "$previous" = --secret ]; then secrets="$context $VERDACCIO_TOKEN"; fi
   previous=$context
