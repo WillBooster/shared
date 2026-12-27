@@ -193,6 +193,19 @@ Options:
 
   `wb deploy --containers-rollout=gradual|immediate` sets each variable to the digest-pinned reference of the image built from the build context's committed Git tree: it reuses the image an earlier deploy published to Cloudflare's managed registry for the same tree, Worker name, Dockerfile path, `buildVars`, and platform, and otherwise builds it from `git archive` with Docker and pushes it with `cf containers push`; uncommitted changes to tracked files in a build context stop the deploy before any build. `--containers-rollout=none` sets placeholders instead, keeping the deployed Containers without building an image or accessing the registry; an omitted flag does the same for any config with a container image, so an image declared only by `{ reference }` also rolls out only with `gradual` or `immediate`. With `gradual` or `immediate`, `--dry-run` and `--build-only` print the image tag each context would use.
 
+  When `VERDACCIO_TOKEN` is set, the build gets it as the BuildKit secret `VERDACCIO_TOKEN`. A step that installs private packages mounts it and names it in the credential, which Bun expands as it reads the file, so that neither a layer nor a shell trace holds the token:
+
+  ```dockerfile
+  RUN --mount=type=secret,id=VERDACCIO_TOKEN,env=VERDACCIO_TOKEN,required=true \
+    --mount=type=tmpfs,target=/run/install \
+    printf '%s\n' \
+      '@scope:registry=https://registry.example.com/' \
+      '//registry.example.com/:_authToken=${VERDACCIO_TOKEN}' >/run/install/.npmrc \
+    && HOME=/run/install bun install --frozen-lockfile --ignore-scripts
+  ```
+
+  `--ignore-scripts` keeps the scripts of dependencies from reading the token. A later step runs the scripts that the image needs, as a repeated `bun install` does not.
+
 ## Disk cleanup
 
 `wb gc` removes what is safe to lose and prints each removed path to stderr. `--dry-run` only lists them.

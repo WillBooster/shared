@@ -311,6 +311,7 @@ async function buildAndPushImage(
         '-t',
         image,
         ...Object.entries(source.image.buildVars).flatMap(([name, value]) => ['--build-arg', `${name}=${value}`]),
+        ...(project.env.VERDACCIO_TOKEN ? ['--secret', 'id=VERDACCIO_TOKEN,env=VERDACCIO_TOKEN'] : []),
         contextDir,
       ],
       project,
