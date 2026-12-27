@@ -305,10 +305,11 @@ esac
 # cf's build lists the tags of its previous builds, which tolerates a missing Docker.
 if [ "$1" != build ]; then exit 0; fi
 secrets= previous=
-for context; do
-  if [ "$previous" = --secret ]; then secrets="$context $VERDACCIO_TOKEN"; fi
-  previous=$context
+for arg; do
+  if [ "$previous" = --secret ]; then secrets="$arg $VERDACCIO_TOKEN"; fi
+  previous=$arg
 done
+context=$previous
 untracked=false
 if [ -e "$context/untracked.txt" ]; then untracked=true; fi
 printf '{"source":"%s","untracked":%s,"secrets":"%s"}\\n' "$(cat "$context/source.txt")" "$untracked" "$secrets" >> "$WB_TEST_LOG_DIR/docker-builds"
