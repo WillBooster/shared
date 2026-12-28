@@ -102,7 +102,7 @@ async function main(): Promise<void> {
     )
     .command(
       generateUserAgentConfigsCommand,
-      "Overwrite this user's agent instruction files (~/.codex/AGENTS.md, ~/.claude/CLAUDE.md, ~/.gemini/GEMINI.md) and status line scripts with the organization's fixed content and merge the organization's settings into ~/.codex/config.toml (or $CODEX_HOME/config.toml when set), ~/.claude/settings.json, ~/.gemini/antigravity-cli/settings.json, ~/.gemini/config/skills.json, and ~/.gemini/settings.json"
+      "Overwrite this user's agent instruction files (~/.codex/AGENTS.md, ~/.claude/CLAUDE.md, ~/.gemini/GEMINI.md) and status line scripts with the organization's fixed content and merge the organization's settings into ~/.codex/config.toml (or $CODEX_HOME/config.toml when set), ~/.claude/settings.json, ~/.gemini/antigravity-cli/settings.json, ~/.gemini/config/skills.json, and ~/.gemini/settings.json, and make non-interactive zsh pass unmatched globs through via ~/.zshenv"
     )
     .command(
       `${cargoUpdateCommand} <crate> <release>`,

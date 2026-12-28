@@ -187,6 +187,14 @@ test('leaves a settings file with a trailing comma to the developer', async () =
   expect(files['.gemini/settings.json']).toBe(original);
 });
 
+test("appends the glob setting to the developer's zsh environment once", async () => {
+  const original = 'export PATH="$HOME/personal/bin:$PATH"';
+  const { exitCode, files } = await generateUserAgentConfigs({ '.zshenv': original }, 2);
+
+  expect(exitCode).toBe(0);
+  expect(files['.zshenv']).toBe(`${original}\n[[ -o interactive ]] || setopt no_nomatch\n`);
+});
+
 // Bun fixes os.homedir() at process start, so the command must run in a subprocess to observe the
 // scratch HOME directory.
 async function generateUserAgentConfigs(
