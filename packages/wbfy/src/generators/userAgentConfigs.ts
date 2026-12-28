@@ -1,4 +1,4 @@
-import { link, mkdir, mkdtemp, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { appendFile, link, mkdir, mkdtemp, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -27,6 +27,10 @@ const codexConfigSchema = z.object({
 const claudeStatusLineScriptPath = path.join(os.homedir(), '.claude/statusline-command.sh');
 const antigravityStatusLineScriptPath = path.join(os.homedir(), '.gemini/antigravity-cli/statusline-command.sh');
 const sharedGlobalSkillsDirPath = path.join(os.homedir(), '.agents/skills');
+
+// Agents run commands in non-interactive zsh, which by default refuses to run a command with an unmatched glob, such
+// as `grep --include=*.ts`. Such shells do not read `.zshrc`, so the option must be set in `.zshenv`.
+const zshenvLine = '[[ -o interactive ]] || setopt no_nomatch';
 
 // This content is loaded into every agent session, so it is kept as short as it can be while
 // staying unambiguous: e.g., the excluded organizations are written as shell brace expansion, which
@@ -185,7 +189,8 @@ export async function generateUserAgentConfigs(): Promise<boolean> {
     );
     hasWrittenAll &&= hasMerged;
   }
-  return hasWrittenAll;
+  const hasConfiguredZshenv = await configureZshenv();
+  return hasWrittenAll && hasConfiguredZshenv;
 }
 
 async function configureCodexStatusLine(): Promise<boolean> {
@@ -274,6 +279,16 @@ async function saveCodexConfig(filePath: string, originalContent: string | undef
   } finally {
     await rm(dirPath, { recursive: true, force: true });
   }
+}
+
+async function configureZshenv(): Promise<boolean> {
+  const filePath = path.join(os.homedir(), '.zshenv');
+  if (!(await fsUtil.isConfinedWritablePath(filePath))) return false;
+  const content = (await fsUtil.readFileIfExists(filePath)) ?? '';
+  if (content.split('\n').includes(zshenvLine)) return true;
+  await appendFile(filePath, `${content && !content.endsWith('\n') ? '\n' : ''}${zshenvLine}\n`);
+  console.log(`Generated/Updated ${filePath}`);
+  return true;
 }
 
 async function readMacAcl(cwd: string, entry = 'config.toml'): Promise<string> {
