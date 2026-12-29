@@ -34,7 +34,7 @@ export const bunMinimumReleaseAgeExcludes = [
 
 export function hasCurrentBunReleaseAgeExcludes(config: PackageConfig): boolean {
   const filePath = path.resolve(config.dirPath, 'bunfig.toml');
-  if (!fs.existsSync(filePath)) return true;
+  if (!fs.existsSync(filePath)) return false;
   const excludes = parseBunfigToml(fs.readFileSync(filePath, 'utf8'))?.install?.minimumReleaseAgeExcludes;
   return excludes?.join('\n') === repositoryExcludes(config).join('\n');
 }
