@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import npa from 'npm-package-arg';
 import type { PackageJson } from 'type-fest';
 
 import { getWorkspacePackageJsonPaths, type WorkspaceRootLike } from './workspaceUtil.js';
@@ -21,15 +22,22 @@ export const privateRegistryScopeMapping = `@willbooster-private:registry=https:
  * `minimumReleaseAgeExcludes` mentions the scope even in repositories that do not depend on it.
  */
 export function repoResolvesPrivatePackages(config: WorkspaceRootLike): boolean {
-  return readWorkspaceManifests(config).some((manifest) => {
-    if (manifest.name?.startsWith(PRIVATE_SCOPE)) return true;
-    return [
-      manifest.dependencies,
-      manifest.devDependencies,
-      manifest.peerDependencies,
-      manifest.optionalDependencies,
-    ].some((dependencies) => Object.keys(dependencies ?? {}).some((name) => name.startsWith(PRIVATE_SCOPE)));
-  });
+  return privatePackageNames(config).length > 0;
+}
+
+export function privatePackageNames(config: WorkspaceRootLike): string[] {
+  return readWorkspaceManifests(config).flatMap((manifest) =>
+    [
+      manifest.name ?? '',
+      ...[manifest.dependencies, manifest.devDependencies, manifest.peerDependencies, manifest.optionalDependencies]
+        .flatMap((dependencies) => Object.entries(dependencies ?? {}))
+        .map(([name, spec]) => {
+          if (!spec?.startsWith('npm:')) return name;
+          const parsed = npa.resolve(name, spec);
+          return parsed.type === 'alias' ? (parsed.subSpec.name ?? '') : name;
+        }),
+    ].filter((name) => name.startsWith(PRIVATE_SCOPE))
+  );
 }
 
 /**

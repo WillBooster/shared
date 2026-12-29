@@ -33,6 +33,7 @@
     "@exercode/problem-utils-llm",
     "@openai/codex",
     "@reviewfixloop/manifests",
+    "@willbooster-private/*",
     "@willbooster-private/agent-core",
     "@willbooster-private/agentic-workflows",
     "@willbooster-private/ai-document",
