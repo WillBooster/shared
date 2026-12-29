@@ -7,9 +7,11 @@ import {
   bunMinimumReleaseAgeSeconds,
   extractRawTestSections,
   generateBunfigToml,
+  hasCurrentBunReleaseAgeExcludes,
   readBunGlobalStore,
   resolveBunGlobalStore,
   shouldUseBunGlobalStore,
+  updateBunReleaseAgeExcludes,
 } from '../../src/generators/bunfig.js';
 import { createConfig } from '../helpers/testConfig.js';
 
@@ -92,11 +94,23 @@ test('overwrites any existing minimumReleaseAge with the org default — the gat
   }
 });
 
-test('removes repository-specific minimumReleaseAgeExcludes entries — the list is org policy', async () => {
+test('keeps only policy exemptions and private names declared by the workspace', async () => {
   const tempDirPath = await fs.promises.realpath(fs.mkdtempSync(path.join(os.tmpdir(), 'wbfig-excludes-')));
   try {
-    // Entries outside bunMinimumReleaseAgeExcludes must disappear so every repository shares the
-    // same vetted list.
+    const packageJson = { workspaces: ['apps/*'] };
+    const config = createConfig({ dirPath: tempDirPath, packageJson });
+    const app = path.join(tempDirPath, 'apps', 'app');
+    fs.mkdirSync(app, { recursive: true });
+    fs.writeFileSync(path.join(tempDirPath, 'package.json'), JSON.stringify(packageJson));
+    fs.writeFileSync(
+      path.join(app, 'package.json'),
+      JSON.stringify({
+        dependencies: {
+          '@willbooster-private/new-package': '1.0.0',
+          '@willbooster-private-other/new-package': '1.0.0',
+        },
+      })
+    );
     fs.writeFileSync(
       path.join(tempDirPath, 'bunfig.toml'),
       `[install]
@@ -109,13 +123,21 @@ minimumReleaseAgeExcludes = [
 ]
 `
     );
-    await generateBunfigToml(createConfig({ dirPath: tempDirPath }), true);
+    await generateBunfigToml(config, true);
     const content = fs.readFileSync(path.join(tempDirPath, 'bunfig.toml'), 'utf8');
     expect(content).not.toContain('@next/eslint-plugin-next');
     expect(content).not.toContain('my-repo-specific-package');
     expect(content).not.toContain('---------- repository-specific entries');
-    // Managed entries stay, each exactly once.
-    expect(content.match(/^\s+"build-ts",$/gmu)).toHaveLength(1);
+    expect(content).toContain('"@willbooster-private/new-package"');
+    expect(content).not.toContain('@willbooster-private-other/');
+    expect(content).toContain('"build-ts"');
+    expect(hasCurrentBunReleaseAgeExcludes(config)).toBe(true);
+    fs.writeFileSync(path.join(app, 'package.json'), '{}');
+    expect(hasCurrentBunReleaseAgeExcludes(config)).toBe(false);
+    updateBunReleaseAgeExcludes(config);
+    expect(fs.readFileSync(path.join(tempDirPath, 'bunfig.toml'), 'utf8')).not.toContain(
+      '@willbooster-private/new-package'
+    );
   } finally {
     fs.rmSync(tempDirPath, { force: true, recursive: true });
   }

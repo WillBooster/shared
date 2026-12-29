@@ -203,22 +203,8 @@ async function willboosterifyPaths(paths: string[], skipDeps: boolean, force: bo
     // fixer writes, and reset on every iteration so a multi-path run never keeps the previous root.
     fsUtil.setRootDirPath(fs.existsSync(rootDirPath) ? rootDirPath : undefined);
 
-    // The badge records the build that generated the repository's configuration, so the same build
-    // would only rewrite what is already there. Skipping is a deliberate trade: the parts of a run
-    // that depend on state OUTSIDE the repository (GitHub settings, dependency updates, the fetched
-    // .gitignore) do get skipped too, which is what --force is for. The release-age exemptions are
-    // the exception: they expire by date, and restoring the gate must not wait for a new build. An
-    // over-limit AGENTS.md is checked again. willboosterifyRepository skips only when
-    // AGENTS.md is also current, because its sources (e.g., AGENTS_EXTRA.md) are edited between builds.
-    const appliedVersionLabel =
-      skippableVersionLabel &&
-      (await readAppliedWbfyVersionLabel(rootDirPath)) === skippableVersionLabel &&
-      hasCurrentBunReleaseAgeExcludes(rootDirPath) &&
-      (await readAgentsMdBytes(rootDirPath)) <= AGENTS_MD_MAX_BYTES
-        ? skippableVersionLabel
-        : undefined;
     resetCallerToolEnvironment();
-    if (!(await willboosterifyRepository(rootDirPath, skipDeps, appliedVersionLabel))) {
+    if (!(await willboosterifyRepository(rootDirPath, skipDeps, skippableVersionLabel))) {
       hasInvalidPackageConfig = true;
     }
   }
@@ -238,7 +224,7 @@ function resetCallerToolEnvironment(): void {
 async function willboosterifyRepository(
   rootDirPath: string,
   skipDeps: boolean,
-  appliedVersionLabel: string | undefined
+  skippableVersionLabel: string | undefined
 ): Promise<boolean> {
   logger.failedSteps.clear();
   const subDirPaths = await listSubPackageDirPaths(rootDirPath);
@@ -259,15 +245,15 @@ async function willboosterifyRepository(
     console.error(visibilityError);
     return false;
   }
-  if (appliedVersionLabel && (await isAgentsMdCurrent(rootConfig, allPackageConfigs))) {
-    console.info(`Skip ${rootDirPath}: wbfy ${appliedVersionLabel} is already applied. Pass --force to re-apply.`);
+  if (await canSkipRepository(rootConfig, allPackageConfigs, skippableVersionLabel)) {
+    console.info(`Skip ${rootDirPath}: wbfy ${skippableVersionLabel} is already applied. Pass --force to re-apply.`);
     return true;
   }
   // Before the first write, so that a failed or killed run is not skipped as already applied.
   await markWbfyBadgeIncomplete(rootDirPath);
   const unconvertedWorkerError = findUnconvertedWorkerError(rootConfig, allPackageConfigs);
   if (unconvertedWorkerError) {
-    allowCfToolchainInstallation(rootDirPath);
+    allowCfToolchainInstallation(rootConfig);
     console.error(unconvertedWorkerError);
     return false;
   }
@@ -340,7 +326,21 @@ async function willboosterifyRepository(
   return isBunLockUpToDate && agentsMdFitsLimit && (await recordAppliedVersion(rootConfig));
 }
 
-/** Returns false, leaving the badge incomplete, when a step of the run failed. */
+async function canSkipRepository(
+  root: PackageConfig,
+  configs: PackageConfig[],
+  version: string | undefined
+): Promise<boolean> {
+  // Exemptions and agent instructions can change between builds. Refresh external state with --force.
+  return Boolean(
+    version &&
+    (await readAppliedWbfyVersionLabel(root.dirPath)) === version &&
+    hasCurrentBunReleaseAgeExcludes(root) &&
+    (await readAgentsMdBytes(root.dirPath)) <= AGENTS_MD_MAX_BYTES &&
+    (await isAgentsMdCurrent(root, configs))
+  );
+}
+
 async function recordAppliedVersion(rootConfig: PackageConfig): Promise<boolean> {
   if (logger.failedSteps.size === 0) await generateReadme(rootConfig);
   if (logger.failedSteps.size === 0) return true;
@@ -354,9 +354,9 @@ async function recordAppliedVersion(rootConfig: PackageConfig): Promise<boolean>
  * The conversion to cf has to install its toolchain first, which the release-age gate blocks until
  * bunfig.toml carries the shared temporary excludes.
  */
-function allowCfToolchainInstallation(rootDirPath: string): void {
+function allowCfToolchainInstallation(rootConfig: PackageConfig): void {
   try {
-    updateBunReleaseAgeExcludes(rootDirPath);
+    updateBunReleaseAgeExcludes(rootConfig);
   } catch (error) {
     // The conversion guidance the caller prints matters more than this convenience.
     console.error(error);

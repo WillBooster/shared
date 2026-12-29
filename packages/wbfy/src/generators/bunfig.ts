@@ -9,6 +9,7 @@ import type { PackageConfig } from '../packageConfig.js';
 import { runWithConcurrencyLimit } from '../utils/concurrencyLimit.js';
 import { fsUtil } from '../utils/fsUtil.js';
 import { doesContainJava } from '../utils/packageCapabilities.js';
+import { privatePackageNames } from '../utils/privatePackages.js';
 
 interface BunfigToml {
   install?: {
@@ -31,39 +32,34 @@ export const bunMinimumReleaseAgeExcludes = [
     .map(([packageName]) => packageName),
 ];
 
-/**
- * Whether the repository's bunfig.toml lists today's exemptions. `temporaryExcludes` changes them by
- * date alone, so a repository already configured by the running wbfy build must not be skipped
- * once they differ, or an expired exemption would outlive its date.
- */
-export function hasCurrentBunReleaseAgeExcludes(rootDirPath: string): boolean {
-  const filePath = path.resolve(rootDirPath, 'bunfig.toml');
+export function hasCurrentBunReleaseAgeExcludes(config: PackageConfig): boolean {
+  const filePath = path.resolve(config.dirPath, 'bunfig.toml');
   if (!fs.existsSync(filePath)) return true;
   const excludes = parseBunfigToml(fs.readFileSync(filePath, 'utf8'))?.install?.minimumReleaseAgeExcludes;
-  return excludes?.join('\n') === bunMinimumReleaseAgeExcludes.join('\n');
+  return excludes?.join('\n') === repositoryExcludes(config).join('\n');
 }
 
 /**
  * Rewrites only the release-age excludes of an existing bunfig.toml, leaving every other setting
  * as it is: the files that depend on those settings are not regenerated in the same run.
  */
-export function updateBunReleaseAgeExcludes(rootDirPath: string): void {
-  const filePath = path.resolve(rootDirPath, 'bunfig.toml');
+export function updateBunReleaseAgeExcludes(config: PackageConfig): void {
+  const filePath = path.resolve(config.dirPath, 'bunfig.toml');
   // Without a bunfig.toml the repository has no gate of its own to lift.
   if (!fs.existsSync(filePath)) return;
   const content = fs.readFileSync(filePath, 'utf8');
   const install = parseBunfigToml(content)?.install;
-  const sharedExcludes = bunMinimumReleaseAgeExcludes.join('\n');
-  // Neither key (the global policy alone applies), or already the shared list. A list without a
+  const excludes = repositoryExcludes(config);
+  // Neither key (the global policy alone applies), or already the expected list. A list without a
   // local gate still counts: Bun applies it to the global one.
   if (
     (install?.minimumReleaseAge === undefined && install?.minimumReleaseAgeExcludes === undefined) ||
-    install.minimumReleaseAgeExcludes?.join('\n') === sharedExcludes
+    install.minimumReleaseAgeExcludes?.join('\n') === excludes.join('\n')
   ) {
     return;
   }
   const document = parseDocument(content);
-  document.setIn(['install', 'minimumReleaseAgeExcludes'], bunMinimumReleaseAgeExcludes);
+  document.setIn(['install', 'minimumReleaseAgeExcludes'], excludes);
   const newContent = document.toString();
   // Written in place, not renamed over: a replacement file would drop the original's mode, ACL,
   // and links. This run changes nothing else, so an interrupted write must not cost the repository
@@ -124,9 +120,20 @@ export async function generateBunfigToml(
         ? existingIgnoreLines
         : migrateOxfmtIgnoreLines(config.dirPath, managedIgnorePatterns)
     ).filter((line) => !managedIgnorePatterns.some((pattern) => line === `"${pattern}",`));
-    const content = newContent(existingContent, useGlobalStore, managedIgnorePatterns, projectIgnoreLines);
+    const content = newContent(
+      existingContent,
+      useGlobalStore,
+      managedIgnorePatterns,
+      projectIgnoreLines,
+      repositoryExcludes(config)
+    );
     await runWithConcurrencyLimit(() => fsUtil.generateFile(filePath, content));
   });
+}
+
+function repositoryExcludes(config: PackageConfig): string[] {
+  // Bun 1.5.0 needs exact names even when npm and Yarn accept the scope glob.
+  return [...new Set([...bunMinimumReleaseAgeExcludes, ...privatePackageNames(config).toSorted()])];
 }
 
 const fmtIgnorePatterns = [
@@ -181,13 +188,10 @@ const newContent = (
   existingContent: string | undefined,
   useGlobalStore: boolean,
   managedIgnorePatterns: string[],
-  projectIgnoreLines: string[]
+  projectIgnoreLines: string[],
+  excludes: string[]
 ): string => {
   const bunfigToml = parseBunfigToml(existingContent);
-  // minimumReleaseAge and minimumReleaseAgeExcludes are org policy, never repository policy: both
-  // are rewritten to configs/releaseAgeGate.json's values on every run, so a hand-edited (weakened)
-  // gate cannot survive regeneration. Dropping repository-specific exclude entries is fail-safe — an
-  // uncovered package becomes age-gated and surfaces at install time instead of weakening the gate.
   // Turbopack rejects global-store symlinks because they resolve outside its filesystem root.
   // Keeping Next.js installs project-local avoids widening that root to $HOME (or `/` in Docker),
   // which would expand development filesystem watching and bypass the boundary's cache benefits.
@@ -210,7 +214,7 @@ linker = "isolated"
 publicHoistPattern = ["tsx"]
 minimumReleaseAge = ${bunMinimumReleaseAgeSeconds}
 minimumReleaseAgeExcludes = [
-${bunMinimumReleaseAgeExcludes.map((packageName) => `  "${packageName}",`).join('\n')}
+${excludes.map((packageName) => `  ${JSON.stringify(packageName)},`).join('\n')}
 ]
 
 [fmt]

@@ -21,15 +21,19 @@ export const privateRegistryScopeMapping = `@willbooster-private:registry=https:
  * `minimumReleaseAgeExcludes` mentions the scope even in repositories that do not depend on it.
  */
 export function repoResolvesPrivatePackages(config: WorkspaceRootLike): boolean {
-  return readWorkspaceManifests(config).some((manifest) => {
-    if (manifest.name?.startsWith(PRIVATE_SCOPE)) return true;
-    return [
-      manifest.dependencies,
-      manifest.devDependencies,
-      manifest.peerDependencies,
-      manifest.optionalDependencies,
-    ].some((dependencies) => Object.keys(dependencies ?? {}).some((name) => name.startsWith(PRIVATE_SCOPE)));
-  });
+  return privatePackageNames(config).length > 0;
+}
+
+export function privatePackageNames(config: WorkspaceRootLike): string[] {
+  return readWorkspaceManifests(config).flatMap((manifest) =>
+    [
+      manifest.name ?? '',
+      ...Object.keys(manifest.dependencies ?? {}),
+      ...Object.keys(manifest.devDependencies ?? {}),
+      ...Object.keys(manifest.peerDependencies ?? {}),
+      ...Object.keys(manifest.optionalDependencies ?? {}),
+    ].filter((name) => name.startsWith(PRIVATE_SCOPE))
+  );
 }
 
 /**
