@@ -133,7 +133,7 @@ export async function generateBunfigToml(
 
 function repositoryExcludes(config: PackageConfig): string[] {
   // Bun 1.5.0 needs exact names even when npm and Yarn accept the scope glob.
-  return [...new Set([...bunMinimumReleaseAgeExcludes, ...privatePackageNames(config).toSorted()])];
+  return [...new Set([...bunMinimumReleaseAgeExcludes, ...privatePackageNames(config)])].toSorted();
 }
 
 const fmtIgnorePatterns = [

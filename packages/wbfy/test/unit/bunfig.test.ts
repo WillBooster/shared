@@ -109,6 +109,10 @@ test('keeps only policy exemptions and private names declared by the workspace',
           '@willbooster-private/new-package': '1.0.0',
           '@willbooster-private-other/new-package': '1.0.0',
         },
+        optionalDependencies: {
+          alias: 'npm:@willbooster-private/optional@1.0.0',
+          '@willbooster-private/public-alias': 'npm:public-target@1.0.0',
+        },
       })
     );
     fs.writeFileSync(
@@ -129,6 +133,9 @@ minimumReleaseAgeExcludes = [
     expect(content).not.toContain('my-repo-specific-package');
     expect(content).not.toContain('---------- repository-specific entries');
     expect(content).toContain('"@willbooster-private/new-package"');
+    expect(content).toContain('"@willbooster-private/optional"');
+    expect(content).not.toContain('public-alias');
+    expect(content).not.toContain('public-target');
     expect(content).not.toContain('@willbooster-private-other/');
     expect(content).toContain('"build-ts"');
     expect(hasCurrentBunReleaseAgeExcludes(config)).toBe(true);

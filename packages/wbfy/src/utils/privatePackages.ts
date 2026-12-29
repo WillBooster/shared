@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import npa from 'npm-package-arg';
 import type { PackageJson } from 'type-fest';
 
 import { getWorkspacePackageJsonPaths, type WorkspaceRootLike } from './workspaceUtil.js';
@@ -28,10 +29,13 @@ export function privatePackageNames(config: WorkspaceRootLike): string[] {
   return readWorkspaceManifests(config).flatMap((manifest) =>
     [
       manifest.name ?? '',
-      ...Object.keys(manifest.dependencies ?? {}),
-      ...Object.keys(manifest.devDependencies ?? {}),
-      ...Object.keys(manifest.peerDependencies ?? {}),
-      ...Object.keys(manifest.optionalDependencies ?? {}),
+      ...[manifest.dependencies, manifest.devDependencies, manifest.peerDependencies, manifest.optionalDependencies]
+        .flatMap((dependencies) => Object.entries(dependencies ?? {}))
+        .map(([name, spec]) => {
+          if (!spec?.startsWith('npm:')) return name;
+          const parsed = npa.resolve(name, spec);
+          return parsed.type === 'alias' ? (parsed.subSpec.name ?? '') : name;
+        }),
     ].filter((name) => name.startsWith(PRIVATE_SCOPE))
   );
 }
