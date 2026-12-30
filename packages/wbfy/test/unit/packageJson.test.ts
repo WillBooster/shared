@@ -667,6 +667,38 @@ test('declares the semantic-release plugins listed in .releaserc.json', async ()
   }
 });
 
+// The npm CLI that @semantic-release/npm depends on bundles a vulnerable tar.
+test.each([
+  ['that publishes', ['@semantic-release/npm'], true],
+  ['that publishes nothing', ['@semantic-release/github'], false],
+])('keeps the npm CLI out of the lockfile of a semantic-release repository %s', async (_case, plugins, declares) => {
+  const dirPath = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'wbfy-npm-plugin-')));
+  try {
+    const packageJsonPath = path.join(dirPath, 'package.json');
+    await fs.writeFile(
+      packageJsonPath,
+      JSON.stringify({
+        name: 'released-lib',
+        devDependencies: { '@willbooster/wb': '25.0.0', 'semantic-release': '26.0.3' },
+        overrides: { undici: '8.14.1' },
+      })
+    );
+    await fs.writeFile(path.join(dirPath, '.releaserc.json'), JSON.stringify({ branches: ['main'], plugins }));
+    const config = await getPackageConfig(dirPath, { isRoot: true });
+    if (!config) throw new Error('Expected a package config');
+
+    await generatePackageJson(config, config, false);
+
+    const { devDependencies, overrides } = JSON.parse(await fs.readFile(packageJsonPath, 'utf8')) as PackageJson;
+    const alias = `npm:@willbooster/wb@${devDependencies?.['@willbooster/wb']}`;
+    expect(overrides).toEqual({ '@semantic-release/npm': alias, undici: '8.14.1' });
+    expect(devDependencies?.['@semantic-release/npm']).toBe(declares ? alias : undefined);
+    expect(await fs.readFile(path.join(dirPath, 'bun.lock'), 'utf8')).not.toContain('"npm@');
+  } finally {
+    await fs.rm(dirPath, { force: true, recursive: true });
+  }
+});
+
 // @semantic-release/npm silently skips private packages, so forcing `private: true` on a
 // publishing monorepo root (e.g. WillBoosterLab/llm-proxy) would stop releases without any error.
 test('does not force private on a monorepo root released via @semantic-release/npm', async () => {

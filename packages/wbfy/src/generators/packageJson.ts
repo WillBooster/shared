@@ -41,6 +41,7 @@ const typescriptDependency = 'typescript';
 const babelReactCompilerDependency = 'babel-plugin-react-compiler';
 const wbDependency = '@willbooster/wb';
 const buildTsDependency = 'build-ts';
+const npmReleasePluginDependency = '@semantic-release/npm';
 const lefthookDependency = 'lefthook';
 const managedDependencyNames = new Set([
   wbDependency,
@@ -110,6 +111,9 @@ async function core(
     dependencyUpdates,
     skipAddingDeps || !config.doesContainPackageJson
   );
+  if (config.isRoot && config.depending.semanticRelease) {
+    await replaceNpmReleasePlugin(config, rootConfig, jsonObj);
+  }
   removeEmptyDependencySections(jsonObj);
 
   delete jsonObj.packageManager;
@@ -392,13 +396,50 @@ function applySemanticReleaseConventions(
   // Bun's isolated linker or from a bunx/npx cache.
   for (const dependency of [
     ...(scriptInstallsSemanticRelease ? [] : ['semantic-release']),
-    ...config.release.plugins.filter(isSemanticReleasePluginPackage),
+    // replaceNpmReleasePlugin declares the npm plugin.
+    ...config.release.plugins.filter(
+      (plugin) => isSemanticReleasePluginPackage(plugin) && plugin !== npmReleasePluginDependency
+    ),
   ]) {
     if (!jsonObj.devDependencies[dependency] && !jsonObj.dependencies[dependency]) {
       devDependencies.push(dependency);
     }
   }
   jsonObj.version = '0.0.0-semantically-released';
+}
+
+/**
+ * semantic-release depends on @semantic-release/npm even where nothing is published, and the npm CLI that it depends on
+ * bundles a vulnerable tar, which no override of tar reaches. wb's main export replaces the plugin; the version equals
+ * that of the repository's own wb, so that the lockfile gains no second wb.
+ */
+async function replaceNpmReleasePlugin(
+  config: PackageConfig,
+  rootConfig: PackageConfig,
+  jsonObj: WritablePackageJson
+): Promise<void> {
+  const wbSpecifier = jsonObj.dependencies[wbDependency] ?? jsonObj.devDependencies[wbDependency];
+  // `bun add` later raises an older pin to the managed version and keeps a newer one.
+  const [wbVersion] = [await getManagedDependencyVersion(config, rootConfig, wbDependency), wbSpecifier]
+    .filter((version) => version !== undefined && semver.valid(version) !== null)
+    .toSorted((a, b) => semver.rcompare(a!, b!));
+  if (!wbVersion) {
+    logger.failedSteps.add(`replace ${npmReleasePluginDependency} in ${config.dirPath}`);
+    return;
+  }
+
+  const alias = `npm:${wbDependency}@${wbVersion}`;
+  jsonObj.overrides = { ...jsonObj.overrides, [npmReleasePluginDependency]: alias };
+  if (wbSpecifier?.startsWith('workspace:')) {
+    // A direct dependency would link the `wb` command of the published wb over that of the workspace. The release
+    // finds the plugin anyway, since it runs with hoisted node_modules.
+    delete jsonObj.devDependencies[npmReleasePluginDependency];
+  } else if (
+    config.release.plugins.includes(npmReleasePluginDependency) ||
+    jsonObj.devDependencies[npmReleasePluginDependency]
+  ) {
+    jsonObj.devDependencies[npmReleasePluginDependency] = alias;
+  }
 }
 
 function applyPlaywrightConventions(
