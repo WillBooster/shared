@@ -7,7 +7,13 @@ import { logger } from '../logger.js';
 import type { PackageConfig } from '../packageConfig.js';
 import { runWithConcurrencyLimit } from '../utils/concurrencyLimit.js';
 import { fsUtil } from '../utils/fsUtil.js';
-import { applyTextEdits, findProperty, insertPropertiesEdit, removePropertyEdit } from '../utils/objectLiteralEdit.js';
+import {
+  applyTextEdits,
+  findProperty,
+  insertPropertiesEdit,
+  removePropertyEdit,
+  type TextEdit,
+} from '../utils/objectLiteralEdit.js';
 import { parseSourceFile } from '../utils/typescriptApi.js';
 
 // Settings every WillBooster Next.js project should carry. `name` is the top-level
@@ -65,19 +71,26 @@ export async function fixNextConfigJson(config: PackageConfig): Promise<void> {
     ];
     // Blitz is pinned to Next.js 15, where the React compiler is experimental.
     // Emitting the Next.js 16 top-level option leaves the compiler disabled.
-    if (needsBlitzCompiler && experimental) {
-      if (!ast.isPropertyAssignment(experimental) || !ast.isObjectLiteralExpression(experimental.initializer)) {
-        throw new Error('Blitz next.config experimental must be an object literal');
-      }
-      if (!findProperty(experimental.initializer, 'reactCompiler', source)) {
-        edits.push(insertPropertiesEdit(source, experimental.initializer, [compilerText]));
-      }
-    }
+    const compilerEdit = needsBlitzCompiler ? getBlitzCompilerEdit(source, experimental, compilerText) : undefined;
+    if (compilerEdit) edits.push(compilerEdit);
     if (edits.length === 0) return;
 
     const newContent = applyTextEdits(source.text, edits);
     await runWithConcurrencyLimit(() => fsUtil.generateFile(filePath, newContent));
   });
+}
+
+function getBlitzCompilerEdit(
+  source: ast.SourceFile,
+  experimental: ast.ObjectLiteralElementLike | undefined,
+  compilerText: string
+): TextEdit | undefined {
+  if (!experimental) return undefined;
+  if (!ast.isPropertyAssignment(experimental) || !ast.isObjectLiteralExpression(experimental.initializer)) {
+    throw new Error('Blitz next.config experimental must be an object literal');
+  }
+  if (findProperty(experimental.initializer, 'reactCompiler', source)) return undefined;
+  return insertPropertiesEdit(source, experimental.initializer, [compilerText]);
 }
 
 async function getNextConfigObjectLiteral(
