@@ -28,7 +28,7 @@
     "registry": "https://registry.npmjs.org/"
   },
   "scripts": {
-    "build": "bun run start buildIfNeeded --command 'bun ../../scripts/buildAppWithNotices.ts --input src/index.ts --input src/npmReleasePlugin.ts --input src/releasePlugin.ts --input src/gc.ts --input src/expandEnv.ts'",
+    "build": "bun run start buildIfNeeded --command 'bun ../../scripts/buildAppWithNotices.ts --input src/index.ts --input src/npmReleasePlugin.ts --input src/releasePlugin.ts --input src/gc.ts --input src/expandEnv.ts' --output dist dist/THIRD-PARTY-NOTICES.txt",
     "cleanup": "bun wb lint --fix --format",
     "format": "bun wb lint --format",
     "lint": "bun wb lint",

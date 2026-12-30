@@ -35,6 +35,7 @@ const positionals = {
     type: 'string',
     required: true,
     variadic: true,
+    secret: true,
   },
 } as const;
 

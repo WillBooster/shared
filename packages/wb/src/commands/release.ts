@@ -38,7 +38,9 @@ export const releaseCommand = defineCommand({
     'When semantic-release fails after pushing the version tag and the run can establish that nothing was published, delete the tag and its note and print how to release the version again; otherwise keep the tag and print the manual recovery. ' +
     `With the ${releasePluginName} semantic-release plugin, first complete a release that a failed run left pending.`,
   options: sharedOptions,
-  positionals: { args: { type: 'string', variadic: true, description: 'Arguments for semantic-release' } },
+  positionals: {
+    args: { type: 'string', variadic: true, secret: true, description: 'Arguments for semantic-release' },
+  },
   async run(argv) {
     await release(argv);
   },

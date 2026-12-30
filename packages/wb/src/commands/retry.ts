@@ -19,6 +19,7 @@ const positionals = {
     description: 'A command to retry with its arguments',
     type: 'string',
     variadic: true,
+    secret: true,
   },
 } as const;
 

@@ -144,8 +144,13 @@ const generateCommand = defineCommand({
   options: sharedOptions,
   async run(argv, context) {
     const allProjects = await findDatabaseOrmProjects(argv);
-    const forwardedOptions = buildForwardedOptions(context);
+    // wb gives `--no-hints` to every `prisma generate` by itself.
+    const prismaContext = {
+      rest: context.rest.filter((word) => word !== '--no-hints'),
+      unknown: context.unknown.filter((word) => word !== '--no-hints'),
+    };
     for (const { orm, project } of prepareForRunningDatabaseOrmCommand('db generate', allProjects)) {
+      const forwardedOptions = buildForwardedOptions(orm === 'prisma' ? prismaContext : context);
       await runWithSpawn(getDatabaseOrmScripts(orm).generate(project, forwardedOptions), project, argv);
     }
   },
@@ -354,7 +359,7 @@ export const prismaCommand = defineCommand({
   unknownOptions: 'separate',
   options: sharedOptions,
   positionals: {
-    args: { type: 'string', required: true, variadic: true, description: 'Command for the detected ORM' },
+    args: { type: 'string', required: true, variadic: true, secret: true, description: 'Command for the detected ORM' },
   },
   commands: [
     cleanUpLitestreamCommand,

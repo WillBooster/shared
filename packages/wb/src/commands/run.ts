@@ -17,7 +17,9 @@ export const runCommand = defineCommand({
   // An unknown option before the script belongs to the runtime (e.g. `wb run --watch script.ts`).
   unknownOptions: 'positional',
   optionsFirst: true,
-  positionals: { args: { type: 'string', variadic: true, description: 'Script to run with its arguments' } },
+  positionals: {
+    args: { type: 'string', variadic: true, secret: true, description: 'Script to run with its arguments' },
+  },
   async run(argv) {
     const { args } = argv;
     if (args.length === 0) {

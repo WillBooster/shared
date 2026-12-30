@@ -28,6 +28,7 @@ export const startCommand = defineCommand({
     args: {
       type: 'string',
       variadic: true,
+      secret: true,
       named: true,
       alias: 'a',
       description: 'Arguments for the underlying app command',

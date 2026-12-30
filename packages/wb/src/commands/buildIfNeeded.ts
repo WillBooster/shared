@@ -18,6 +18,7 @@ const options = {
     description: 'A build command (default: yarn|bun build)',
     type: 'string',
     alias: 'c',
+    secret: true,
   },
   output: {
     description:

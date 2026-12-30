@@ -24,7 +24,9 @@ export const dotenvCommand = defineCommand({
   description: 'Load environment variables from fnox and run a command.',
   options: sharedOptions,
   optionsFirst: true,
-  positionals: { args: { type: 'string', variadic: true, description: 'Command to run with its arguments' } },
+  positionals: {
+    args: { type: 'string', variadic: true, secret: true, description: 'Command to run with its arguments' },
+  },
   async run(argv) {
     await runCommandWithEnvironment(argv.args, 'wb dotenv -- <command> [args...]');
   },
