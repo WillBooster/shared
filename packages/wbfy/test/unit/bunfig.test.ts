@@ -1,8 +1,9 @@
-import { expect, test } from 'bun:test';
+import { afterEach, expect, mock, spyOn, test } from 'bun:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { updateReleaseAgeExcludes } from '../../src/commands/updateReleaseAgeExcludes.js';
 import {
   bunMinimumReleaseAgeSeconds,
   extractRawTestSections,
@@ -14,6 +15,10 @@ import {
   updateBunReleaseAgeExcludes,
 } from '../../src/generators/bunfig.js';
 import { createConfig } from '../helpers/testConfig.js';
+
+afterEach(() => {
+  mock.restore();
+});
 
 test('preserves [test] sections with their comments and drops other sections', () => {
   const existingContent = `env = false
@@ -94,7 +99,8 @@ test('overwrites any existing minimumReleaseAge with the org default — the gat
   }
 });
 
-test('keeps only policy exemptions and private names declared by the workspace', async () => {
+test('keeps only policy exemptions and in-house names', async () => {
+  mockRegistry({ 'in-house-tool': ['exkazuu'], 'my-repo-specific-package': ['exkazuu', 'someone'] });
   const tempDirPath = await fs.promises.realpath(fs.mkdtempSync(path.join(os.tmpdir(), 'wbfig-excludes-')));
   try {
     const packageJson = { workspaces: ['apps/*'] };
@@ -124,8 +130,15 @@ minimumReleaseAgeExcludes = [
     "build-ts",
     # ---------- repository-specific entries ----------
     "my-repo-specific-package",
+    "in-house-tool",
+    "unreachable-tool",
+    "build-ts@1.0.0",
 ]
 `
+    );
+    fs.writeFileSync(
+      path.join(tempDirPath, 'bun.lock'),
+      `{ "packages": { "alias": ["@willbooster/transitive@1.0.0", "", {}, ""], "zod": ["zod@4.0.0", "", {}, ""], } }`
     );
     await generateBunfigToml(config, true);
     const content = fs.readFileSync(path.join(tempDirPath, 'bunfig.toml'), 'utf8');
@@ -138,13 +151,85 @@ minimumReleaseAgeExcludes = [
     expect(content).not.toContain('public-target');
     expect(content).not.toContain('@willbooster-private-other/');
     expect(content).toContain('"build-ts"');
-    expect(hasCurrentBunReleaseAgeExcludes(config)).toBe(true);
-    fs.writeFileSync(path.join(app, 'package.json'), '{}');
-    expect(hasCurrentBunReleaseAgeExcludes(config)).toBe(false);
-    updateBunReleaseAgeExcludes(config);
-    expect(fs.readFileSync(path.join(tempDirPath, 'bunfig.toml'), 'utf8')).not.toContain(
-      '@willbooster-private/new-package'
+    expect(content).toContain('"in-house-tool"');
+    expect(content).toContain('"@willbooster/transitive"');
+    expect(content).not.toContain('unreachable-tool');
+    expect(content).not.toContain('build-ts@');
+    expect(content).not.toContain('"zod"');
+    expect(await hasCurrentBunReleaseAgeExcludes(config)).toBe(true);
+    fs.writeFileSync(
+      path.join(app, 'package.json'),
+      JSON.stringify({ dependencies: { '@willbooster-private/another-package': '1.0.0' } })
     );
+    expect(await hasCurrentBunReleaseAgeExcludes(config)).toBe(false);
+    await updateBunReleaseAgeExcludes(config);
+    expect(fs.readFileSync(path.join(tempDirPath, 'bunfig.toml'), 'utf8')).toContain(
+      '"@willbooster-private/another-package"'
+    );
+  } finally {
+    fs.rmSync(tempDirPath, { force: true, recursive: true });
+  }
+});
+
+test('the refresh command adds only in-house packages, and later runs keep them', async () => {
+  const requestedUrls = mockRegistry({ 'refreshed-tool': ['exkazuu'], zod: ['colinhacks'] });
+  const log = spyOn(console, 'log').mockImplementation(() => {});
+  const info = spyOn(console, 'info').mockImplementation(() => {});
+  const tempDirPath = await fs.promises.realpath(fs.mkdtempSync(path.join(os.tmpdir(), 'wbfy-refresh-')));
+  try {
+    const filePath = path.join(tempDirPath, 'bunfig.toml');
+    fs.writeFileSync(path.join(tempDirPath, 'package.json'), '{}');
+    const before = `[install]
+minimumReleaseAge = 604800
+minimumReleaseAgeExcludes = [
+  "build-ts",
+]
+
+[fmt]
+singleQuote = false # kept
+`;
+    fs.writeFileSync(filePath, before);
+    await updateReleaseAgeExcludes(tempDirPath, [
+      '@willbooster/brand-new',
+      'refreshed-tool',
+      'zod',
+      'unreachable-refreshed-tool',
+    ]);
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(info).not.toHaveBeenCalled();
+    expect(JSON.parse(log.mock.lastCall?.[0] as string)).toEqual({
+      inHouse: ['@willbooster/brand-new', 'refreshed-tool'],
+      thirdParty: ['zod', 'unreachable-refreshed-tool'],
+    });
+    expect(new Set(requestedUrls.map((url) => new URL(url).pathname))).toEqual(
+      new Set(['/refreshed-tool', '/zod', '/unreachable-refreshed-tool'])
+    );
+    const content = fs.readFileSync(filePath, 'utf8');
+    expect(content.replace(/(?:  "[^"]+",\n)+/, '  "build-ts",\n')).toBe(before);
+    const config = createConfig({ dirPath: tempDirPath, packageJson: {} });
+    expect(await hasCurrentBunReleaseAgeExcludes(config)).toBe(true);
+    await generateBunfigToml(config, true);
+    const excludes = (Bun.TOML.parse(fs.readFileSync(filePath, 'utf8')) as BunfigExcludes).install
+      .minimumReleaseAgeExcludes;
+    expect(excludes).toEqual(expect.arrayContaining(['@willbooster/brand-new', 'refreshed-tool', '@openai/codex']));
+    expect(excludes).not.toContain('zod');
+    expect(excludes).not.toContain('unreachable-refreshed-tool');
+  } finally {
+    fs.rmSync(tempDirPath, { force: true, recursive: true });
+  }
+});
+
+test('the refresh command fails without a writable gate in the repository', async () => {
+  const tempDirPath = await fs.promises.realpath(fs.mkdtempSync(path.join(os.tmpdir(), 'wbfy-refresh-')));
+  try {
+    fs.writeFileSync(path.join(tempDirPath, 'package.json'), '{}');
+    fs.writeFileSync(path.join(tempDirPath, 'bunfig.toml'), '[install]\nexact = true\n');
+    await expect(updateReleaseAgeExcludes(tempDirPath, ['@willbooster/brand-new'])).rejects.toThrow(
+      'no release-age gate'
+    );
+    fs.renameSync(path.join(tempDirPath, 'bunfig.toml'), path.join(tempDirPath, 'shared.toml'));
+    fs.symlinkSync('shared.toml', path.join(tempDirPath, 'bunfig.toml'));
+    await expect(updateReleaseAgeExcludes(tempDirPath, ['@willbooster/brand-new'])).rejects.toThrow('is a symlink');
   } finally {
     fs.rmSync(tempDirPath, { force: true, recursive: true });
   }
@@ -231,3 +316,21 @@ ignorePatterns = [
     fs.rmSync(tempDirPath, { force: true, recursive: true });
   }
 });
+
+interface BunfigExcludes {
+  install: { minimumReleaseAgeExcludes: string[] };
+}
+
+/** Packages other than those of `maintainers` fail their lookup. */
+function mockRegistry(maintainers: Record<string, string[]>): string[] {
+  const requestedUrls: string[] = [];
+  spyOn(console, 'warn').mockImplementation(() => {});
+  spyOn(globalThis, 'fetch').mockImplementation((async (url: string) => {
+    requestedUrls.push(url);
+    const names = maintainers[decodeURIComponent(new URL(url).pathname.slice(1))];
+    return names
+      ? Response.json({ maintainers: names.map((name) => ({ name })) })
+      : new Response('unavailable', { status: 503 });
+  }) as unknown as typeof fetch);
+  return requestedUrls;
+}

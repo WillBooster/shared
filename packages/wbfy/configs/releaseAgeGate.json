@@ -47,6 +47,7 @@
     "@willbooster-private/rubitasu",
     "@willbooster-private/slidev-theme-willbooster",
     "@willbooster-private/wb-agent",
+    "@willbooster/*",
     "@willbooster/babel-configs",
     "@willbooster/biome-config",
     "@willbooster/csv",
