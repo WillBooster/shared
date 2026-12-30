@@ -115,8 +115,8 @@ describe.each(['node', 'bun'])('%s: bin/index.js dotenv fast path', (runtime) =>
       );
     const selected = await run('--cascade-env=staging', { FNOX_PROFILE: 'development' });
     expect(selected.stdout, selected.stderr).toBe('staging staging staging\n');
-    const byNodeEnv = await run('--cascade-node-env', { FNOX_PROFILE: 'development', NODE_ENV: 'staging' });
-    expect(byNodeEnv.stdout, byNodeEnv.stderr).toBe('staging staging staging\n');
+    const byNodeEnv = await run('--cascade-node-env', { FNOX_PROFILE: 'staging', NODE_ENV: 'development' });
+    expect(byNodeEnv.stdout, byNodeEnv.stderr).toBe('development development development\n');
     const base = await run('--no-auto-cascade-env', { FNOX_PROFILE: 'staging' });
     expect(base.stdout, base.stderr).toBe('base  \n');
     const conflicting = await run('--cascade-env=staging', { WB_ENV: 'production' });
