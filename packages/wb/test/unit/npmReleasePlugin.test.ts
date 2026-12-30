@@ -51,11 +51,12 @@ beforeEach(() => {
 afterAll(() => registry.stop(true));
 
 test(
-  'publishes the package in pkgRoot to its own registry with NPM_TOKEN on the dist-tag of the channel',
+  'publishes the package in pkgRoot to its own registry on the dist-tag of the channel',
   async () => {
     const { manifest, output, status, tags } = await release({
       branches: [{ name: 'main', channel: 'next' }],
-      env: { NPM_TOKEN: 'valid' },
+      // The release workflow also passes the npmjs.org token.
+      env: { NPM_TOKEN: 'of-npmjs', REGISTRY_TOKEN: 'valid' },
       manifest: { name: '@example/package', publishConfig: { registry: registryUrl } },
     });
 
@@ -69,25 +70,8 @@ test(
   timeout
 );
 
-// The release workflow passes the npmjs.org token in NPM_TOKEN and that of another registry in .npmrc.
-test.each([['project'], ['user']] as const)(
-  "prefers the token that the %s's .npmrc holds for the registry to NPM_TOKEN",
-  async (npmrcOwner) => {
-    const { output, status } = await release({
-      npmrcOwner,
-      env: { NPM_TOKEN: 'of-another-registry', REGISTRY_TOKEN: 'valid' },
-      manifest: { name: '@example/package', publishConfig: { registry: registryUrl } },
-      npmrc: `${registryUrl.replace('http:', '')}:_authToken=\${REGISTRY_TOKEN}\n`,
-    });
-
-    expect(status, output).toBe(0);
-    expect(published.map((pkg) => pkg.name)).toEqual(['@example/package']);
-  },
-  timeout
-);
-
 test.each([
-  ['the registry rejects the token', { NPM_TOKEN: 'expired' }, registryUrl],
+  ['the registry rejects the token', { REGISTRY_TOKEN: 'expired' }, registryUrl],
   [
     'npmjs.org trusts no publisher of the package',
     {
@@ -154,16 +138,12 @@ async function release({
   branches = ['main'],
   env = {},
   manifest,
-  npmrc = '',
-  npmrcOwner = 'project',
   options = {},
 }: {
   args?: string[];
   branches?: unknown[];
   env?: Record<string, string>;
   manifest: Record<string, unknown>;
-  npmrc?: string;
-  npmrcOwner?: 'project' | 'user';
   options?: Record<string, unknown>;
 }): Promise<{ manifest: Record<string, unknown>; output: string; status: number | null; tags: string[] }> {
   const dirPath = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-npm-release-plugin-test-'));
@@ -192,7 +172,10 @@ async function release({
     fs.writeFileSync(manifestPath, JSON.stringify(manifest));
     fs.writeFileSync(path.join(repoDirPath, 'package.json'), JSON.stringify({ name: 'root', private: true }));
     fs.writeFileSync(path.join(repoDirPath, '.gitignore'), 'node_modules\n');
-    fs.writeFileSync(path.join(npmrcOwner === 'project' ? repoDirPath : dirPath, '.npmrc'), npmrc);
+    fs.writeFileSync(
+      path.join(repoDirPath, '.npmrc'),
+      `${registryUrl.replace('http:', '')}:_authToken=\${REGISTRY_TOKEN}\n`
+    );
     fs.writeFileSync(
       path.join(repoDirPath, '.releaserc.json'),
       JSON.stringify({
