@@ -19,7 +19,7 @@ test('reapplying Blitz configuration keeps the compiler experimental and preserv
       filePath,
       "export default { reactCompiler: { compilationMode: 'annotation' }, experimental: { optimizeCss: true } };\n"
     );
-    const config = await getPackageConfig(dirPath, { isRoot: true });
+    const config = await getPackageConfig(dirPath, { isRoot: false });
     assert.ok(config);
     await fixNextConfigJson(config);
     const first = await fs.readFile(filePath, 'utf8');
