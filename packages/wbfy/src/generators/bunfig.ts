@@ -58,9 +58,10 @@ export async function updateBunReleaseAgeExcludes(
   const filePath = path.resolve(config.dirPath, 'bunfig.toml');
   // Without a bunfig.toml the repository has no gate of its own to lift.
   if (!fs.existsSync(filePath)) return;
+  const excludes = await repositoryExcludes(config, inHousePackageNames);
+  // Read after the registry lookups, so an edit made during them is kept.
   const content = fs.readFileSync(filePath, 'utf8');
   const install = parseBunfigToml(content)?.install;
-  const excludes = await repositoryExcludes(config, inHousePackageNames);
   // Neither key (the global policy alone applies), or already the expected list. A list without a
   // local gate still counts: Bun applies it to the global one.
   if (

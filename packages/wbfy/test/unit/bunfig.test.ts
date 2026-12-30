@@ -212,7 +212,7 @@ singleQuote = false # kept
   }
 });
 
-test('the refresh command fails when the repository has no gate to exempt packages from', async () => {
+test('the refresh command fails without a writable gate in the repository', async () => {
   const tempDirPath = await fs.promises.realpath(fs.mkdtempSync(path.join(os.tmpdir(), 'wbfy-refresh-')));
   try {
     fs.writeFileSync(path.join(tempDirPath, 'package.json'), '{}');
@@ -220,6 +220,9 @@ test('the refresh command fails when the repository has no gate to exempt packag
     await expect(updateReleaseAgeExcludes(tempDirPath, ['@willbooster/brand-new'])).rejects.toThrow(
       'no release-age gate'
     );
+    fs.renameSync(path.join(tempDirPath, 'bunfig.toml'), path.join(tempDirPath, 'shared.toml'));
+    fs.symlinkSync('shared.toml', path.join(tempDirPath, 'bunfig.toml'));
+    await expect(updateReleaseAgeExcludes(tempDirPath, ['@willbooster/brand-new'])).rejects.toThrow('is a symlink');
   } finally {
     fs.rmSync(tempDirPath, { force: true, recursive: true });
   }

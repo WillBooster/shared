@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { parse as parseJsonc } from '@willbooster/jsonc';
-import { withRetry } from '@willbooster/shared-lib/src';
+import { memoize, withRetry } from '@willbooster/shared-lib/src';
 import { z } from 'zod';
 
 import { workspacePackageNames } from './privatePackages.js';
@@ -20,8 +20,9 @@ export function hasInHouseScope(packageName: string): boolean {
 /**
  * Whether the company alone can publish the package, which exempts it from the release-age gate.
  * `author` and `repository` never count: any publisher can write them. Only npm account holders become `maintainers`.
+ * Each package is classified once per process, so a lookup that recovers later cannot contradict a reported result.
  */
-export async function isInHousePackage(packageName: string): Promise<boolean> {
+export const isInHousePackage = memoize(async (packageName: string): Promise<boolean> => {
   if (hasInHouseScope(packageName)) return true;
   try {
     const maintainers = await withRetry(() => fetchMaintainers(packageName), { sleepMilliseconds: 1000 });
@@ -30,7 +31,7 @@ export async function isInHousePackage(packageName: string): Promise<boolean> {
     console.warn(`Treating ${packageName} as third-party because its npm maintainers are unknown: ${String(error)}`);
     return false;
   }
-}
+});
 
 async function fetchMaintainers(packageName: string): Promise<string[]> {
   const response = await fetch(`https://registry.npmjs.org/${encodeURIComponent(packageName)}`, {
