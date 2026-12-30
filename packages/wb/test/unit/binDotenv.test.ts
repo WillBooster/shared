@@ -73,6 +73,57 @@ describe.each(['node', 'bun'])('%s: bin/index.js dotenv fast path', (runtime) =>
     expect(result.status).toBe(0);
   });
 
+  it('parses options before the command and leaves those after it to the command', async () => {
+    const options = { cwd: projectDirPath, env: { ...process.env, WB_GC_CHECKED: '1' } };
+    const wbDotenv = [binIndexPath, 'dotenv'];
+    const help = await spawnAsync(runtimePath, [...wbDotenv, '--help'], options);
+    expect(help.status, help.stderr).toBe(0);
+    expect(help.stdout).toContain('Usage: wb dotenv');
+    const direct = await spawnAsync(runtimePath, [...wbDotenv, 'echo', '--help', '-v'], options);
+    expect(direct.stdout.trim(), direct.stderr).toBe('--help -v');
+    const unknown = await spawnAsync(runtimePath, [...wbDotenv, '--bogus', '--', 'echo', 'executed'], options);
+    expect(unknown.status).toBe(1);
+    expect(unknown.stdout).not.toContain('executed');
+    for (const args of [
+      ['missing-command', '--token', 'FAKE'],
+      ['--', 'missing-command', '--token', 'FAKE'],
+    ]) {
+      const missing = await spawnAsync(runtimePath, [...wbDotenv, ...args], options);
+      expect(missing.status).toBe(1);
+      expect(missing.stderr).toContain('missing-command');
+      expect(missing.stderr).not.toContain('FAKE');
+    }
+    const dryRun = await spawnAsync(runtimePath, [...wbDotenv, '-d', '--', 'touch', 'executed'], options);
+    expect(dryRun.stdout.trim(), dryRun.stderr).toBe('Would run: touch executed');
+    expect(await fs.exists(path.join(projectDirPath, 'executed'))).toBe(false);
+  });
+
+  it.if(isFnoxAvailable)('loads the profile an option selects and labels the child with it', async () => {
+    await fs.mkdir(path.join(projectDirPath, '.git'), { recursive: true });
+    await fs.writeFile(
+      path.join(projectDirPath, 'fnox.toml'),
+      '[secrets]\nCOLOR = { default = "base" }\n\n[profiles.development.secrets]\nCOLOR = { default = "development" }\n\n[profiles.staging.secrets]\nCOLOR = { default = "staging" }\nWB_ENV = { default = "staging" }\n'
+    );
+    const run = (option: string, env: NodeJS.ProcessEnv): ReturnType<typeof spawnAsync> =>
+      spawnAsync(
+        runtimePath,
+        [binIndexPath, 'dotenv', option, '--', 'sh', '-c', 'echo "$COLOR" "$WB_ENV" "$FNOX_PROFILE"'],
+        {
+          cwd: projectDirPath,
+          env: { PATH: process.env.PATH, HOME: process.env.HOME, WB_GC_CHECKED: '1', ...env },
+        }
+      );
+    const selected = await run('--cascade-env=staging', { FNOX_PROFILE: 'development' });
+    expect(selected.stdout, selected.stderr).toBe('staging staging staging\n');
+    const byNodeEnv = await run('--cascade-node-env', { FNOX_PROFILE: 'staging', NODE_ENV: 'development' });
+    expect(byNodeEnv.stdout, byNodeEnv.stderr).toBe('development development development\n');
+    const base = await run('--no-auto-cascade-env', { FNOX_PROFILE: 'staging' });
+    expect(base.stdout, base.stderr).toBe('base  \n');
+    const conflicting = await run('--cascade-env=staging', { WB_ENV: 'production' });
+    expect(conflicting.status).toBe(1);
+    expect(conflicting.stdout).toBe('');
+  });
+
   it('does not rewrite dotenv child arguments containing run', async () => {
     const result = await spawnAsync(
       runtimePath,

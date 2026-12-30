@@ -15,8 +15,8 @@ import {
 import { resolveCloudflareMode } from '../../utils/cloudflareConfig.js';
 import { getEnsuredPort } from '../../utils/port.js';
 import { buildShellEnvironmentAssignment, shellEscapeArgument } from '../../utils/shell.js';
-import type { ScriptArgv } from '../builder.js';
 import { buildLocalD1MigrationCommands } from '../localD1Scripts.js';
+import type { ScriptArgv } from '../scriptOptions.js';
 
 const VITE_PLUGIN_PACKAGE_NAME = '@cloudflare/vite-plugin';
 

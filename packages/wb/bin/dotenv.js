@@ -6,8 +6,7 @@ import { expandEnv } from '../dist/expandEnv.js';
 
 const shutdownSignals = new Set(['SIGINT', 'SIGTERM', 'SIGQUIT']);
 
-export function runDotenvCommand(args) {
-  const { command } = parseDotenvArgs(args);
+export function runDotenvCommand(command) {
   runCommandWithEnvironment(command, 'wb dotenv -- <command> [args...]');
 }
 
@@ -43,7 +42,8 @@ function runCommandWithEnvironment(command, usage) {
   });
   const signalHandlers = new Map();
   child.on('error', (error) => {
-    console.error(error);
+    // Not the whole error, which lists the arguments of the command and thereby its credentials.
+    console.error(error.message);
     process.exit(1);
   });
   for (const signal of shutdownSignals) {
@@ -283,9 +283,4 @@ function prependNodeModulesBinToPath(dirPath, env) {
   if (binPaths.length === 0) return false;
   env.PATH = env.PATH ? `${binPaths.join(':')}:${env.PATH}` : binPaths.join(':');
   return true;
-}
-
-function parseDotenvArgs(args) {
-  const separatorIndex = args.indexOf('--');
-  return { command: separatorIndex === -1 ? args : args.slice(separatorIndex + 1) };
 }

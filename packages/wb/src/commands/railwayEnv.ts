@@ -2,13 +2,13 @@ import childProcess from 'node:child_process';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
+import { defineCommand } from '@willbooster/args';
 import { readEnvironmentVariables, spawnAsync } from '@willbooster/shared-lib-node/src';
 import type { EnvReaderOptions } from '@willbooster/shared-lib-node/src';
-import type { ArgumentsCamelCase, Argv, CommandModule, InferredOptionTypes } from 'yargs';
 
 import type { Project } from '../project.js';
 import { findSelfProjectOrExit } from '../project.js';
-import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { sharedOptions } from '../sharedOptions.js';
 import { colorize } from '../utils/colorize.js';
 import { selectFnoxSourcedKeys } from '../utils/envSources.js';
 import { exitWithError } from '../utils/exit.js';
@@ -38,17 +38,12 @@ export function selectRailwayVariables(envVars: Record<string, string | undefine
     .toSorted(([a], [b]) => a.localeCompare(b));
 }
 
-const builder = {} as const;
-
-type RailwayEnvCommandOptions = InferredOptionTypes<typeof builder & typeof sharedOptionsBuilder>;
-type RailwayEnvCommandArgv = ArgumentsCamelCase<RailwayEnvCommandOptions>;
-
-export const railwayEnvCommand: CommandModule<unknown, RailwayEnvCommandOptions> = {
-  command: 'railway-env',
-  describe:
+export const railwayEnvCommand = defineCommand({
+  name: 'railway-env',
+  description:
     'Sync the environment variables declared for the current WB_ENV (resolved from fnox) to the Railway service, keeping fnox the single source of truth. Railway-managed keys (RAILWAY_*, NIXPACKS_*, CI) are never pushed.',
-  builder: (yargs) => yargs as unknown as Argv<RailwayEnvCommandOptions>,
-  async handler(argv: RailwayEnvCommandArgv) {
+  options: sharedOptions,
+  async run(argv) {
     const project = findSelfProjectOrExit(argv);
     const envName = project.env.WB_ENV;
     if (!envName || envName === 'development' || envName === 'test') {
@@ -85,7 +80,7 @@ export const railwayEnvCommand: CommandModule<unknown, RailwayEnvCommandOptions>
       env: project.env,
     });
   },
-};
+});
 
 /** Set `entries` on a Railway service without redeploying it; exits on failure. */
 export async function pushRailwayVariables(

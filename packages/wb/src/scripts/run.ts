@@ -1,9 +1,8 @@
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
 import type { SpawnAsyncOptions, SpawnAsyncReturns } from '@willbooster/shared-lib-node/src';
-import type { ArgumentsCamelCase, InferredOptionTypes } from 'yargs';
 
 import type { Project } from '../project.js';
-import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import type { SharedArgs } from '../sharedOptions.js';
 import { colorize } from '../utils/colorize.js';
 import { runWithConcurrencyLimit } from '../utils/concurrencyLimit.js';
 import { trackDescendants } from '../utils/leftoverProcesses.js';
@@ -39,7 +38,7 @@ export interface BufferedRunResult {
 export async function runWithSpawn(
   script: string,
   project: Project,
-  argv: Partial<ArgumentsCamelCase<InferredOptionTypes<typeof sharedOptionsBuilder>>> & { silent?: boolean },
+  argv: Partial<SharedArgs> & { silent?: boolean },
   opts: Options = defaultOptions
 ): Promise<number> {
   const normalizedScript = normalizeScript(script, project);
@@ -129,7 +128,7 @@ function printSilentOutput(stdout: string, exitCode: number, opts: Options): voi
 export function runWithSpawnInParallel(
   script: string,
   project: Project,
-  argv: Partial<ArgumentsCamelCase<InferredOptionTypes<typeof sharedOptionsBuilder>>>,
+  argv: Partial<SharedArgs>,
   opts: Options = defaultOptions
 ): Promise<number> {
   return runWithConcurrencyLimit(async () => {
@@ -166,7 +165,7 @@ export function runWithSpawnInParallel(
 export function runWithSpawnInParallelBuffered(
   script: string,
   project: Project,
-  argv: Partial<ArgumentsCamelCase<InferredOptionTypes<typeof sharedOptionsBuilder>>>,
+  argv: Partial<SharedArgs>,
   opts: Options = defaultOptions
 ): Promise<BufferedRunResult> {
   return runWithConcurrencyLimit(async () => {

@@ -4,24 +4,21 @@ import http from 'node:http';
 import path from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 
+import { defineCommand } from '@willbooster/args';
 import { treeKill } from '@willbooster/shared-lib-node/src';
-import type { Argv, CommandModule, InferredOptionTypes } from 'yargs';
 
 import { findSelfProjectOrExit, type Project } from '../project.js';
-import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { sharedOptions } from '../sharedOptions.js';
 import { colorize } from '../utils/colorize.js';
 import { killPortContainerAndProcess, removeStaleProcess } from '../utils/process.js';
 
-const builder = {
-  'delay-ms': {
+const options = {
+  delayMs: {
     default: 5000,
-    describe: 'Delay before starting the maintenance page server.',
+    description: 'Delay before starting the maintenance page server.',
     type: 'number',
   },
 } as const;
-type MaintenanceArgv = InferredOptionTypes<typeof builder & typeof sharedOptionsBuilder> & {
-  action: 'start' | 'stop';
-};
 const maintenanceListenMaxAttempts = 5;
 const maintenanceListenRetryDelayMs = 100;
 const maxTimeoutDelayMs = 2_147_483_647;
@@ -70,18 +67,14 @@ const maintenanceHtml = `<!doctype html>
   </body>
 </html>`;
 
-export const maintenanceCommand: CommandModule<unknown, MaintenanceArgv> = {
-  command: 'maintenance <action>',
-  describe: 'Start or stop a lightweight maintenance page server. Example: wb maintenance start',
-  builder: (yargs: Argv<unknown>) =>
-    yargs
-      .positional('action', {
-        choices: ['start', 'stop'] as const,
-        describe: 'Maintenance server action',
-        type: 'string',
-      })
-      .options(builder) as unknown as Argv<MaintenanceArgv>,
-  async handler(argv) {
+export const maintenanceCommand = defineCommand({
+  name: 'maintenance',
+  description: 'Start or stop a lightweight maintenance page server. Example: wb maintenance start',
+  options: { ...sharedOptions, ...options },
+  positionals: {
+    action: { choices: ['start', 'stop'], description: 'Maintenance server action', required: true, type: 'string' },
+  },
+  async run(argv) {
     const project = findSelfProjectOrExit(argv);
 
     const action = argv.action;
@@ -102,7 +95,7 @@ export const maintenanceCommand: CommandModule<unknown, MaintenanceArgv> = {
 
     throw new Error(`Unknown maintenance action: ${action}`);
   },
-};
+});
 
 function parsePort(portEnv: string | undefined): number {
   const port = Number(portEnv);

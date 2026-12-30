@@ -1,12 +1,12 @@
 import { afterAll, describe, expect, it, mock, spyOn } from 'bun:test';
 
-import yargs from 'yargs';
+import { parse } from '@willbooster/args';
 
-import type { TestArgv } from '../../../../src/commands/test.js';
+import { type TestArgv, testCommand } from '../../../../src/commands/test.js';
 import type { Project } from '../../../../src/project.js';
-import { normalizeArgs } from '../../../../src/scripts/builder.js';
 import { httpServerScripts } from '../../../../src/scripts/execution/httpServerScripts.js';
-import { buildEnvReaderOptionArgs, sharedOptionsBuilder } from '../../../../src/sharedOptionsBuilder.js';
+import { normalizeArgs } from '../../../../src/scripts/scriptOptions.js';
+import { buildEnvReaderOptionArgs } from '../../../../src/sharedOptions.js';
 import * as portUtils from '../../../../src/utils/port.js';
 import { buildShellCommand } from '../../../../src/utils/shell.js';
 
@@ -105,9 +105,7 @@ describe('HttpServerScripts.testE2E', () => {
         throw new Error('File not found');
       }),
     } as unknown as Project;
-    const argv = yargs()
-      .options(sharedOptionsBuilder)
-      .parseSync(['--cascade-env=staging', '--auto-cascade-env=false', 'test']) as unknown as TestArgv;
+    const argv = parse(testCommand, ['--cascade-env=staging', '--auto-cascade-env=false']).args;
     normalizeArgs(argv);
 
     const command = await httpServerScripts.testE2EProduction(project, argv, {});

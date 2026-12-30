@@ -1,32 +1,29 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { defineCommand } from '@willbooster/args';
 import { parseDocument } from '@willbooster/jsonc';
-import type { ArgumentsCamelCase, CommandModule, InferredOptionTypes } from 'yargs';
 
 import { findDescendantProjects } from '../project.js';
 import type { Project } from '../project.js';
 import { runWithSpawnInParallel } from '../scripts/run.js';
-import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { type SharedArgs, sharedOptions } from '../sharedOptions.js';
 import { isCI } from '../utils/ci.js';
 import { colorize } from '../utils/colorize.js';
 import { buildLintCommand, buildWorkspaceIgnorePatterns } from './lint.js';
 
-const builder = {} as const;
-
 const bunCheckCommand = 'bun check --no-script';
 
-type TypeCheckCommandOptions = InferredOptionTypes<typeof builder & typeof sharedOptionsBuilder>;
-export type TypeCheckCommandArgv = ArgumentsCamelCase<TypeCheckCommandOptions>;
+export type TypeCheckCommandArgv = SharedArgs;
 
-export const typeCheckCommand: CommandModule<unknown, TypeCheckCommandOptions> = {
-  command: 'typecheck',
-  describe: 'Run type checking. Environment variables are not loaded.',
-  builder,
-  async handler(argv) {
+export const typeCheckCommand = defineCommand({
+  name: 'typecheck',
+  description: 'Run type checking. Environment variables are not loaded.',
+  options: sharedOptions,
+  async run(argv) {
     process.exit(await typeCheck(argv));
   },
-};
+});
 
 export async function typeCheck(argv: TypeCheckCommandArgv): Promise<number> {
   const projects = await findDescendantProjects(argv, false);
@@ -130,7 +127,7 @@ function compilesItself(project: Project): boolean {
   return !!project.packageJson.scripts?.typecheck || project.hasOwnDependency('typescript');
 }
 
-export const tcCommand: CommandModule<unknown, TypeCheckCommandOptions> = {
+export const tcCommand = defineCommand({
   ...typeCheckCommand,
-  command: 'tc',
-};
+  name: 'tc',
+});

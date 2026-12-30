@@ -1,11 +1,11 @@
-import type { CommandModule, InferredOptionTypes } from 'yargs';
+import { defineCommand } from '@willbooster/args';
 
 import { findSelfProjectOrExit } from '../project.js';
 import { runWithSpawn } from '../scripts/run.js';
-import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { sharedOptions } from '../sharedOptions.js';
 import { colorize } from '../utils/colorize.js';
 
-const builder = {
+const options = {
   retry: {
     description: 'A maximum retry count',
     type: 'number',
@@ -14,35 +14,31 @@ const builder = {
   },
 } as const;
 
-const _argumentsBuilder = {
+const positionals = {
   command: {
-    description: 'A command to retry',
+    description: 'A command to retry with its arguments',
     type: 'string',
-  },
-  args: {
-    description: 'Arguments for the command',
-    type: 'array',
+    variadic: true,
+    secret: true,
   },
 } as const;
 
-export const retryCommand: CommandModule<
-  unknown,
-  InferredOptionTypes<typeof builder & typeof sharedOptionsBuilder & typeof _argumentsBuilder>
-> = {
-  command: 'retry [command] [args...]',
-  describe: 'Retry the given command until it succeeds',
-  builder,
-  async handler(argv) {
+export const retryCommand = defineCommand({
+  name: 'retry',
+  description: 'Retry the given command until it succeeds',
+  options: { ...sharedOptions, ...options },
+  positionals,
+  async run(argv) {
     const project = findSelfProjectOrExit(argv);
 
-    const cmdAndArgs = [argv.command, ...(argv.args ?? []), ...argv._.slice(1)].filter(Boolean);
+    const command = argv.command.filter(Boolean).join(' ');
     let lastStatus = 0;
     for (let i = 0; i < argv.retry; i++) {
       if (i > 0) {
-        console.info(`\n${colorize('yellow', `#${i} Retrying: ${cmdAndArgs.join(' ')}`)}`);
+        console.info(`\n${colorize('yellow', `#${i} Retrying: ${command}`)}`);
       }
       // TODO: should we add single quotes around each argument?
-      lastStatus = await runWithSpawn(cmdAndArgs.join(' '), project, argv, {
+      lastStatus = await runWithSpawn(command, project, argv, {
         exitIfFailed: false,
         onSignal: (signal) => {
           if (signal) {
@@ -54,4 +50,4 @@ export const retryCommand: CommandModule<
     }
     process.exit(lastStatus);
   },
-};
+});

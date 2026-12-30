@@ -1,37 +1,33 @@
+import { defineCommand } from '@willbooster/args';
 import { getErrorMessage } from '@willbooster/shared-lib/src';
-import type { Argv, CommandModule, InferredOptionTypes } from 'yargs';
 
-import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { sharedOptions } from '../sharedOptions.js';
 import { colorize } from '../utils/colorize.js';
 import { killListeningProcessesByPort } from '../utils/process.js';
 
-const argumentsBuilder = {
+const positionals = {
   ports: {
-    array: true,
+    required: true,
+    variadic: true,
     description: 'TCP ports to free',
     type: 'string',
   },
 } as const;
 
-export const killPortCommand: CommandModule<
-  unknown,
-  InferredOptionTypes<typeof argumentsBuilder & typeof sharedOptionsBuilder>
-> = {
-  command: 'kill-port <ports..>',
-  describe: 'Kill the processes listening on the given TCP ports',
-  builder: (yargs: Argv<unknown>) =>
-    yargs.positional('ports', argumentsBuilder.ports) as Argv<
-      InferredOptionTypes<typeof argumentsBuilder & typeof sharedOptionsBuilder>
-    >,
-  handler(argv) {
+export const killPortCommand = defineCommand({
+  name: 'kill-port',
+  description: 'Kill the processes listening on the given TCP ports',
+  options: sharedOptions,
+  positionals,
+  run(argv) {
     try {
-      killPorts(argv.ports ?? [], argv.dryRun);
+      killPorts(argv.ports, argv.dryRun);
     } catch (error) {
       console.error(colorize('red', getErrorMessage(error)));
       process.exit(1);
     }
   },
-};
+});
 
 export function killPorts(ports: string[], dryRun?: boolean): void {
   // Parse every port before killing any, so an invalid argument frees no port at all.

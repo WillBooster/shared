@@ -16,6 +16,16 @@ describe('wb open-cli', () => {
     expect(result.stderr).toContain('Open it manually.');
   });
 
+  it.each([
+    ['https://user:FAKE@example.com/FAKE?token=FAKE', 'https://example.com'],
+    ['example.com/?token=FAKE', 'the URL or file'],
+  ])('names %s in the warning without its credentials', async (target, name) => {
+    const result = await runOpenCli(['--optional', target]);
+
+    expect(result.stderr).toContain(`Could not open ${name}:`);
+    expect(result.stderr).not.toContain('FAKE');
+  });
+
   it('reports a failure when opening was explicitly requested', async () => {
     const result = await runOpenCli([target]);
 

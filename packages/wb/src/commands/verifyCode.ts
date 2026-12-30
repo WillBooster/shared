@@ -1,10 +1,10 @@
 import path from 'node:path';
 
-import type { ArgumentsCamelCase, Argv, CommandModule, InferredOptionTypes } from 'yargs';
+import { type Args, defineCommand } from '@willbooster/args';
 
 import type { FoundProjects, Project } from '../project.js';
 import { findDescendantProjects, findRootAndSelfProjects, findSelfProject } from '../project.js';
-import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { sharedOptions } from '../sharedOptions.js';
 import { normalizeBunLockfile } from '../utils/bunLockfile.js';
 import { colorize } from '../utils/colorize.js';
 import { PackageCommandError, printCommand, runPackageCommand } from '../utils/packageCommand.js';
@@ -17,26 +17,23 @@ import { checkSlidevDecks, findSlidevDecks } from './slidevCheck.js';
 import {
   describeTestSelection,
   test,
-  testArgumentsBuilder,
   type TestCommandArgv,
+  testPositionals,
   testSelectionOptions,
   withDefaultTestCascadeEnv,
 } from './test.js';
 import { buildTypeCheckCommands, typeCheck, type TypeCheckCommandArgv } from './typecheck.js';
 
-const builder = {
+const options = {
   ...testSelectionOptions,
   full: {
     type: 'boolean',
     default: false,
-    describe: 'Run tests after verifying project code',
+    description: 'Run tests after verifying project code',
   },
 } as const;
 
-type VerifyCodeCommandOptions = InferredOptionTypes<
-  typeof builder & typeof sharedOptionsBuilder & typeof testArgumentsBuilder
->;
-type VerifyCodeCommandArgv = ArgumentsCamelCase<VerifyCodeCommandOptions>;
+type VerifyCodeCommandArgv = Args<typeof options & typeof sharedOptions, typeof testPositionals>;
 
 /** A completed `wb verify` step, recorded so the final summary can prove every step actually ran. */
 interface VerifyStep {
@@ -57,26 +54,23 @@ interface VerificationProgress {
   reporter?: ReturnType<typeof startVerificationOutput>;
 }
 
-export const verifyCodeCommand: CommandModule<unknown, VerifyCodeCommandOptions> = {
-  command: 'verify [targets...]',
-  describe: 'Verify project code',
-  builder: (yargs: Argv<unknown>): Argv<VerifyCodeCommandOptions> =>
-    yargs
-      .parserConfiguration({ 'populate--': true })
-      .options(builder)
-      .positional('targets', testArgumentsBuilder.targets)
-      .check((argv) => {
-        if (Array.isArray(argv['--']) && argv['--'].length > 0) {
-          throw new Error(
-            'wb verify does not forward arguments after --. Pass test paths and --grep before it, or use wb test.'
-          );
-        }
-        if (!argv.full && (argv.targets?.length || argv.grep !== undefined)) {
-          throw new Error('Test targets and --grep require --full. Use wb test to run only tests.');
-        }
-        return true;
-      }) as Argv<VerifyCodeCommandOptions>,
-  async handler(argv) {
+export const verifyCodeCommand = defineCommand({
+  name: 'verify',
+  description: 'Verify project code',
+  doubleDash: 'separate',
+  options: { ...sharedOptions, ...options },
+  positionals: testPositionals,
+  check(argv, { rest }) {
+    if (rest.length > 0) {
+      throw new Error(
+        'wb verify does not forward arguments after --. Pass test paths and --grep before it, or use wb test.'
+      );
+    }
+    if (!argv.full && (argv.targets.length > 0 || argv.grep !== undefined)) {
+      throw new Error('Test targets and --grep require --full. Use wb test to run only tests.');
+    }
+  },
+  async run(argv) {
     const projects = findRootAndSelfProjects(argv, false);
     if (!projects) {
       console.error(colorize('red', 'No project found.'));
@@ -105,7 +99,7 @@ export const verifyCodeCommand: CommandModule<unknown, VerifyCodeCommandOptions>
       if (exitCode !== 0) printCodeGaugeReport(progress);
     }
   },
-};
+});
 
 async function verifyCode(
   { root, self: project }: Omit<FoundProjects, 'descendants'>,

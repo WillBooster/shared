@@ -3,10 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 
+import { defineCommand } from '@willbooster/args';
 import { spawnAsync, treeKill } from '@willbooster/shared-lib-node/src';
 import { escapeRegExp, getErrorMessage } from '@willbooster/shared-lib/src';
 import type { PackageJson } from 'type-fest';
-import type { ArgumentsCamelCase, Argv, CommandModule, InferredOptionTypes } from 'yargs';
 import { z } from 'zod';
 
 import type { Project } from '../project.js';
@@ -15,7 +15,7 @@ import { releasePluginConfigSchema, releasePluginName } from '../release/draftRe
 import { createGitHubClient } from '../release/http.js';
 import { readPublishedManifest, verifyPublishRegistryAuth } from '../release/npmRegistryAuth.js';
 import { handlePendingReleases } from '../release/pendingRelease.js';
-import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { type SharedArgs, sharedOptions } from '../sharedOptions.js';
 import { prependNodeModulesBinToPath } from '../utils/binPath.js';
 import { isCI } from '../utils/ci.js';
 import { colorize } from '../utils/colorize.js';
@@ -23,14 +23,13 @@ import { colorize } from '../utils/colorize.js';
 /** semantic-release's own npm plugin and its replacement, this package's main export. */
 const npmPlugins: ReadonlySet<unknown> = new Set(['@semantic-release/npm', '@willbooster/wb']);
 
-type ReleaseArgv = Partial<ArgumentsCamelCase<InferredOptionTypes<typeof sharedOptionsBuilder>>> & {
-  args?: unknown[];
-  '--'?: unknown[];
+type ReleaseArgv = Partial<SharedArgs> & {
+  args?: string[];
 };
 
-export const releaseCommand: CommandModule = {
-  command: 'release [args..]',
-  describe:
+export const releaseCommand = defineCommand({
+  name: 'release',
+  description:
     'Run semantic-release (or multi-semantic-release) so that repositories using Bun isolated installs can publish to npm: ' +
     "reinstall with the hoisted linker (npm cannot walk Bun's isolated node_modules layout), " +
     'rewrite `workspace:` ranges npm cannot parse, run the release, then restore the modified files. ' +
@@ -38,11 +37,14 @@ export const releaseCommand: CommandModule = {
     'Before running semantic-release (not multi-semantic-release), fail unless `npm whoami` authenticates against each registry other than npmjs.org that the npm publish plugin publishes to, or when those registries cannot be determined. ' +
     'When semantic-release fails after pushing the version tag and the run can establish that nothing was published, delete the tag and its note and print how to release the version again; otherwise keep the tag and print the manual recovery. ' +
     `With the ${releasePluginName} semantic-release plugin, first complete a release that a failed run left pending.`,
-  builder: (yargs: Argv<unknown>) => yargs.parserConfiguration({ 'populate--': true }),
-  async handler(argv) {
-    await release(argv as ReleaseArgv);
+  options: sharedOptions,
+  positionals: {
+    args: { type: 'string', variadic: true, secret: true, description: 'Arguments for semantic-release' },
   },
-};
+  async run(argv) {
+    await release(argv);
+  },
+});
 
 export async function release(argv: ReleaseArgv, projectPathForTesting?: string): Promise<void> {
   const projects = findRootAndSelfProjects(argv, false, projectPathForTesting);
@@ -192,7 +194,7 @@ async function handlePendingReleasesIfConfigured(
 }
 
 function getForwardedArgs(argv: ReleaseArgv): string[] {
-  return [...(argv.args ?? []), ...(argv['--'] ?? [])].map(String);
+  return argv.args ?? [];
 }
 
 interface ActiveChildRef {

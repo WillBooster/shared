@@ -1,19 +1,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import type { CommandModule } from 'yargs';
+import { defineCommand } from '@willbooster/args';
 
 import type { Project } from '../project.js';
 import { findDescendantProjects } from '../project.js';
 import { findDrizzleConfig, wrapWithDrizzleConfigDir } from '../scripts/drizzleScripts.js';
 import { prismaScripts } from '../scripts/prismaScripts.js';
 import { runWithSpawn } from '../scripts/run.js';
+import { sharedOptions } from '../sharedOptions.js';
 import { normalizeBunLockfile } from '../utils/bunLockfile.js';
 import { buildCfCommand } from '../utils/cloudflare.js';
 import { findCloudflareConfigPath, resolveCloudflareMode } from '../utils/cloudflareConfig.js';
 import { colorize } from '../utils/colorize.js';
-
-const builder = {} as const;
 
 const blitzRouteManifestStubByFileName = {
   'index-browser.js': 'exports.Routes = {};\n',
@@ -21,11 +20,11 @@ const blitzRouteManifestStubByFileName = {
   'index.js': 'exports.Routes = {};\n',
 };
 
-export const genCodeCommand: CommandModule = {
-  command: 'gen-code',
-  describe: 'Generate code for the current project',
-  builder,
-  async handler(argv) {
+export const genCodeCommand = defineCommand({
+  name: 'gen-code',
+  description: 'Generate code for the current project',
+  options: sharedOptions,
+  async run(argv) {
     const projects = await findDescendantProjects(argv);
     if (!projects) {
       console.error(colorize('red', 'No project found.'));
@@ -60,7 +59,7 @@ export const genCodeCommand: CommandModule = {
       }
     }
   },
-};
+});
 
 /**
  * wb used to generate the gitignored `worker-configuration.d.ts` with `wrangler types`. In a

@@ -1,14 +1,15 @@
-import type { CommandModule, InferredOptionTypes } from 'yargs';
+import { defineCommand } from '@willbooster/args';
 
 import { detectGcMode, runGc } from '../gc.js';
-import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { sharedOptions } from '../sharedOptions.js';
 
-export const gcCommand: CommandModule<unknown, InferredOptionTypes<typeof sharedOptionsBuilder>> = {
-  command: 'gc',
-  describe:
+export const gcCommand = defineCommand({
+  name: 'gc',
+  description:
     'Remove stale temporary files, worktrees, and build artifacts: under the ghq root locally, or stale job workspaces on a CI runner.',
-  handler(argv) {
+  options: sharedOptions,
+  run(argv) {
     const mode = detectGcMode();
     if (mode) runGc(mode, !!argv.dryRun);
   },
-};
+});

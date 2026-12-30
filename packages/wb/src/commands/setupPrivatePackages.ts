@@ -1,11 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { defineCommand } from '@willbooster/args';
 import { getErrorMessage } from '@willbooster/shared-lib/src';
 import type { PackageJson } from 'type-fest';
-import type { CommandModule, InferredOptionTypes } from 'yargs';
 
 import { findDescendantProjects, findRootAndSelfProjects, type FoundProjects } from '../project.js';
+import { sharedOptions } from '../sharedOptions.js';
 import { colorize } from '../utils/colorize.js';
 import type { PrivateRegistryAuth } from '../utils/privateRegistry.js';
 import {
@@ -36,21 +37,21 @@ interface PrivatePackage {
 
 const dependencyKeys = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'] as const;
 
-const builder = {
-  'out-dir': {
+const options = {
+  outDir: {
     description: 'Directory to copy private packages into',
     type: 'string',
     default: '@willbooster',
   },
 } as const;
 
-export const setupPrivatePackagesCommand: CommandModule<{ dryRun?: boolean }, InferredOptionTypes<typeof builder>> = {
-  command: 'setup-private-packages',
-  describe:
+export const setupPrivatePackagesCommand = defineCommand({
+  name: 'setup-private-packages',
+  description:
     'Materialize private dependencies for Docker builds: copy git dependencies, reuse installed @willbooster-private/* registry packages whose exact-version or semver-range specifier the installed copy satisfies, and download the rest (auth via .npmrc / ~/.npmrc locally, or VERDACCIO_TOKEN on CI; dist-tag specifiers such as `latest` always download). ' +
     'The Dockerfile must COPY the generated directories (e.g. `COPY @willbooster/ @willbooster/` and `COPY @willbooster-private/ @willbooster-private/`) so the in-image install resolves the rewritten file: paths.',
-  builder,
-  async handler(argv) {
+  options: { ...sharedOptions, ...options },
+  async run(argv) {
     const rootAndSelf = findRootAndSelfProjects(argv, false);
     if (!rootAndSelf) {
       console.error(colorize('red', 'No project found.'));
@@ -78,7 +79,7 @@ export const setupPrivatePackagesCommand: CommandModule<{ dryRun?: boolean }, In
       process.exit(1);
     }
   },
-};
+});
 
 interface MaterializePrivatePackagesOptions {
   /** Directory (relative to the repository root) that git dependencies are copied into. */

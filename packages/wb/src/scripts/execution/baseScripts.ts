@@ -5,7 +5,7 @@ import type { EnvReaderOptions } from '@willbooster/shared-lib-node/src';
 import type { TestArgv } from '../../commands/test.js';
 import type { Project } from '../../project.js';
 import { isProjectEnvironment } from '../../project.js';
-import { buildEnvReaderOptionArgs } from '../../sharedOptionsBuilder.js';
+import { buildEnvReaderOptionArgs } from '../../sharedOptions.js';
 import { readBunTestTimeout } from '../../utils/bunfig.js';
 import { getChosenLocalStateDir, getLocalStateDir } from '../../utils/cloudflare.js';
 import {
@@ -16,12 +16,12 @@ import {
 } from '../../utils/cloudflareConfig.js';
 import { ensurePort } from '../../utils/port.js';
 import { buildShellCommand, buildShellEnvironmentAssignment } from '../../utils/shell.js';
-import type { ScriptArgv } from '../builder.js';
-import { toDevNull } from '../builder.js';
 import { dockerScripts } from '../dockerScripts.js';
 import { drizzleScripts, findDrizzleConfig, usesDrizzleKitForD1 } from '../drizzleScripts.js';
 import { buildLocalD1MigrationCommands, selectLocalD1Migrations } from '../localD1Scripts.js';
 import { prismaScripts } from '../prismaScripts.js';
+import type { ScriptArgv } from '../scriptOptions.js';
+import { toDevNull } from '../scriptOptions.js';
 
 export interface TestE2EOptions {
   /** '--e2e generate' calls 'codegen http://localhost:8080' */

@@ -2,30 +2,26 @@ import child_process from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 
-import type { ArgumentsCamelCase, CommandModule, InferredOptionTypes } from 'yargs';
+import { defineCommand } from '@willbooster/args';
 
 import { findDescendantProjects } from '../project.js';
 import { runWithSpawn, runWithSpawnInParallel } from '../scripts/run.js';
+import { type SharedArgs, sharedOptions } from '../sharedOptions.js';
 import { colorize } from '../utils/colorize.js';
 import { shellEscapeArgument } from '../utils/shell.js';
 import { prepareForRunningCommand } from './commandUtils.js';
 
-const builder = {} as const;
-
-export const setupCommand: CommandModule<unknown, InferredOptionTypes<typeof builder>> = {
-  command: 'setup',
-  describe: 'Setup development environment. Environment variables are not loaded.',
-  builder,
-  async handler(argv) {
+export const setupCommand = defineCommand({
+  name: 'setup',
+  description: 'Setup development environment. Environment variables are not loaded.',
+  options: sharedOptions,
+  async run(argv) {
     await setup(argv);
   },
-};
+});
 
 // Test code requires Partial<...>
-export async function setup(
-  argv: Partial<ArgumentsCamelCase<InferredOptionTypes<typeof builder>>>,
-  projectPathForTesting?: string
-): Promise<void> {
+export async function setup(argv: Partial<SharedArgs>, projectPathForTesting?: string): Promise<void> {
   const projects = await findDescendantProjects(argv, false, projectPathForTesting);
   if (!projects) {
     console.error(colorize('red', 'No project found.'));

@@ -3,9 +3,10 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import yargs from 'yargs';
+import { parse } from '@willbooster/args';
 
 import { retryCommand } from '../../src/commands/retry.js';
+import { runCommand } from '../../src/commands/run.js';
 import {
   buildPlaywrightArgsForE2E,
   getDefaultUnitTargets,
@@ -34,32 +35,23 @@ describe('buildPlaywrightArgsForE2E', () => {
 });
 
 describe('command-specific -- parsing', () => {
-  it('populates argv["--"] for wb test', () => {
-    const parser = (
-      typeof testCommand.builder === 'function'
-        ? testCommand.builder(yargs() as never)
-        : yargs().options(testCommand.builder ?? {})
-    ) as ReturnType<typeof yargs>;
-    const argv = parser.parseSync(['--', '--grep', 'uploaded image asset']) as {
-      '--'?: string[];
-    };
+  it('separates the arguments that wb test forwards', () => {
+    const { args, rest } = parse(testCommand, ['test/e2e/', '--', '--grep', 'uploaded image asset']);
 
-    expect(argv['--']).toEqual(['--grep', 'uploaded image asset']);
+    expect(args.targets).toEqual(['test/e2e/']);
+    expect(rest).toEqual(['--grep', 'uploaded image asset']);
   });
 
-  it('keeps retry arguments in positional argv for wb retry -- ...', () => {
-    const parser = (
-      typeof retryCommand.builder === 'function'
-        ? retryCommand.builder(yargs() as never)
-        : yargs().options(retryCommand.builder ?? {})
-    ) as ReturnType<typeof yargs>;
-    const argv = parser.parseSync(['--', 'docker', 'build', '-t', 'img', '.']) as {
-      _: string[];
-      '--'?: string[];
-    };
+  it('takes everything after -- as the command of wb retry', () => {
+    const { args } = parse(retryCommand, ['-r', '2', '--', 'docker', 'build', '-t', 'img', '.']);
 
-    expect(argv._).toEqual(['docker', 'build', '-t', 'img', '.']);
-    expect(argv['--']).toBeUndefined();
+    expect(args.command).toEqual(['docker', 'build', '-t', 'img', '.']);
+  });
+
+  it('leaves every argument after the script of wb run to the script', () => {
+    const { args } = parse(runCommand, ['-d', 'script.ts', '-v', '--dry-run', '--', '--help']);
+
+    expect(args.args).toEqual(['script.ts', '-v', '--dry-run', '--', '--help']);
   });
 });
 

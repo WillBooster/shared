@@ -4,9 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
 
+import { type Args, defineCommand } from '@willbooster/args';
 import { resolveCascade, spawnAsync } from '@willbooster/shared-lib-node/src';
 import { getErrorMessage } from '@willbooster/shared-lib/src';
-import type { ArgumentsCamelCase, Argv, CommandModule, InferredOptionTypes } from 'yargs';
 import { z } from 'zod';
 
 import type { Project } from '../project.js';
@@ -14,7 +14,7 @@ import { findSelfProjectOrExit } from '../project.js';
 import { buildDrizzleKitCommand, usesDrizzleKitForD1 } from '../scripts/drizzleScripts.js';
 import { buildViteCommand, usesViteBundler } from '../scripts/execution/cloudflareCommands.js';
 import { printSkippedByDryRun, runWithSpawn } from '../scripts/run.js';
-import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { sharedOptions } from '../sharedOptions.js';
 import { isCI } from '../utils/ci.js';
 import { buildCfCommand, buildD1MigrationOptions, getD1DatabaseId } from '../utils/cloudflare.js';
 import type { CloudflareD1Database, D1Migrations, ResolvedCloudflareConfig } from '../utils/cloudflareConfig.js';
@@ -55,13 +55,13 @@ const DEPLOY_CONTROL_KEYS = new Set([
   'WB_VERSION',
 ]);
 
-const builder = {
-  'build-only': {
+const options = {
+  buildOnly: {
     type: 'boolean',
     description:
       "For a Worker: run every step up to the build, its comparison with the validated config, and cf's local check of it, then stop before any step that reads or changes Cloudflare resources (no remote secret listing, image push, D1 migration, upload, or deploy/post).",
   },
-  'containers-rollout': {
+  containersRollout: {
     type: 'string',
     choices: ['none', 'gradual', 'immediate'],
     description:
@@ -69,8 +69,7 @@ const builder = {
   },
 } as const;
 
-type DeployCommandOptions = InferredOptionTypes<typeof builder & typeof sharedOptionsBuilder>;
-type DeployCommandArgv = ArgumentsCamelCase<DeployCommandOptions>;
+type DeployCommandArgv = Args<typeof options & typeof sharedOptions>;
 
 interface WorkerDeployContext {
   argv: DeployCommandArgv;
@@ -88,12 +87,12 @@ interface WorkerDeployContext {
   accountId: string | undefined;
 }
 
-export const deployCommand: CommandModule<unknown, DeployCommandOptions> = {
-  command: 'deploy',
-  describe:
+export const deployCommand = defineCommand({
+  name: 'deploy',
+  description:
     'Deploy to the WB_ENV environment. A Cloudflare Workers app (cloudflare.config.ts): validate secrets, build for the mode <WB_ENV>, apply remote D1 migrations, then deploy the build and its secrets atomically; --build-only stops after the build. A Railway service (.railway/railway.ts): check the IaC plan, sync fnox variables, apply the plan, then railway up and wait until the created deployment succeeds; --dry-run only checks the plan of every environment.',
-  builder: (yargs) => yargs.options(builder) as unknown as Argv<DeployCommandOptions>,
-  async handler(argv: DeployCommandArgv) {
+  options: { ...sharedOptions, ...options },
+  async run(argv) {
     const project = findSelfProjectOrExit(argv);
     if (fs.existsSync(path.join(project.dirPath, RAILWAY_IAC_FILE_PATH))) {
       if (argv.buildOnly) exitWithError('--build-only applies only to Cloudflare Workers apps.');
@@ -145,7 +144,7 @@ export const deployCommand: CommandModule<unknown, DeployCommandOptions> = {
 
     await deployBuiltWorker(context, d1Migrations, secrets);
   },
-};
+});
 
 async function deployBuiltWorker(
   context: WorkerDeployContext,
