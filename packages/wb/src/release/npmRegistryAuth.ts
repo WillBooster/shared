@@ -3,10 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
-import chalk from 'chalk';
 import { z } from 'zod';
 
 import type { Project } from '../project.js';
+import { colorize } from '../utils/colorize.js';
 
 /**
  * @semantic-release/npm verifies its token with `npm whoami` only for the official npm registry (where it also supports
@@ -56,7 +56,7 @@ export async function verifyPublishRegistryAuth(
     const registry = publishConfigRegistry ?? (await resolveRegistry(runNpm, name));
     if (!registry || isOfficialNpmRegistry(registry)) continue;
 
-    console.info(chalk.cyan(`Verifying authentication for ${registry}...`));
+    console.info(colorize('cyan', `Verifying authentication for ${registry}...`));
     // From the repository root, like the npm plugin, which publishes with the npm configuration found there.
     const { status, stderr } = await runNpm(['whoami', '--registry', registry]);
     if (status !== 0) {

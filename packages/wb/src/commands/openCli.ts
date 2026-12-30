@@ -1,8 +1,9 @@
 import childProcess from 'node:child_process';
 
 import { getErrorMessage } from '@willbooster/shared-lib/src';
-import chalk from 'chalk';
 import type { Argv, CommandModule, InferredOptionTypes } from 'yargs';
+
+import { colorize } from '../utils/colorize.js';
 
 const argumentsBuilder = {
   target: {
@@ -34,10 +35,10 @@ export const openCliCommand: CommandModule<
       await openTarget(argv.target);
     } catch (error) {
       if (argv.optional && argv.target) {
-        console.warn(chalk.yellow(`Could not open ${argv.target}: ${getErrorMessage(error)}. Open it manually.`));
+        console.warn(colorize('yellow', `Could not open ${argv.target}: ${getErrorMessage(error)}. Open it manually.`));
         return;
       }
-      console.error(chalk.red(getErrorMessage(error)));
+      console.error(colorize('red', getErrorMessage(error)));
       process.exit(1);
     }
   },

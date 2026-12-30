@@ -1,9 +1,9 @@
-import chalk from 'chalk';
 import type { CommandModule, InferredOptionTypes } from 'yargs';
 
 import { findSelfProjectOrExit } from '../project.js';
 import { runWithSpawn } from '../scripts/run.js';
 import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { colorize } from '../utils/colorize.js';
 
 const builder = {
   retry: {
@@ -39,7 +39,7 @@ export const retryCommand: CommandModule<
     let lastStatus = 0;
     for (let i = 0; i < argv.retry; i++) {
       if (i > 0) {
-        console.info(`\n${chalk.yellow(`#${i} Retrying: ${cmdAndArgs.join(' ')}`)}`);
+        console.info(`\n${colorize('yellow', `#${i} Retrying: ${cmdAndArgs.join(' ')}`)}`);
       }
       // TODO: should we add single quotes around each argument?
       lastStatus = await runWithSpawn(cmdAndArgs.join(' '), project, argv, {

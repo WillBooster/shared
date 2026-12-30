@@ -3,11 +3,11 @@ import path from 'node:path';
 
 import { resolveCascade } from '@willbooster/shared-lib-node/src';
 import { getErrorMessage } from '@willbooster/shared-lib/src';
-import chalk from 'chalk';
 import type { ArgumentsCamelCase, Argv, CommandModule, InferredOptionTypes } from 'yargs';
 
 import { findSelfProject } from '../project.js';
 import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { colorize } from '../utils/colorize.js';
 import { collectPlaintextFnoxValues } from '../utils/fnoxToml.js';
 
 // A Docker image must bake only values that are safe to persist in layers and registries: the
@@ -37,7 +37,7 @@ export const genDockerEnvCommand: CommandModule<unknown, GenDockerEnvCommandOpti
     try {
       generateDockerEnv(argv);
     } catch (error) {
-      console.error(chalk.red(getErrorMessage(error)));
+      console.error(colorize('red', getErrorMessage(error)));
       process.exit(1);
     }
   },
@@ -82,7 +82,10 @@ export function generateDockerEnv(argv: GenDockerEnvCommandArgv): void {
   const outputPath = path.resolve(project.dirPath, argv.path ?? '.docker.env');
   if (argv.dryRun) {
     console.info(
-      chalk.cyan(`Would generate ${outputPath} with ${lines.length} non-secret environment variables (${envName}).`)
+      colorize(
+        'cyan',
+        `Would generate ${outputPath} with ${lines.length} non-secret environment variables (${envName}).`
+      )
     );
     return;
   }
@@ -90,7 +93,7 @@ export function generateDockerEnv(argv: GenDockerEnvCommandArgv): void {
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   fs.writeFileSync(outputPath, lines.join('\n') + '\n');
   console.info(
-    chalk.green(`Generated ${outputPath} with ${lines.length} non-secret environment variables (${envName}).`)
+    colorize('green', `Generated ${outputPath} with ${lines.length} non-secret environment variables (${envName}).`)
   );
 }
 

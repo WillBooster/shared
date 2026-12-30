@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url';
 
 import { consumesDockerEnv } from '@willbooster/shared-lib-node/src';
 import { getErrorMessage } from '@willbooster/shared-lib/src';
-import chalk from 'chalk';
 import { globby } from 'globby';
 import type { PackageJson } from 'type-fest';
 import type { CommandModule, InferredOptionTypes } from 'yargs';
@@ -18,6 +17,7 @@ import {
   type Project,
 } from '../project.js';
 import { isCI, isDockerEnabled } from '../utils/ci.js';
+import { colorize } from '../utils/colorize.js';
 import { lintDockerfile } from '../utils/dockerfileLint.js';
 import { collectEncryptedFnoxKeyNames } from '../utils/fnoxToml.js';
 import {
@@ -78,7 +78,7 @@ export const optimizeForDockerBuildCommand: CommandModule<unknown, InferredOptio
   async handler(argv) {
     const projects = await findDescendantProjects(argv);
     if (!projects) {
-      console.error(chalk.red('No project found.'));
+      console.error(colorize('red', 'No project found.'));
       process.exit(1);
     }
 
@@ -102,7 +102,8 @@ export const optimizeForDockerBuildCommand: CommandModule<unknown, InferredOptio
           await materializePrivatePackages(projects.root.dirPath, manifests, { dryRun: Boolean(argv.dryRun) });
         } catch (error) {
           console.warn(
-            chalk.yellow(
+            colorize(
+              'yellow',
               `Could not auto-materialize private packages (${getErrorMessage(error)}); ` +
                 'run `wb setup-private-packages` if the Docker build needs them. Continuing.'
             )
@@ -141,7 +142,7 @@ export const optimizeForDockerBuildCommand: CommandModule<unknown, InferredOptio
           stdio: 'inherit',
         });
         if (result.status !== 0) {
-          console.error(chalk.red('Failed to install dependencies.'));
+          console.error(colorize('red', 'Failed to install dependencies.'));
           process.exit(result.status ?? 1);
         }
         console.info('Installed dependencies.');
@@ -252,7 +253,8 @@ function rewritePrivateGitHubDependenciesForDir(
           // Leaving the registry specifier means the in-image install needs Verdaccio
           // credentials — the failure this feature exists to avoid — so say so out loud.
           console.warn(
-            chalk.yellow(
+            colorize(
+              'yellow',
               `${name} is not materialized under ${PRIVATE_REGISTRY_SCOPE}/; run \`wb setup-private-packages\` so the Docker build does not need registry credentials.`
             )
           );
@@ -263,7 +265,8 @@ function rewritePrivateGitHubDependenciesForDir(
         // not admit it. Dist-tag specifiers (e.g. `2026-stable`) skip the staleness check.
         if (!materializedVersionSatisfies(value, materializedVersion)) {
           console.error(
-            chalk.red(
+            colorize(
+              'red',
               `Materialized ${name} is ${materializedVersion} but package.json requires ${value}; rerun \`wb setup-private-packages\`.`
             )
           );

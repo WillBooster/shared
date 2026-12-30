@@ -3,12 +3,12 @@ import path from 'node:path';
 
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
 import { TEST_WRITING_RULES } from '@willbooster/shared-lib/src';
-import chalk from 'chalk';
 import type { Argv, CommandModule, InferredOptionTypes } from 'yargs';
 import { z } from 'zod';
 
 import { findSelfProjectOrExit, type Project } from '../project.js';
 import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { colorize } from '../utils/colorize.js';
 import { readNearestPackageJson } from '../utils/nearestPackageJson.js';
 import { printCommand } from '../utils/packageCommand.js';
 import { buildShellCommand } from '../utils/shell.js';
@@ -131,7 +131,7 @@ export const codeGaugeCommand: CommandModule<unknown, CodeGaugeCommandOptions> =
       // Silence would read as a clean result, while nothing under the path was checked at all.
       // With --base the count is of changed files, so zero does not tell an unchanged path from one
       // holding nothing to check, and the message would be false for the former.
-      console.info(chalk.yellow(`code-gauge: no file was checked under ${argv.target}`));
+      console.info(colorize('yellow', `code-gauge: no file was checked under ${argv.target}`));
     }
   },
 };
@@ -264,20 +264,21 @@ function formatReport(check: CodeGaugeCheck, lines: string[], branchSummary?: st
   if (!check.report || (check.status !== 0 && check.status !== 1)) {
     // With `--json`, code-gauge reports the files it could not measure in the report, not on stderr.
     sections.push(
-      chalk.yellow(`code-gauge: the check is incomplete (exit code ${check.status})`),
+      colorize('yellow', `code-gauge: the check is incomplete (exit code ${check.status})`),
       ...(check.report?.errors ?? []),
       check.stderr.trim()
     );
   }
   const measurementWarnings = check.report?.warnings ?? [];
   if (measurementWarnings.length > 0) {
-    sections.push(chalk.yellow('code-gauge: some files were not fully measured'), ...measurementWarnings);
+    sections.push(colorize('yellow', 'code-gauge: some files were not fully measured'), ...measurementWarnings);
   }
   const summary = check.report?.summary;
   const directiveProblemCount = check.report?.directiveProblems.length ?? 0;
   if (summary && summary.violationCount + directiveProblemCount > 0) {
     sections.push(
-      chalk.yellow(
+      colorize(
+        'yellow',
         `code-gauge: ${summary.errorViolationCount + directiveProblemCount} errors, ` +
           `${summary.warningViolationCount} warnings ` +
           `(${summary.functionViolationCount} functions, ` +

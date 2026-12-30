@@ -1,7 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import chalk from 'chalk';
 import type { ArgumentsCamelCase, CommandModule, InferredOptionTypes } from 'yargs';
 
 import type { FoundProjects, Project } from '../project.js';
@@ -9,6 +8,7 @@ import { findDescendantProjects } from '../project.js';
 import type { BufferedRunResult } from '../scripts/run.js';
 import { normalizeScript, runWithSpawnInParallel, runWithSpawnInParallelBuffered } from '../scripts/run.js';
 import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { colorize } from '../utils/colorize.js';
 import { fixJapaneseSpacing, isInTestFixtures } from '../utils/japaneseSpacing.js';
 import { printBufferedOutput, shouldPrintBufferedOutput } from '../utils/output.js';
 import { buildShellCommand } from '../utils/shell.js';
@@ -102,13 +102,13 @@ export const lintCommand: CommandModule<unknown, LintCommandOptions> = {
 
 export async function lint(argv: LintCommandArgv): Promise<number> {
   if (process.platform === 'win32') {
-    console.error(chalk.red('This command is not supported on Windows.'));
+    console.error(colorize('red', 'This command is not supported on Windows.'));
     return 1;
   }
 
   const projects = await findDescendantProjects(argv, false);
   if (!projects) {
-    console.error(chalk.red('No project found.'));
+    console.error(colorize('red', 'No project found.'));
     return 1;
   }
 
@@ -279,7 +279,7 @@ function classifyExplicitLintTarget(
   } else if (argv.format && extension === prettierOnlyExtension) {
     targets.prettierFilePaths.push(lintPath);
   } else if (isPotentialLintTarget(extension) && !project.preferredLinter) {
-    console.error(chalk.red(`No linter found for ${project.name}. Install Oxlint.`));
+    console.error(colorize('red', `No linter found for ${project.name}. Install Oxlint.`));
     targets.missingLintTool = true;
   }
 }
@@ -437,7 +437,7 @@ function printCommandOutput(result: BufferedLintRunResult): void {
   printCommandHeader(result.command, result.cwd);
 
   if (result.exitCode === 0 && shouldSuppressSuccessfulVerifyOutput(result.command)) {
-    console.info(chalk.green('Succeeded.'));
+    console.info(colorize('green', 'Succeeded.'));
     return;
   }
 
@@ -449,7 +449,7 @@ function printCommandOutput(result: BufferedLintRunResult): void {
 }
 
 function printCommandHeader(command: string, cwd: string): void {
-  console.info('\n' + chalk.cyan(chalk.bold('Command:'), command) + chalk.gray(` at ${cwd}`));
+  console.info('\n' + colorize('cyan', `${colorize('bold', 'Command:')} ${command}`) + colorize('gray', ` at ${cwd}`));
 }
 
 function shouldSuppressSuccessfulVerifyOutput(command: string): boolean {

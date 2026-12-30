@@ -1,9 +1,9 @@
-import chalk from 'chalk';
 import type { ArgumentsCamelCase, CommandModule, InferredOptionTypes } from 'yargs';
 
 import { findSelfProjectOrExit } from '../project.js';
 import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
 import { isCI } from '../utils/ci.js';
+import { colorize } from '../utils/colorize.js';
 import { computePreferredPort } from '../utils/port.js';
 import { killListeningProcessesByPort } from '../utils/process.js';
 
@@ -37,7 +37,7 @@ export async function killPortIfNonCi(
   // server (e.g. after SIGKILL) cannot shift the auto-selected URL.
   const port = portEnv ? Number(portEnv) : computePreferredPort(project);
   if (!Number.isInteger(port) || port <= 0) {
-    console.error(chalk.red(`PORT environment variable is invalid: ${portEnv}`));
+    console.error(colorize('red', `PORT environment variable is invalid: ${portEnv}`));
     process.exit(1);
   }
 

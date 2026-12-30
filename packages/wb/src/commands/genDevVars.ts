@@ -2,12 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { writeFileAtomicSync } from '@willbooster/shared-lib-node/src';
-import chalk from 'chalk';
 import type { ArgumentsCamelCase, Argv, CommandModule, InferredOptionTypes } from 'yargs';
 
 import { findSelfProjectOrExit } from '../project.js';
 import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
 import { resolveCloudflareMode, resolveLocalCloudflareConfig } from '../utils/cloudflareConfig.js';
+import { colorize } from '../utils/colorize.js';
 import { resolveDeclaredSecrets } from '../utils/workerSecrets.js';
 
 // A locally served Worker reads the values of its declared secrets from a .dev.vars file next to
@@ -40,7 +40,7 @@ export const genDevVarsCommand: CommandModule<unknown, GenDevVarsCommandOptions>
       .map(([key, value]) => `${key}=${quoteDotenvValue(key, value)}`);
     const outputPath = path.resolve(project.dirPath, argv.path ?? `.dev.vars.${mode}`);
     if (argv.dryRun) {
-      console.info(chalk.cyan(`Would generate ${outputPath} with ${lines.length} declared secrets.`));
+      console.info(colorize('cyan', `Would generate ${outputPath} with ${lines.length} declared secrets.`));
       return;
     }
 
@@ -50,7 +50,7 @@ export const genDevVarsCommand: CommandModule<unknown, GenDevVarsCommandOptions>
     if (!fs.existsSync(outputPath) || fs.readFileSync(outputPath, 'utf8') !== content) {
       writeFileAtomicSync(outputPath, content);
     }
-    console.info(chalk.green(`Generated ${outputPath} with ${lines.length} declared secrets.`));
+    console.info(colorize('green', `Generated ${outputPath} with ${lines.length} declared secrets.`));
   },
 };
 

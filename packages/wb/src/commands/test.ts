@@ -1,8 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import chalk from 'chalk';
-import { distance } from 'fastest-levenshtein';
 import type { ArgumentsCamelCase, Argv, CommandModule, InferredOptionTypes } from 'yargs';
 
 import type { Project } from '../project.js';
@@ -15,6 +13,8 @@ import { findExplicitPlaywrightTargetIndexes } from '../scripts/execution/baseSc
 import { selectScripts } from '../scripts/execution/selectScripts.js';
 import { runWithSpawn } from '../scripts/run.js';
 import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { colorize } from '../utils/colorize.js';
+import { isWithinEditDistance } from '../utils/editDistance.js';
 import { ensurePort } from '../utils/port.js';
 import { findTestStructureViolations, printTestStructureViolations } from '../utils/testStructure.js';
 
@@ -129,7 +129,7 @@ export async function test(argv: TestCommandArgv, options: TestRunOptions = {}):
   };
   const projects = await findDescendantProjects(testArgv);
   if (!projects) {
-    console.error(chalk.red('No project found.'));
+    console.error(colorize('red', 'No project found.'));
     return 1;
   }
 
@@ -420,7 +420,7 @@ function areLinesSimilar(a: string, b: string): boolean {
   if (maxLength === 0) return true;
   if (Math.abs(a.length - b.length) > maxLength * SIMILAR_TEST_OUTPUT_DISTANCE_RATIO) return false;
 
-  return distance(a, b) / maxLength <= SIMILAR_TEST_OUTPUT_DISTANCE_RATIO;
+  return isWithinEditDistance(a, b, Math.floor(maxLength * SIMILAR_TEST_OUTPUT_DISTANCE_RATIO));
 }
 
 export function buildPlaywrightArgsForE2E(

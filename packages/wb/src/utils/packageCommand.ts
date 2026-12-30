@@ -1,8 +1,8 @@
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
-import chalk from 'chalk';
 
 import type { Project } from '../project.js';
 import { configureEnv } from '../scripts/run.js';
+import { colorize } from './colorize.js';
 
 interface PackageCommandArgv {
   dryRun?: boolean;
@@ -43,12 +43,12 @@ export async function runPackageCommand(
   const exitCode = ret.status ?? 1;
 
   if (exitCode !== 0 && !options.allowFailure) {
-    console.info(chalk.red(chalk.bold(`Failed (exit code ${exitCode}):`), command));
+    console.info(colorize('red', `${colorize('bold', `Failed (exit code ${exitCode}):`)} ${command}`));
     throw new PackageCommandError(exitCode);
   }
   return exitCode;
 }
 
 export function printCommand(command: string, cwd: string): void {
-  console.info('\n' + chalk.cyan(chalk.bold('Command:'), command) + chalk.gray(` at ${cwd}`));
+  console.info('\n' + colorize('cyan', `${colorize('bold', 'Command:')} ${command}`) + colorize('gray', ` at ${cwd}`));
 }

@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import chalk from 'chalk';
 import type { CommandModule } from 'yargs';
 
 import type { Project } from '../project.js';
@@ -12,6 +11,7 @@ import { runWithSpawn } from '../scripts/run.js';
 import { normalizeBunLockfile } from '../utils/bunLockfile.js';
 import { buildCfCommand } from '../utils/cloudflare.js';
 import { findCloudflareConfigPath, resolveCloudflareMode } from '../utils/cloudflareConfig.js';
+import { colorize } from '../utils/colorize.js';
 
 const builder = {} as const;
 
@@ -28,7 +28,7 @@ export const genCodeCommand: CommandModule = {
   async handler(argv) {
     const projects = await findDescendantProjects(argv);
     if (!projects) {
-      console.error(chalk.red('No project found.'));
+      console.error(colorize('red', 'No project found.'));
       process.exit(1);
     }
 
@@ -50,7 +50,7 @@ export const genCodeCommand: CommandModule = {
       .map((project) => ({ project, scripts: getGenCodeScripts(project) }))
       .filter(({ scripts }) => scripts.length > 0);
     if (genCodeTargets.length === 0) {
-      console.info(chalk.green('No code generation needed.'));
+      console.info(colorize('green', 'No code generation needed.'));
       return;
     }
     for (const { project, scripts } of genCodeTargets) {

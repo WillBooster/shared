@@ -1,10 +1,10 @@
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
 import type { SpawnAsyncOptions, SpawnAsyncReturns } from '@willbooster/shared-lib-node/src';
-import chalk from 'chalk';
 import type { ArgumentsCamelCase, InferredOptionTypes } from 'yargs';
 
 import type { Project } from '../project.js';
 import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { colorize } from '../utils/colorize.js';
 import { runWithConcurrencyLimit } from '../utils/concurrencyLimit.js';
 import { trackDescendants } from '../utils/leftoverProcesses.js';
 import { isCapturingVerificationOutput } from '../utils/verificationOutput.js';
@@ -104,11 +104,13 @@ export async function runWithSpawn(
   }
   const leftovers = await killingLeftovers;
   if (leftovers?.length) {
-    console.info(chalk.yellow(`Sent SIGTERM to ${leftovers.length} leftover process(es):\n${leftovers.join('\n')}`));
+    console.info(
+      colorize('yellow', `Sent SIGTERM to ${leftovers.length} leftover process(es):\n${leftovers.join('\n')}`)
+    );
   }
   if (shouldProcessSilentOutput) printSilentOutput(ret.stdout, exitCode, opts);
   if (argv.silent && exitCode === 0 && opts.silentSuccessMessage) {
-    console.info(chalk.green(opts.silentSuccessMessage));
+    console.info(colorize('green', opts.silentSuccessMessage));
   }
   opts.onSignal?.(ret.signal);
   printFinishedAndExitIfNeeded(normalizedScript.printable, exitCode, opts, { silentSuccess: argv.silent });
@@ -246,13 +248,13 @@ export function normalizeScript(script: string, project: Project): { printable: 
 export function printStart(normalizedScript: string, project: Project, prefix = 'Start', weak = false): void {
   console.info(
     '\n' +
-      (weak ? chalk.gray : chalk.cyan)(chalk.bold(`${prefix}:`), normalizedScript) +
-      chalk.gray(` at ${project.dirPath}`)
+      colorize(weak ? 'gray' : 'cyan', `${colorize('bold', `${prefix}:`)} ${normalizedScript}`) +
+      colorize('gray', ` at ${project.dirPath}`)
   );
 }
 
 export function printSkippedByDryRun(script: string): void {
-  console.info(chalk.yellow(chalk.bold('Skipped (dry run):'), script));
+  console.info(colorize('yellow', `${colorize('bold', 'Skipped (dry run):')} ${script}`));
 }
 
 export function printFinishedAndExitIfNeeded(
@@ -263,9 +265,9 @@ export function printFinishedAndExitIfNeeded(
 ): void {
   if (exitCode === 0) {
     if (printOptions.silentSuccess) return;
-    console.info(chalk.green(chalk.bold('Finished:'), script));
+    console.info(colorize('green', `${colorize('bold', 'Finished:')} ${script}`));
   } else {
-    console.info(chalk.red(chalk.bold(`Failed (exit code ${exitCode}): `), script));
+    console.info(colorize('red', `${colorize('bold', `Failed (exit code ${exitCode}): `)} ${script}`));
     if (opts.exitIfFailed !== false) {
       process.exit(exitCode ?? 1);
     }

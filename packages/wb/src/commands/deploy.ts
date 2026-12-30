@@ -6,7 +6,6 @@ import { parseEnv } from 'node:util';
 
 import { resolveCascade, spawnAsync } from '@willbooster/shared-lib-node/src';
 import { getErrorMessage } from '@willbooster/shared-lib/src';
-import chalk from 'chalk';
 import type { ArgumentsCamelCase, Argv, CommandModule, InferredOptionTypes } from 'yargs';
 import { z } from 'zod';
 
@@ -29,6 +28,7 @@ import {
   resolveWranglerBuildHookAssetsDirectory,
   selectD1Migrations,
 } from '../utils/cloudflareConfig.js';
+import { colorize } from '../utils/colorize.js';
 import type { ContainersRollout } from '../utils/containerImages.js';
 import { CONTAINER_IMAGE_ENV_PREFIX, planContainerImages } from '../utils/containerImages.js';
 import { exitWithError } from '../utils/exit.js';
@@ -137,7 +137,8 @@ export const deployCommand: CommandModule<unknown, DeployCommandOptions> = {
     const secretKeys = Object.keys(secrets).toSorted();
     await assertWithinCloudflareLimits(context, secrets, secretKeys);
     console.info(
-      chalk.cyan(
+      colorize(
+        'cyan',
         `${argv.buildOnly ? 'Building' : 'Deploying'} ${resolvedConfig.workerName} (${envName}) with ${secretKeys.length} secrets: ${secretKeys.join(', ')}`
       )
     );
@@ -160,7 +161,7 @@ async function deployBuiltWorker(
     // With --dry-run, the build above was only printed.
     if (!context.argv.dryRun) {
       console.info(
-        chalk.green(`Built ${context.resolvedConfig.workerName} (${context.envName}) without deploying it.`)
+        colorize('green', `Built ${context.resolvedConfig.workerName} (${context.envName}) without deploying it.`)
       );
     }
     return;
@@ -242,7 +243,8 @@ function selectD1MigrationsOrExit({ project, resolvedConfig }: WorkerDeployConte
     // drizzle marker detection is heuristic (text scan of drizzle.config.*), so a project that
     // genuinely migrates D1 must be able to notice when no mechanism was selected.
     console.warn(
-      chalk.yellow(
+      colorize(
+        'yellow',
         `No D1 migration mechanism detected for ${formatD1DatabaseNames(d1Migrations.unmanagedD1Databases)} ` +
           '(no "wb.d1Migrations" entry in package.json, no flat SQL files in migrations/, and no drizzle config targeting sqlite/d1-http/durable-sqlite); wb deploy will not run D1 migrations for them.'
       )
@@ -367,7 +369,7 @@ async function assertWithinCloudflareLimits(
   }
   if (combinedCount > 64) {
     console.warn(
-      chalk.yellow(`${combinedCount} variables and secrets${inheritedNote} exceed the Free plan's limit of 64.`)
+      colorize('yellow', `${combinedCount} variables and secrets${inheritedNote} exceed the Free plan's limit of 64.`)
     );
   }
 }
@@ -580,7 +582,7 @@ async function deployCodeAndSecrets(
     printSkippedByDryRun(printableCommand);
     return true;
   }
-  console.info(chalk.cyan(`Running: ${printableCommand}`));
+  console.info(colorize('cyan', `Running: ${printableCommand}`));
 
   const { deployStatus, receivedShutdownSignal } = await runCfWithSecretsFile(project, authEnv, deployArgs, secrets);
   if (receivedShutdownSignal) {
@@ -590,7 +592,7 @@ async function deployCodeAndSecrets(
   }
   if (deployStatus !== 0) {
     // After runCfWithSecretsFile returns: process.exit inside it would skip its finally cleanup.
-    console.error(chalk.red(`cf deploy failed with exit code ${deployStatus ?? 'unknown'}.`));
+    console.error(colorize('red', `cf deploy failed with exit code ${deployStatus ?? 'unknown'}.`));
     process.exit(deployStatus ?? 1);
   }
   return true;
@@ -671,7 +673,9 @@ async function runPostDeployHook({ argv, project, resolvedConfig, authEnv }: Wor
   // its target itself. A stale inherited id must not redirect the hook to another database.
   const hookD1Database = resolvedConfig.d1Databases.length === 1 ? resolvedConfig.d1Databases[0] : undefined;
   if (resolvedConfig.d1Databases.length > 1) {
-    console.warn(chalk.yellow('Multiple D1 bindings exist; CLOUDFLARE_D1_DATABASE_ID is not set for deploy/post.'));
+    console.warn(
+      colorize('yellow', 'Multiple D1 bindings exist; CLOUDFLARE_D1_DATABASE_ID is not set for deploy/post.')
+    );
   }
   await runWithSpawn('YARN run deploy/post', project, argv, {
     env: { ...authEnv, CLOUDFLARE_D1_DATABASE_ID: hookD1Database?.id },
@@ -723,7 +727,7 @@ async function listRemoteWorkerSecretNames({
   authEnv,
 }: WorkerDeployContext): Promise<string[] | undefined> {
   const listArgs = ['workers', 'secrets', 'list', '--mode', envName, '--worker', resolvedConfig.workerName];
-  console.info(chalk.cyan(`Running: cf ${listArgs.join(' ')}`));
+  console.info(colorize('cyan', `Running: cf ${listArgs.join(' ')}`));
   let ret;
   try {
     ret = await spawnAsync('cf', listArgs, {
@@ -736,7 +740,8 @@ async function listRemoteWorkerSecretNames({
     });
   } catch (error) {
     console.warn(
-      chalk.yellow(
+      colorize(
+        'yellow',
         `Failed to run cf to list remote secrets; checking only the local payload against Cloudflare's limits.\n${getErrorMessage(error)}`
       )
     );
@@ -752,7 +757,8 @@ async function listRemoteWorkerSecretNames({
     return [];
   }
   console.warn(
-    chalk.yellow(
+    colorize(
+      'yellow',
       `Failed to list the remote Worker secrets; checking only the local payload against Cloudflare's limits.\n${(ret.stderr || ret.stdout).trim()}`
     )
   );
@@ -800,7 +806,7 @@ export function selectInheritedRemoteSecretNames(
  */
 function prepareLocalBinPath(project: Project): void {
   if (!project.binExists) {
-    console.warn(chalk.yellow('node_modules/.bin not found; relying on PATH to resolve cf.'));
+    console.warn(colorize('yellow', 'node_modules/.bin not found; relying on PATH to resolve cf.'));
   }
 }
 

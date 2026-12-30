@@ -5,12 +5,12 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { treeKill } from '@willbooster/shared-lib-node/src';
-import chalk from 'chalk';
 import { z } from 'zod';
 
 import type { Project } from '../project.js';
 import type { ContainerImage, ResolvedCloudflareConfig } from './cloudflareConfig.js';
 import { resolveDeployCloudflareConfig } from './cloudflareConfig.js';
+import { colorize } from './colorize.js';
 import { buildShellCommand } from './shell.js';
 
 export type ContainersRollout = 'none' | 'gradual' | 'immediate';
@@ -204,7 +204,7 @@ async function publishImage(
   const image = `${source.repositoryName}:${source.tag}`;
   const publishedReference = await findPublishedImage(source, registryHost, deployment);
   if (publishedReference) {
-    console.info(chalk.cyan(`Reusing the published container image ${image}.`));
+    console.info(colorize('cyan', `Reusing the published container image ${image}.`));
     return publishedReference;
   }
   await buildAndPushImage(source, deployment);
@@ -296,7 +296,7 @@ async function buildAndPushImage(
       removeDirectory
     );
     await runStoppingWithWb('tar', ['-xf', archive, '-C', contextDir], project, project.env, removeDirectory);
-    console.info(chalk.cyan(`Building the container image ${image} from ${source.treeish}.`));
+    console.info(colorize('cyan', `Building the container image ${image} from ${source.treeish}.`));
     await runStoppingWithWb(
       // The Docker executable cf and Wrangler run, so that the build and cf's push use the same one.
       project.env.WRANGLER_DOCKER_BIN || 'docker',
@@ -336,7 +336,7 @@ async function runStoppingWithWb(
   env: Readonly<Record<string, string | undefined>>,
   cleanUp?: () => void
 ): Promise<void> {
-  console.info(chalk.cyan(`Running: ${buildShellCommand([command, ...args])}`));
+  console.info(colorize('cyan', `Running: ${buildShellCommand([command, ...args])}`));
   const child = spawn(command, args, { cwd: project.dirPath, env: env as NodeJS.ProcessEnv, stdio: 'inherit' });
   const handlers = SHUTDOWN_SIGNALS.map((signal) => {
     const handler = (): void => {

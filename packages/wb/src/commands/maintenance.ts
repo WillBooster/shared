@@ -5,11 +5,11 @@ import path from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 
 import { treeKill } from '@willbooster/shared-lib-node/src';
-import chalk from 'chalk';
 import type { Argv, CommandModule, InferredOptionTypes } from 'yargs';
 
 import { findSelfProjectOrExit, type Project } from '../project.js';
 import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { colorize } from '../utils/colorize.js';
 import { killPortContainerAndProcess, removeStaleProcess } from '../utils/process.js';
 
 const builder = {
@@ -178,15 +178,15 @@ async function createAndListenMaintenanceServer(port: number): Promise<http.Serv
 
 function handleMaintenanceStartupError(port: number, error: NodeJS.ErrnoException): never {
   if (error.code === 'EADDRINUSE') {
-    console.error(chalk.red(`Port ${port} is already in use.`));
+    console.error(colorize('red', `Port ${port} is already in use.`));
   } else {
-    console.error(chalk.red(`Maintenance server error: ${error.message}`));
+    console.error(colorize('red', `Maintenance server error: ${error.message}`));
   }
   process.exit(1);
 }
 
 function handleRuntimeMaintenanceServerError(error: Error): void {
-  console.error(chalk.red(`Maintenance server error: ${error.message}`));
+  console.error(colorize('red', `Maintenance server error: ${error.message}`));
   process.exit(1);
 }
 
@@ -237,7 +237,7 @@ async function waitForShutdown(server: http.Server): Promise<void> {
         try {
           await closeMaintenanceServer(server);
         } catch (error) {
-          console.error(chalk.red(`Failed to close maintenance server: ${(error as Error).message}`));
+          console.error(colorize('red', `Failed to close maintenance server: ${(error as Error).message}`));
         } finally {
           resolve();
         }

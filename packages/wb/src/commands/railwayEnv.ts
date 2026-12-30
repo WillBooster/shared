@@ -4,12 +4,12 @@ import path from 'node:path';
 
 import { readEnvironmentVariables, spawnAsync } from '@willbooster/shared-lib-node/src';
 import type { EnvReaderOptions } from '@willbooster/shared-lib-node/src';
-import chalk from 'chalk';
 import type { ArgumentsCamelCase, Argv, CommandModule, InferredOptionTypes } from 'yargs';
 
 import type { Project } from '../project.js';
 import { findSelfProjectOrExit } from '../project.js';
 import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { colorize } from '../utils/colorize.js';
 import { selectFnoxSourcedKeys } from '../utils/envSources.js';
 import { exitWithError } from '../utils/exit.js';
 
@@ -53,20 +53,21 @@ export const railwayEnvCommand: CommandModule<unknown, RailwayEnvCommandOptions>
     const envName = project.env.WB_ENV;
     if (!envName || envName === 'development' || envName === 'test') {
       console.error(
-        chalk.red(`WB_ENV must name a deploy environment (e.g. staging or production), but is ${envName}.`)
+        colorize('red', `WB_ENV must name a deploy environment (e.g. staging or production), but is ${envName}.`)
       );
       process.exit(1);
     }
 
     const entries = resolveRailwayVariables(argv, project);
     if (entries.length === 0) {
-      console.info(chalk.yellow('No environment variables to sync to Railway.'));
+      console.info(colorize('yellow', 'No environment variables to sync to Railway.'));
       return;
     }
 
     if (argv.dryRun) {
       console.info(
-        chalk.cyan(
+        colorize(
+          'cyan',
           `Would sync ${entries.length} variable(s) to Railway (${envName}): ${entries.map(([key]) => key).join(', ')}`
         )
       );
@@ -105,10 +106,12 @@ export async function pushRailwayVariables(
   if (ret.status !== 0) {
     const detail = ret.stderr.trim();
     if (detail) console.error(detail);
-    console.error(chalk.red(`Failed to sync environment variables to Railway (exit ${ret.status}). Keys: ${keyNames}`));
+    console.error(
+      colorize('red', `Failed to sync environment variables to Railway (exit ${ret.status}). Keys: ${keyNames}`)
+    );
     process.exit(ret.status ?? 1);
   }
-  console.info(chalk.green(`Synced ${entries.length} variable(s) to Railway (${envName}): ${keyNames}`));
+  console.info(colorize('green', `Synced ${entries.length} variable(s) to Railway (${envName}): ${keyNames}`));
 }
 
 /** The fnox-declared variables of the current WB_ENV to push to Railway, with their effective values. */
