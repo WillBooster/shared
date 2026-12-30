@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { parse as parseJsonc } from '@willbooster/jsonc';
-import { memoize, withRetry } from '@willbooster/shared-lib/src';
+import { ignoreError, memoize, withRetry } from '@willbooster/shared-lib/src';
 import { z } from 'zod';
 
 import { workspacePackageNames } from './privatePackages.js';
@@ -51,7 +51,8 @@ export function inHouseScopedDependencies(config: WorkspaceRootLike): string[] {
 function lockedPackageNames(dirPath: string): string[] {
   const filePath = path.resolve(dirPath, 'bun.lock');
   if (!fs.existsSync(filePath)) return [];
-  const lockfile = bunLockSchema.safeParse(parseJsonc(fs.readFileSync(filePath, 'utf8')));
+  // Bun regenerates a lockfile with conflict markers, which must not keep the names from other sources out.
+  const lockfile = bunLockSchema.safeParse(ignoreError(() => parseJsonc(fs.readFileSync(filePath, 'utf8'))));
   // The key of an aliased dependency is its alias, while Bun gates the resolved `name@version`.
   return Object.values(lockfile.data?.packages ?? {}).map(([id]) => id.slice(0, id.indexOf('@', 1)));
 }
