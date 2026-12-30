@@ -24,6 +24,7 @@
         "oxlint": "1.99.0",
         "oxlint-tsgolint": "7.1.2000",
         "semantic-release": "26.0.3",
+        "zod": "4.6.7",
       },
     },
     "packages/shared-lib": {
@@ -183,7 +184,6 @@
         "npm-package-arg": "14.0.0",
         "semver": "7.8.6",
         "typescript": "7.1.2",
-        "yargs": "18.2.1",
         "zod": "4.6.7",
       },
       "devDependencies": {
@@ -196,7 +196,7 @@
         "@types/node": "26.6.12",
         "@types/npm-package-arg": "6.1.4",
         "@types/semver": "7.8.0",
-        "@types/yargs": "17.0.35",
+        "@willbooster/args": "1.1.2",
         "@willbooster/jsonc": "1.1.1",
         "@willbooster/oxlint-config": "1.4.9",
         "@willbooster/shared-lib": "workspace:*",
@@ -950,6 +950,8 @@
     "@vue/server-renderer": ["@vue/server-renderer@3.5.47", "", { "dependencies": { "@vue/compiler-ssr": "3.5.47", "@vue/runtime-dom": "3.5.47", "@vue/shared": "3.5.47" } }, "sha512-WoHtOIi0msvWk85150TcCEWdKfeEcPO2wo8yQ0lWi1UWiNjiVWi+5ZKYhO4gHe4D5Nb0uBVBzZJOtJfS+JAstA=="],
 
     "@vue/shared": ["@vue/shared@3.5.47", "", {}, "sha512-MrIBiAoWPEs9NBg2ZElTghaUMDfpVL+Zbogw31saY9vmHXShBncOAUzuYkAVASRWB3AsDhgCcn8L9LDG7Lez2Q=="],
+
+    "@willbooster/args": ["@willbooster/args@1.1.2", "", {}, "sha512-OKi/xtV4ECCtnC660PSlAf5VouK+FraOMtwkPUcBW6sxvXE2ytDwFtPQUdcE+zl3qYCJhiSv35kTwD/Hd5OKyA=="],
 
     "@willbooster/jsonc": ["@willbooster/jsonc@1.1.1", "", {}, "sha512-zKhJFHrlRX8+CuNuCtB0FXCQlzdF/4MbA/HUhgcaBjEsKHxR4QaiSSgBvS3M0Biw1PdJdrUQ+tG5/uyIh3jNtw=="],
 
