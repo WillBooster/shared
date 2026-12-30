@@ -20,6 +20,9 @@ import { prependNodeModulesBinToPath } from '../utils/binPath.js';
 import { isCI } from '../utils/ci.js';
 import { colorize } from '../utils/colorize.js';
 
+/** semantic-release's own npm plugin and its replacement, this package's main export. */
+const npmPlugins: ReadonlySet<unknown> = new Set(['@semantic-release/npm', '@willbooster/wb']);
+
 type ReleaseArgv = Partial<ArgumentsCamelCase<InferredOptionTypes<typeof sharedOptionsBuilder>>> & {
   args?: unknown[];
   '--'?: unknown[];
@@ -32,7 +35,7 @@ export const releaseCommand: CommandModule = {
     "reinstall with the hoisted linker (npm cannot walk Bun's isolated node_modules layout), " +
     'rewrite `workspace:` ranges npm cannot parse, run the release, then restore the modified files. ' +
     'Extra arguments (e.g. `--debug`, after `--`) are forwarded to the release command. ' +
-    'Before running semantic-release (not multi-semantic-release), fail unless `npm whoami` authenticates against each registry other than npmjs.org that @semantic-release/npm publishes to, or when those registries cannot be determined. ' +
+    'Before running semantic-release (not multi-semantic-release), fail unless `npm whoami` authenticates against each registry other than npmjs.org that the npm publish plugin publishes to, or when those registries cannot be determined. ' +
     'When semantic-release fails after pushing the version tag and the run can establish that nothing was published, delete the tag and its note and print how to release the version again; otherwise keep the tag and print the manual recovery. ' +
     `With the ${releasePluginName} semantic-release plugin, first complete a release that a failed run left pending.`,
   builder: (yargs: Argv<unknown>) => yargs.parserConfiguration({ 'populate--': true }),
@@ -99,12 +102,12 @@ export async function release(argv: ReleaseArgv, projectPathForTesting?: string)
         await prepareNpmCompatibleLayout(project, argv, modifiedFiles, activeChild);
       } else {
         // The hoisted reinstall and workspace-range rewrite exist solely so npm (which the
-        // @semantic-release/npm plugin shells out to) can digest the checkout; without that plugin
+        // publish plugin shells out to) can digest the checkout; without that plugin
         // the release runs directly on the isolated layout (issue #1000).
         console.info(
           colorize(
             'cyan',
-            'Skipping the hoisted reinstall because the semantic-release configuration does not include @semantic-release/npm.'
+            'Skipping the hoisted reinstall because the semantic-release configuration includes no npm publish plugin.'
           )
         );
       }
@@ -225,7 +228,7 @@ async function spawnAndWait(
 
 /**
  * Whether the release can publish to npm. True unless a plugin list is explicitly configured
- * (in a JSON-parseable source) and omits `@semantic-release/npm` everywhere in scope — the root
+ * (in a JSON-parseable source) and omits the npm plugin everywhere in scope — the root
  * and, for multi-semantic-release monorepos, each workspace package (a package-level plugin list
  * overrides the root's). semantic-release's DEFAULT plugin list includes the npm plugin, so a
  * missing plugin list, a non-JSON config file, or an `extends` preset conservatively keeps the
@@ -247,7 +250,7 @@ export async function releasePublishesToNpm(
 }
 
 function pluginsIncludeNpm(plugins: readonly unknown[]): boolean {
-  return plugins.some((plugin) => parsePluginEntry(plugin).name === '@semantic-release/npm');
+  return plugins.some((plugin) => npmPlugins.has(parsePluginEntry(plugin).name));
 }
 
 /**
@@ -339,7 +342,7 @@ async function verifyNpmPublishAuth(project: Project, argv: ReleaseArgv, activeC
   // multi-semantic-release publishes each workspace package with its own configuration, which is not read here.
   if (argv.dryRun || findMultiSemanticReleasePackageName(project)) return;
   await verifyPublishRegistryAuth(project, getForwardedArgs(argv), activeChild, () =>
-    resolvePluginOptions(project, '@semantic-release/npm')
+    resolvePluginOptions(project, npmPlugins)
   );
 }
 
@@ -761,12 +764,13 @@ const nonPublishingPreparePlugins = new Set([
   '@semantic-release/changelog',
   '@semantic-release/git',
   '@semantic-release/npm',
+  '@willbooster/wb',
 ]);
 
 /**
  * Returns why `tag` may have been released, or `undefined` when nothing can have been published. semantic-release logs
  * these lines around each plugin step: a prepare step runs before the tag push and may publish (e.g., an exec
- * `prepareCmd`), and only @semantic-release/npm's publish outcome can be checked afterwards, since `npm publish` can
+ * `prepareCmd`), and only the npm plugin's publish outcome can be checked afterwards, since `npm publish` can
  * fail after the upload (e.g., in `postpublish`).
  */
 async function findPossiblePublish(project: Project, tag: string, log: string): Promise<string | undefined> {
@@ -777,7 +781,7 @@ async function findPossiblePublish(project: Project, tag: string, log: string): 
   if (publishingPreparePlugin) return `the prepare step of ${publishingPreparePlugin} ran and may have published`;
   if (log.includes('Completed step "publish"')) return 'a publish step completed';
   const publishPlugins = startedPlugins(log, 'publish');
-  const uncheckablePlugin = publishPlugins.find((plugin) => plugin !== '@semantic-release/npm');
+  const uncheckablePlugin = publishPlugins.find((plugin) => !npmPlugins.has(plugin));
   if (uncheckablePlugin) return `the publish step of ${uncheckablePlugin} started and its outcome cannot be checked`;
   if (publishPlugins.length > 0 && (await npmMayHoldVersion(project, tag))) return 'npm may hold its version';
 }
@@ -788,7 +792,7 @@ function startedPlugins(log: string, step: 'prepare' | 'publish'): string[] {
 
 /** semantic-release logs @semantic-release/exec's prepare step even when no command is configured for it. */
 function execRunsPrepareCmd(project: Project): boolean {
-  const optionsList = resolvePluginOptions(project, '@semantic-release/exec');
+  const optionsList = resolvePluginOptions(project, new Set(['@semantic-release/exec']));
   return !optionsList || optionsList.some((options) => options.prepareCmd !== undefined || options.cmd !== undefined);
 }
 
@@ -805,10 +809,13 @@ const pluginStepNames = [
 ];
 
 /**
- * Returns the options semantic-release passes to each configured instance of `pluginName`: the top-level options under
+ * Returns the options semantic-release passes to each configured instance of `pluginNames`: the top-level options under
  * the plugin's own. Returns `undefined` when they cannot be read statically (e.g., a non-JSON config or a preset).
  */
-function resolvePluginOptions(project: Project, pluginName: string): Record<string, unknown>[] | undefined {
+function resolvePluginOptions(
+  project: Project,
+  pluginNames: ReadonlySet<unknown>
+): Record<string, unknown>[] | undefined {
   const config = readSemanticReleaseConfig(project.dirPath, project.packageJson);
   // A preset or a step-specific plugin definition (e.g. `prepare: { prepareCmd }`) may add options.
   if (config === 'unknown' || config?.extends !== undefined || pluginStepNames.some((step) => step in (config ?? {}))) {
@@ -819,7 +826,7 @@ function resolvePluginOptions(project: Project, pluginName: string): Record<stri
   const optionsList: Record<string, unknown>[] = [];
   for (const plugin of plugins) {
     const { name, options: ownOptions } = parsePluginEntry(plugin);
-    if (name !== pluginName) continue;
+    if (!pluginNames.has(name)) continue;
     if (ownOptions !== undefined && (typeof ownOptions !== 'object' || ownOptions === null)) return;
     optionsList.push({ ...config, ...(ownOptions as object | undefined) });
   }
@@ -847,12 +854,12 @@ async function deleteRefs(project: Project, refs: string[], remoteRefs: Map<stri
 }
 
 /**
- * Returns whether the npm registry may hold the version of `tag`, which @semantic-release/npm publishes before its
+ * Returns whether the npm registry may hold the version of `tag`, which the npm plugin publishes before its
  * publish step can still fail. Only a registry that answers that it lacks the version rules it out.
  */
 async function npmMayHoldVersion(project: Project, tag: string): Promise<boolean> {
   // Its publish step fails only after attempting an upload: with `npmPublish: false` or a private package it returns.
-  const optionsList = resolvePluginOptions(project, '@semantic-release/npm');
+  const optionsList = resolvePluginOptions(project, npmPlugins);
   if (optionsList?.length !== 1) return true;
   const manifest = readPublishedManifest(project, optionsList[0]!);
   const name = manifest?.name;
