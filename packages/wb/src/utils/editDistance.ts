@@ -11,8 +11,11 @@ export function isWithinEditDistance(a: string, b: string, maxDistance: number):
   const center = maxDistance + 1;
   const reaches = new Int32Array(2 * maxDistance + 3).fill(-1);
   for (let distance = 0; distance <= maxDistance; distance++) {
-    let previousReach = -1;
-    for (let diagonal = -distance; diagonal <= distance; diagonal++) {
+    // The other diagonals are out of reach, or too far from the last one for the remaining edits.
+    const first = Math.max(-distance, lastDiagonal - (maxDistance - distance));
+    const last = Math.min(distance, lastDiagonal + (maxDistance - distance));
+    let previousReach = reaches[first + center - 1] ?? -1;
+    for (let diagonal = first; diagonal <= last; diagonal++) {
       const currentReach = reaches[diagonal + center] ?? -1;
       const nextReach = reaches[diagonal + center + 1] ?? -1;
       // An insertion, a substitution, and a deletion.
