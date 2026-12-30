@@ -62,9 +62,7 @@ export async function waitOn(
   const deadline = timeout === undefined ? Number.POSITIVE_INFINITY : Date.now() + timeout;
   while (!(await checkResource(deadline))) {
     const remainingMs = deadline - Date.now();
-    if (remainingMs <= 0) {
-      throw new Error(`Timed out waiting for: ${resource.startsWith('tcp:') ? resource : new URL(resource).host}`);
-    }
+    if (remainingMs <= 0) throw new Error('Timed out waiting for the resource.');
     await setTimeout(Math.min(interval, remainingMs));
   }
 }

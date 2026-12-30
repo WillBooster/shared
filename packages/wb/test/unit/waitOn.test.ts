@@ -55,7 +55,8 @@ function closeServer(server: net.Server | http.Server): Promise<void> {
 }
 
 it.each([
-  ['http://user:FAKE@127.0.0.1:1/FAKE?token=FAKE', 'Timed out waiting for: 127.0.0.1:1'],
+  ['http://user:FAKE@127.0.0.1:1/FAKE?token=FAKE', 'Timed out waiting for the resource.'],
+  ['tcp://FAKE@localhost:1', 'Timed out waiting for the resource.'],
   ['htp://localhost/?token=FAKE', 'Unsupported resource.'],
   ['localhost/?token=FAKE', 'Unsupported resource.'],
   ['tcp:user:FAKE@localhost:1', 'Invalid TCP resource.'],
