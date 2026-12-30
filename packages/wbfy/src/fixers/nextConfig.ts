@@ -56,10 +56,7 @@ export async function fixNextConfigJson(config: PackageConfig): Promise<void> {
       .map((property) => property.text);
     const needsBlitzCompiler = config.depending.blitz && !config.depending.vinext;
     const experimental = needsBlitzCompiler ? getBlitzExperimentalProperty(objectLiteral, source) : undefined;
-    const compilerText =
-      removedProperty && ast.isPropertyAssignment(removedProperty)
-        ? `reactCompiler: ${removedProperty.initializer.getText(source)}`
-        : reactCompilerProperty.text;
+    const compilerText = removedProperty?.getText(source) ?? reactCompilerProperty.text;
     if (needsBlitzCompiler && !experimental) {
       propertyTexts.push(`experimental: { ${compilerText} }`);
     }
