@@ -13,7 +13,7 @@ test('preserves base dependencies used by nested tsconfigs when generating packa
   const dirPath = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'wbfy-nested-tsconfig-')));
   const packageDir = path.join(dirPath, 'packages/library');
   const packageJsonPath = path.join(dirPath, 'package.json');
-  const packageJson = { devDependencies: { '@tsconfig/node-lts': '26.0.1' } };
+  const packageJson = { devDependencies: { '@tsconfig/node-lts': '26.0.1', '@tsconfig/node-ts': '23.6.5' } };
   try {
     await fs.mkdir(packageDir, { recursive: true });
     await fs.writeFile(packageJsonPath, JSON.stringify(packageJson));
@@ -30,6 +30,7 @@ test('preserves base dependencies used by nested tsconfigs when generating packa
       .object({ devDependencies: z.record(z.string(), z.string()) })
       .parse(JSON.parse(await fs.readFile(packageJsonPath, 'utf8')));
     expect(generated.devDependencies['@tsconfig/node-lts']).toBe('26.0.1');
+    expect(generated.devDependencies['@tsconfig/node-ts']).toBeUndefined();
   } finally {
     await disposeTypeScriptApi();
     await fs.rm(dirPath, { recursive: true, force: true });
