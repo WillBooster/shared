@@ -93,7 +93,7 @@ describe.each(['node', 'bun'])('%s: bin/index.js dotenv fast path', (runtime) =>
     await fs.mkdir(path.join(projectDirPath, '.git'), { recursive: true });
     await fs.writeFile(
       path.join(projectDirPath, 'fnox.toml'),
-      '[secrets]\nCOLOR = { default = "base" }\n\n[profiles.development.secrets]\nCOLOR = { default = "development" }\n\n[profiles.staging.secrets]\nCOLOR = { default = "staging" }\n'
+      '[secrets]\nCOLOR = { default = "base" }\n\n[profiles.development.secrets]\nCOLOR = { default = "development" }\n\n[profiles.staging.secrets]\nCOLOR = { default = "staging" }\nWB_ENV = { default = "staging" }\n'
     );
     const run = (option: string, env: NodeJS.ProcessEnv): ReturnType<typeof spawnAsync> =>
       spawnAsync(runtimePath, [binIndexPath, 'dotenv', option, '--', 'sh', '-c', 'echo "$COLOR" "$WB_ENV"'], {
@@ -104,7 +104,7 @@ describe.each(['node', 'bun'])('%s: bin/index.js dotenv fast path', (runtime) =>
     expect(selected.stdout, selected.stderr).toBe('staging staging\n');
     const byNodeEnv = await run('--cascade-node-env', { FNOX_PROFILE: 'development', NODE_ENV: 'staging' });
     expect(byNodeEnv.stdout, byNodeEnv.stderr).toBe('staging staging\n');
-    const base = await run('--no-auto-cascade-env', {});
+    const base = await run('--no-auto-cascade-env', { FNOX_PROFILE: 'staging' });
     expect(base.stdout, base.stderr).toBe('base \n');
     const conflicting = await run('--cascade-env=staging', { WB_ENV: 'production' });
     expect(conflicting.status).toBe(1);

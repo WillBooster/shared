@@ -118,11 +118,18 @@ function readAndApplyEnvironmentVariables(argv: SharedArgs, cwd: string): void {
   const runtimeEnv = process.env;
   const selectedMode = argv.cascadeEnv ?? (argv.cascadeNodeEnv ? runtimeEnv.NODE_ENV || 'development' : undefined);
   const exportedWbEnv = runtimeEnv.WB_ENV;
+  // Checked before applying the sources, because the selected profile can define WB_ENV and hide the conflict.
+  if (selectedMode && standardWbEnvModes.has(selectedMode) && exportedWbEnv && exportedWbEnv !== selectedMode) {
+    console.error(`WB_ENV is exported as "${exportedWbEnv}" although an option selects "${selectedMode}".`);
+    process.exit(1);
+  }
   // The mode is FORCED only by an option or an exported WB_ENV; it drives the forced-mode override
   // below and the validation at the end.
   const mode = selectedMode ?? (argv.autoCascadeEnv ? exportedWbEnv : undefined);
   const fnoxCascade =
     mode || (argv.autoCascadeEnv ? runtimeEnv.FNOX_PROFILE || runtimeEnv.NODE_ENV || 'development' : undefined);
+  // fnox and the child would otherwise select this profile by themselves.
+  if (!fnoxCascade) delete process.env.FNOX_PROFILE;
   // Values from a forced mode's own fnox profile win over variables inherited from the parent
   // shell — except on CI, where injected env vars must keep overriding committed values
   // (see https://github.com/WillBooster/shared/issues/930).

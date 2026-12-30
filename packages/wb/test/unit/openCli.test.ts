@@ -16,6 +16,13 @@ describe('wb open-cli', () => {
     expect(result.stderr).toContain('Open it manually.');
   });
 
+  it('names the target of a failed opening without credentials', async () => {
+    const result = await runOpenCli(['--optional', 'https://user:FAKE@example.com/FAKE?token=FAKE']);
+
+    expect(result.stderr).toContain('Could not open https://example.com:');
+    expect(result.stderr).not.toContain('FAKE');
+  });
+
   it('reports a failure when opening was explicitly requested', async () => {
     const result = await runOpenCli([target]);
 

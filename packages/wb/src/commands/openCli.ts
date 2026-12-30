@@ -35,7 +35,10 @@ export const openCliCommand = defineCommand({
     } catch (error) {
       if (argv.optional && argv.target) {
         console.warn(
-          colorize('yellow', `Could not open the URL or file: ${getErrorMessage(error)}. Open it manually.`)
+          colorize(
+            'yellow',
+            `Could not open ${describeTarget(argv.target)}: ${getErrorMessage(error)}. Open it manually.`
+          )
         );
         return;
       }
@@ -44,6 +47,13 @@ export const openCliCommand = defineCommand({
     }
   },
 });
+
+/** Names the target without the parts of a URL that can hold a credential. */
+function describeTarget(target: string): string {
+  if (!URL.canParse(target)) return target;
+  const { origin } = new URL(target);
+  return origin === 'null' ? 'the URL' : origin;
+}
 
 export function openTarget(target: string): Promise<void> {
   const command = process.platform === 'darwin' ? 'open' : process.platform === 'linux' ? 'xdg-open' : undefined;
