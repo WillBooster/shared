@@ -172,7 +172,7 @@ minimumReleaseAgeExcludes = [
 });
 
 test('the refresh command adds only in-house packages, and later runs keep them', async () => {
-  const requestedUrls = mockRegistry({ 'in-house-tool': ['exkazuu'], zod: ['colinhacks'] });
+  const requestedUrls = mockRegistry({ 'refreshed-tool': ['exkazuu'], zod: ['colinhacks'] });
   const log = spyOn(console, 'log').mockImplementation(() => {});
   const info = spyOn(console, 'info').mockImplementation(() => {});
   const tempDirPath = await fs.promises.realpath(fs.mkdtempSync(path.join(os.tmpdir(), 'wbfy-refresh-')));
@@ -189,14 +189,21 @@ minimumReleaseAgeExcludes = [
 singleQuote = false # kept
 `;
     fs.writeFileSync(filePath, before);
-    await updateReleaseAgeExcludes(tempDirPath, ['@willbooster/brand-new', 'in-house-tool', 'zod', 'unreachable-tool']);
+    await updateReleaseAgeExcludes(tempDirPath, [
+      '@willbooster/brand-new',
+      'refreshed-tool',
+      'zod',
+      'unreachable-refreshed-tool',
+    ]);
     expect(log).toHaveBeenCalledTimes(1);
     expect(info).not.toHaveBeenCalled();
     expect(JSON.parse(log.mock.lastCall?.[0] as string)).toEqual({
-      inHouse: ['@willbooster/brand-new', 'in-house-tool'],
-      thirdParty: ['zod', 'unreachable-tool'],
+      inHouse: ['@willbooster/brand-new', 'refreshed-tool'],
+      thirdParty: ['zod', 'unreachable-refreshed-tool'],
     });
-    expect(requestedUrls.some((url) => url.includes('brand-new'))).toBe(false);
+    expect(new Set(requestedUrls.map((url) => new URL(url).pathname))).toEqual(
+      new Set(['/refreshed-tool', '/zod', '/unreachable-refreshed-tool'])
+    );
     const content = fs.readFileSync(filePath, 'utf8');
     expect(content.replace(/(?:  "[^"]+",\n)+/, '  "build-ts",\n')).toBe(before);
     const config = createConfig({ dirPath: tempDirPath, packageJson: {} });
@@ -204,9 +211,9 @@ singleQuote = false # kept
     await generateBunfigToml(config, true);
     const excludes = (Bun.TOML.parse(fs.readFileSync(filePath, 'utf8')) as BunfigExcludes).install
       .minimumReleaseAgeExcludes;
-    expect(excludes).toEqual(expect.arrayContaining(['@willbooster/brand-new', 'in-house-tool', '@openai/codex']));
+    expect(excludes).toEqual(expect.arrayContaining(['@willbooster/brand-new', 'refreshed-tool', '@openai/codex']));
     expect(excludes).not.toContain('zod');
-    expect(excludes).not.toContain('unreachable-tool');
+    expect(excludes).not.toContain('unreachable-refreshed-tool');
   } finally {
     fs.rmSync(tempDirPath, { force: true, recursive: true });
   }
