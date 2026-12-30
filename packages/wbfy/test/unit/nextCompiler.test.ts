@@ -15,14 +15,20 @@ test('reapplying Blitz configuration keeps the compiler experimental and preserv
       path.join(dirPath, 'package.json'),
       JSON.stringify({ name: 'app', dependencies: { blitz: '3.0.2', next: '15.5.31' } })
     );
-    await fs.writeFile(filePath, 'export default { reactCompiler: true, experimental: { optimizeCss: true } };\n');
+    await fs.writeFile(
+      filePath,
+      "export default { reactCompiler: { compilationMode: 'annotation' }, experimental: { optimizeCss: true } };\n"
+    );
     const config = await getPackageConfig(dirPath, { isRoot: true });
     assert.ok(config);
     await fixNextConfigJson(config);
     const first = await fs.readFile(filePath, 'utf8');
     const module = await import(filePath);
     expect(module.default.reactCompiler).toBeUndefined();
-    expect(module.default.experimental).toEqual({ optimizeCss: true, reactCompiler: true });
+    expect(module.default.experimental).toEqual({
+      optimizeCss: true,
+      reactCompiler: { compilationMode: 'annotation' },
+    });
     await fixNextConfigJson(config);
     expect(await fs.readFile(filePath, 'utf8')).toBe(first);
   } finally {

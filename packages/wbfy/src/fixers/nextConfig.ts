@@ -50,8 +50,12 @@ export async function fixNextConfigJson(config: PackageConfig): Promise<void> {
       .map((property) => property.text);
     const experimental = findProperty(objectLiteral, 'experimental', source);
     const needsBlitzCompiler = config.depending.blitz && !config.depending.vinext;
+    const compilerText =
+      removedProperty && ast.isPropertyAssignment(removedProperty)
+        ? `reactCompiler: ${removedProperty.initializer.getText(source)}`
+        : reactCompilerProperty.text;
     if (needsBlitzCompiler && !experimental) {
-      propertyTexts.push('experimental: { reactCompiler: true }');
+      propertyTexts.push(`experimental: { ${compilerText} }`);
     }
     const edits = [
       ...(removedProperty ? [removePropertyEdit(source, removedProperty)] : []),
@@ -66,7 +70,7 @@ export async function fixNextConfigJson(config: PackageConfig): Promise<void> {
         throw new Error('Blitz next.config experimental must be an object literal');
       }
       if (!findProperty(experimental.initializer, 'reactCompiler', source)) {
-        edits.push(insertPropertiesEdit(source, experimental.initializer, [reactCompilerProperty.text]));
+        edits.push(insertPropertiesEdit(source, experimental.initializer, [compilerText]));
       }
     }
     if (edits.length === 0) return;
