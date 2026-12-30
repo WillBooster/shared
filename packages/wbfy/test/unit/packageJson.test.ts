@@ -3,7 +3,6 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { $ } from 'bun';
 import type { PackageJson } from 'type-fest';
 
 import { generatePackageJson } from '../../src/generators/packageJson.js';
@@ -663,46 +662,6 @@ test('declares the semantic-release plugins listed in .releaserc.json', async ()
     expect(devDependencies?.['@semantic-release/commit-analyzer']).toMatch(/^\d+\.\d+\.\d+$/u);
     expect(devDependencies?.['@semantic-release/release-notes-generator']).toMatch(/^\d+\.\d+\.\d+$/u);
     expect(devDependencies?.['@semantic-release/exec']).toBe('7.1.0');
-  } finally {
-    await fs.rm(dirPath, { force: true, recursive: true });
-  }
-});
-
-// The npm CLI that @semantic-release/npm depends on bundles a vulnerable tar.
-test('keeps the npm CLI out of the lockfile of a semantic-release repository', async () => {
-  const dirPath = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'wbfy-npm-plugin-')));
-  try {
-    const packageJsonPath = path.join(dirPath, 'package.json');
-    await fs.writeFile(
-      packageJsonPath,
-      JSON.stringify({
-        name: 'released-lib',
-        devDependencies: {
-          '@semantic-release/npm': '14.0.1',
-          '@willbooster/wb': '25.0.0',
-          'semantic-release': '26.0.3',
-        },
-        overrides: { undici: '8.14.1' },
-      })
-    );
-    await fs.writeFile(
-      path.join(dirPath, '.releaserc.json'),
-      JSON.stringify({ branches: ['main'], plugins: ['@semantic-release/npm'] })
-    );
-    const config = await getPackageConfig(dirPath, { isRoot: true });
-    if (!config) throw new Error('Expected a package config');
-
-    await generatePackageJson(config, config, false);
-
-    const { devDependencies, overrides } = JSON.parse(await fs.readFile(packageJsonPath, 'utf8')) as PackageJson;
-    expect(overrides).toEqual({
-      '@semantic-release/npm': `npm:@willbooster/wb@${devDependencies?.['@willbooster/wb']}`,
-      undici: '8.14.1',
-    });
-    // Its `wb` command would take the place of the repository's own.
-    expect(devDependencies).not.toHaveProperty(['@semantic-release/npm']);
-    await $`bun install`.cwd(dirPath).quiet();
-    expect(await fs.readFile(path.join(dirPath, 'bun.lock'), 'utf8')).not.toContain('"npm@');
   } finally {
     await fs.rm(dirPath, { force: true, recursive: true });
   }

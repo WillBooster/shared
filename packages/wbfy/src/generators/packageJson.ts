@@ -41,7 +41,6 @@ const typescriptDependency = 'typescript';
 const babelReactCompilerDependency = 'babel-plugin-react-compiler';
 const wbDependency = '@willbooster/wb';
 const buildTsDependency = 'build-ts';
-const npmReleasePluginDependency = '@semantic-release/npm';
 const lefthookDependency = 'lefthook';
 const managedDependencyNames = new Set([
   wbDependency,
@@ -125,9 +124,6 @@ async function core(
 
   if (!skipAddingDeps) {
     await installDependencyUpdates(config, rootConfig, jsonObj, dependencyUpdates);
-  }
-  if (config.isRoot && config.depending.semanticRelease) {
-    await replaceNpmReleasePlugin(config, rootConfig, filePath);
   }
   await formatPackageJson(config);
 }
@@ -396,41 +392,13 @@ function applySemanticReleaseConventions(
   // Bun's isolated linker or from a bunx/npx cache.
   for (const dependency of [
     ...(scriptInstallsSemanticRelease ? [] : ['semantic-release']),
-    // wb replaces the npm plugin.
-    ...config.release.plugins.filter(
-      (plugin) => isSemanticReleasePluginPackage(plugin) && plugin !== npmReleasePluginDependency
-    ),
+    ...config.release.plugins.filter(isSemanticReleasePluginPackage),
   ]) {
     if (!jsonObj.devDependencies[dependency] && !jsonObj.dependencies[dependency]) {
       devDependencies.push(dependency);
     }
   }
   jsonObj.version = '0.0.0-semantically-released';
-}
-
-/**
- * semantic-release depends on @semantic-release/npm even where nothing is published, and the npm CLI that it depends on
- * bundles a vulnerable tar, which no override of tar reaches. The override replaces the package with the repository's
- * own wb, whose main export is the plugin that .releaserc.json names instead.
- */
-async function replaceNpmReleasePlugin(
-  config: PackageConfig,
-  rootConfig: PackageConfig,
-  filePath: string
-): Promise<void> {
-  // Read again, since `bun add` may have raised wb.
-  const jsonObj = await readPackageJson(filePath);
-  const wbSpecifier = jsonObj.dependencies[wbDependency] ?? jsonObj.devDependencies[wbDependency];
-  const wbVersion =
-    semver.valid(wbSpecifier) ?? semver.valid(await getManagedDependencyVersion(config, rootConfig, wbDependency));
-  if (!wbVersion) {
-    logger.failedSteps.add(`replace ${npmReleasePluginDependency} in ${config.dirPath}`);
-    return;
-  }
-  delete jsonObj.devDependencies[npmReleasePluginDependency];
-  jsonObj.overrides = { ...jsonObj.overrides, [npmReleasePluginDependency]: `npm:${wbDependency}@${wbVersion}` };
-  removeEmptyDependencySections(jsonObj);
-  await fsUtil.generateFile(filePath, JSON.stringify(jsonObj, undefined, 2));
 }
 
 function applyPlaywrightConventions(
