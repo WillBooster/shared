@@ -1,5 +1,9 @@
 import type { PackageConfig } from '../packageConfig.js';
 
+export function usesNextConfig(config: PackageConfig): boolean {
+  return config.depending.next || config.depending.blitz;
+}
+
 export function doesContainJsOrTs(config: PackageConfig): boolean {
   return (
     config.doesContainJavaScript ||

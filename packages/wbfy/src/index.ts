@@ -73,7 +73,7 @@ import { readProjectDirection } from './projectDirection.js';
 import { assertSafeDependencySources } from './utils/dependencySourcePolicy.js';
 import { fsUtil } from './utils/fsUtil.js';
 import { hasGitHubToken } from './utils/githubUtil.js';
-import { doesContainJava, doesContainJsOrTs } from './utils/packageCapabilities.js';
+import { doesContainJava, doesContainJsOrTs, usesNextConfig } from './utils/packageCapabilities.js';
 import { spawnAndReturnStatus, spawnAndReturnStdout } from './utils/spawnUtil.js';
 import { disposeTypeScriptApi } from './utils/typescriptApi.js';
 import { getWbfyVersion, getWbfyVersionLabel } from './utils/version.js';
@@ -637,7 +637,7 @@ function getSourceFixers(config: PackageConfig): PooledGenerator[] {
   if (config.depending.playwrightTest) {
     fixers.push(() => fixPlaywrightConfig(config));
   }
-  if (config.depending.next) {
+  if (usesNextConfig(config)) {
     fixers.push(() => fixNextConfigJson(config));
   }
   if (config.depending.vinext) {

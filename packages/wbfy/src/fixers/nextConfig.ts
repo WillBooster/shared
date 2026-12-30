@@ -7,7 +7,13 @@ import { logger } from '../logger.js';
 import type { PackageConfig } from '../packageConfig.js';
 import { runWithConcurrencyLimit } from '../utils/concurrencyLimit.js';
 import { fsUtil } from '../utils/fsUtil.js';
-import { applyTextEdits, findProperty, insertPropertiesEdit, removePropertyEdit } from '../utils/objectLiteralEdit.js';
+import {
+  applyTextEdits,
+  findProperty,
+  insertPropertiesEdit,
+  removePropertyEdit,
+  type TextEdit,
+} from '../utils/objectLiteralEdit.js';
 import { parseSourceFile } from '../utils/typescriptApi.js';
 
 // Settings every WillBooster Next.js project should carry. `name` is the top-level
@@ -19,6 +25,7 @@ const managedProperties: readonly { name: string; text: string }[] = [
 ];
 const reactCompilerProperty = { name: 'reactCompiler', text: 'reactCompiler: true' };
 
+// code-gauge-allow functionCognitiveComplexity -- Keep the edits for both compiler locations in one atomic plan.
 export async function fixNextConfigJson(config: PackageConfig): Promise<void> {
   return logger.functionIgnoringException('fixNextConfigJson', async () => {
     const filePath = ['ts', 'mts', 'cts', 'js', 'mjs', 'cjs']
@@ -36,23 +43,66 @@ export async function fixNextConfigJson(config: PackageConfig): Promise<void> {
     const { source, objectLiteral } = extracted;
 
     // vinext ignores `reactCompiler`; fixers/viteConfig.ts enables the compiler in vite.config.ts instead.
-    const removedProperty = config.depending.vinext
-      ? findProperty(objectLiteral, reactCompilerProperty.name, source)
-      : undefined;
-    const propertyTexts = (config.depending.vinext ? managedProperties : [reactCompilerProperty, ...managedProperties])
+    const removedProperty =
+      config.depending.vinext || config.depending.blitz
+        ? findProperty(objectLiteral, reactCompilerProperty.name, source)
+        : undefined;
+    const propertyTexts = (
+      config.depending.vinext || config.depending.blitz
+        ? managedProperties
+        : [reactCompilerProperty, ...managedProperties]
+    )
       .filter((property) => !findProperty(objectLiteral, property.name, source))
       .map((property) => property.text);
+    const needsBlitzCompiler = config.depending.blitz && !config.depending.vinext;
+    const experimental = needsBlitzCompiler ? getBlitzExperimentalProperty(objectLiteral, source) : undefined;
+    const compilerText = removedProperty?.getText(source) ?? reactCompilerProperty.text;
+    if (needsBlitzCompiler && !experimental) {
+      propertyTexts.push(`experimental: { ${compilerText} }`);
+    }
     const edits = [
       ...(removedProperty ? [removePropertyEdit(source, removedProperty)] : []),
       ...(propertyTexts.length > 0
         ? [insertPropertiesEdit(source, objectLiteral, propertyTexts, removedProperty)]
         : []),
     ];
+    // Blitz is pinned to Next.js 15, where the React compiler is experimental.
+    // Emitting the Next.js 16 top-level option leaves the compiler disabled.
+    const compilerEdit = needsBlitzCompiler ? getBlitzCompilerEdit(source, experimental, compilerText) : undefined;
+    if (compilerEdit) edits.push(compilerEdit);
     if (edits.length === 0) return;
 
     const newContent = applyTextEdits(source.text, edits);
     await runWithConcurrencyLimit(() => fsUtil.generateFile(filePath, newContent));
   });
+}
+
+function getBlitzExperimentalProperty(
+  objectLiteral: ast.ObjectLiteralExpression,
+  source: ast.SourceFile
+): ast.ObjectLiteralElementLike | undefined {
+  const experimental = findProperty(objectLiteral, 'experimental', source);
+  // Compiler keys inherited through spreads cannot be relocated without evaluating their sources.
+  if (objectLiteral.properties.some(ast.isSpreadAssignment)) {
+    throw new Error('Blitz next.config must declare its settings explicitly without top-level spreads');
+  }
+  return experimental;
+}
+
+function getBlitzCompilerEdit(
+  source: ast.SourceFile,
+  experimental: ast.ObjectLiteralElementLike | undefined,
+  compilerText: string
+): TextEdit | undefined {
+  if (!experimental) return undefined;
+  if (!ast.isPropertyAssignment(experimental) || !ast.isObjectLiteralExpression(experimental.initializer)) {
+    throw new Error('Blitz next.config experimental must be an object literal');
+  }
+  if (experimental.initializer.properties.some(ast.isSpreadAssignment)) {
+    throw new Error('Blitz next.config experimental must declare its settings explicitly without spreads');
+  }
+  if (findProperty(experimental.initializer, 'reactCompiler', source)) return undefined;
+  return insertPropertiesEdit(source, experimental.initializer, [compilerText]);
 }
 
 async function getNextConfigObjectLiteral(

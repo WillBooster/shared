@@ -18,7 +18,7 @@ import { fsUtil } from '../utils/fsUtil.js';
 import { gitHubUtil } from '../utils/githubUtil.js';
 import { classifyScriptSegment, splitScriptSegments } from '../utils/managedScriptSegment.js';
 import { combineMerge } from '../utils/mergeUtil.js';
-import { doesContainJava, doesContainJsOrTs } from '../utils/packageCapabilities.js';
+import { doesContainJava, doesContainJsOrTs, usesNextConfig } from '../utils/packageCapabilities.js';
 import { spawnAndReturnStatus, spawnAndReturnStdout } from '../utils/spawnUtil.js';
 import { getTsconfigBaseDependencies, managedTsconfigBaseDependencies } from '../utils/tsconfigBase.js';
 import { parseSourceFile } from '../utils/typescriptApi.js';
@@ -211,7 +211,7 @@ function needsTypeScriptCompiler(config: PackageConfig, jsonObj: WritablePackage
 }
 
 function isNextFamily(config: PackageConfig): boolean {
-  return config.depending.next || config.depending.blitz || config.depending.vinext;
+  return usesNextConfig(config) || config.depending.vinext;
 }
 
 function updateScripts(config: PackageConfig, jsonObj: WritablePackageJson): void {
@@ -282,13 +282,13 @@ async function applyPackageJsonConventions(
     applyRootPackageJsonConventions(config, rootConfig, jsonObj, updates);
   }
 
-  // fixers/nextConfig.ts enables `reactCompiler: true` for every Next.js project outside vinext, and Next.js
+  // fixers/nextConfig.ts enables the compiler (under experimental for Blitz), and Next.js
   // resolves `babel-plugin-react-compiler` at build time when React Compiler is on. Add it here so
   // the managed next.config never breaks `next build` with an unresolved-package error.
   // fixers/viteConfig.ts enables it in vinext instead, whose @vitejs/plugin-react runs `oxc-transform-react`.
   if (config.depending.vinext) {
     devDependencies.push('oxc-transform-react');
-  } else if (config.depending.next) {
+  } else if (usesNextConfig(config)) {
     devDependencies.push(babelReactCompilerDependency);
   }
 
