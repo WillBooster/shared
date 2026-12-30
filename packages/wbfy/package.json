@@ -66,9 +66,9 @@
     "@willbooster/wb": "workspace:*",
     "@willbooster/xml": "1.0.2",
     "@willbooster/yaml": "1.0.2",
-    "build-ts": "21.0.47",
+    "build-ts": "21.0.49",
     "lefthook": "2.3.3",
-    "oxlint": "1.98.0",
+    "oxlint": "1.99.0",
     "oxlint-tsgolint": "7.1.2000",
     "type-fest": "6.0.3"
   },

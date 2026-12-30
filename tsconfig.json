@@ -20,7 +20,13 @@
     "typeRoots": ["./node_modules/@types", "./@types"],
     "types": ["node", "bun"]
   },
-  "exclude": ["packages/*/test/fixtures", "test/fixtures", "packages/*/test/fixtures/**/*", "test/fixtures/**/*"],
+  "exclude": [
+    "packages/*/test/fixtures",
+    "packages/shared-lib-next",
+    "test/fixtures",
+    "packages/*/test/fixtures/**/*",
+    "test/fixtures/**/*"
+  ],
   "extends": ["@tsconfig/bun/tsconfig.json", "@tsconfig/node-lts/tsconfig.json", "@tsconfig/node-ts/tsconfig.json"],
   "include": [
     "*.config.mts",
