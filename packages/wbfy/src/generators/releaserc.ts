@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
 import merge from 'deepmerge';
 import { z } from 'zod';
@@ -10,21 +11,25 @@ import { runWithConcurrencyLimit } from '../utils/concurrencyLimit.js';
 import { fsUtil } from '../utils/fsUtil.js';
 import { overwriteMerge } from '../utils/mergeUtil.js';
 
-/**
- * Conventional Commits parsing on top of the plugins' bundled Angular preset, shared by the commit
- * analyzer and the release notes generator so that a `type!:` header both bumps the major version
- * and appears in the notes. The `conventionalcommits` preset is not used because
- * repositories may still have `@semantic-release/release-notes-generator` 14, whose
- * `conventional-changelog-writer` v8 cannot render with `conventional-changelog-conventionalcommits` v10.
- */
+// Squash titles allow parentheses in scopes. Both patterns must stop at the first "): " or ")!: "
+// so the breaking pattern cannot take a later marker from the subject.
+const scope = String.raw`(?:(?!\)!?: ).)*`;
+const typeAndScope = String.raw`^(\w*)(?:\((${scope})\))?`;
+
+// The conventionalcommits v10 preset cannot render with the v8 writer in release-notes-generator 14.
 const parserOpts = {
-  headerPattern: String.raw`^(\w*)(?:\((.*)\))?!?: (.*)$`,
-  breakingHeaderPattern: String.raw`^(\w*)(?:\((.*)\))?!: (.*)$`,
+  headerPattern: `${typeAndScope}!?: (.*)$`,
+  breakingHeaderPattern: `${typeAndScope}!: (.*)$`,
   noteKeywords: ['BREAKING CHANGE', 'BREAKING-CHANGE'],
   // The conventionalcommits pattern, unlike the Angular one, does not release on `git revert -m`'s
   // `This reverts commit <hash>, reversing`. `(?i:…)` stands in for its `i` flag, which a JSON string cannot carry.
   revertPattern: String.raw`^(?i:(?:Revert|revert:)\s"?([\s\S]+?)"?\s*This reverts commit (\w*)\.)`,
 };
+
+const releaseRules = [
+  { breaking: true, release: 'major' },
+  { type: 'revert', release: 'patch' },
+];
 
 const managedPluginOptions: Record<string, Record<string, unknown>> = {
   '@semantic-release/commit-analyzer': { parserOpts },
@@ -54,9 +59,17 @@ export async function generateReleaserc(rootConfig: PackageConfig): Promise<void
       if (!managedOptions) return pluginEntry;
 
       const { preset: _preset, ...otherConfig } = oldConfig;
+      if (plugin === '@semantic-release/commit-analyzer') {
+        otherConfig.releaseRules = withReleaseDefaults(otherConfig.releaseRules);
+      }
       return [plugin, merge.all([otherConfig, managedOptions], { arrayMerge: overwriteMerge })];
     });
     const newContent = JSON.stringify(settings, undefined, 2);
     await runWithConcurrencyLimit(() => fsUtil.generateFile(filePath, newContent));
   });
+}
+
+function withReleaseDefaults(value: unknown): unknown[] {
+  const rules = z.array(z.unknown()).default([]).parse(value);
+  return [...rules, ...releaseRules.filter((rule) => !rules.some((current) => isDeepStrictEqual(current, rule)))];
 }
