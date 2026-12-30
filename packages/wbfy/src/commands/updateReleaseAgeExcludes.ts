@@ -30,5 +30,6 @@ export async function updateReleaseAgeExcludes(dirPath: string, packageNames: st
   if (missing.length > 0) {
     throw new Error(`${filePath} has no release-age gate to exempt ${missing.join(', ')} from.`);
   }
-  console.log(JSON.stringify({ inHouse, thirdParty }));
+  // The build removes console.log calls.
+  process.stdout.write(`${JSON.stringify({ inHouse, thirdParty })}\n`);
 }
