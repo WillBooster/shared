@@ -699,6 +699,8 @@ test('keeps the npm CLI out of the lockfile of a semantic-release repository', a
       '@semantic-release/npm': `npm:@willbooster/wb@${devDependencies?.['@willbooster/wb']}`,
       undici: '8.14.1',
     });
+    // Its `wb` command would take the place of the repository's own.
+    expect(devDependencies).not.toHaveProperty(['@semantic-release/npm']);
     await $`bun install`.cwd(dirPath).quiet();
     expect(await fs.readFile(path.join(dirPath, 'bun.lock'), 'utf8')).not.toContain('"npm@');
   } finally {
