@@ -111,6 +111,7 @@ sortImports = true
 sortPackageJson = true
 trailingComma = "es5"
 ignorePatterns = [
+  "/AGENTS.md",
   "**/.agents/**",
   "**/.claude/**",
   "**/.devcontainer/**",
