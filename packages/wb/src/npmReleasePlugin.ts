@@ -1,7 +1,7 @@
 /**
  * The package's main export: a semantic-release plugin that stands in for `@semantic-release/npm`, whose bundled npm
- * CLI brings a vulnerable tar into lockfiles. An override aliases that name to this package, so semantic-release and
- * multi-semantic-release load it as `@semantic-release/npm`. It runs the npm CLI on PATH, since `bun publish` cannot
+ * CLI brings a vulnerable tar into lockfiles. An override aliases that name to this package, so a configuration that
+ * still names the original loads it too. It runs the npm CLI on PATH, since `bun publish` cannot
  * create provenance. A publishable package must declare `publishConfig.registry`.
  */
 

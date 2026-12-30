@@ -111,9 +111,6 @@ async function core(
     dependencyUpdates,
     skipAddingDeps || !config.doesContainPackageJson
   );
-  if (config.isRoot && config.depending.semanticRelease) {
-    await replaceNpmReleasePlugin(config, rootConfig, jsonObj);
-  }
   removeEmptyDependencySections(jsonObj);
 
   delete jsonObj.packageManager;
@@ -128,6 +125,9 @@ async function core(
 
   if (!skipAddingDeps) {
     await installDependencyUpdates(config, rootConfig, jsonObj, dependencyUpdates);
+  }
+  if (config.isRoot && config.depending.semanticRelease) {
+    await replaceNpmReleasePlugin(config, rootConfig, filePath);
   }
   await formatPackageJson(config);
 }
@@ -396,7 +396,7 @@ function applySemanticReleaseConventions(
   // Bun's isolated linker or from a bunx/npx cache.
   for (const dependency of [
     ...(scriptInstallsSemanticRelease ? [] : ['semantic-release']),
-    // replaceNpmReleasePlugin declares the npm plugin.
+    // wb replaces the npm plugin.
     ...config.release.plugins.filter(
       (plugin) => isSemanticReleasePluginPackage(plugin) && plugin !== npmReleasePluginDependency
     ),
@@ -410,36 +410,27 @@ function applySemanticReleaseConventions(
 
 /**
  * semantic-release depends on @semantic-release/npm even where nothing is published, and the npm CLI that it depends on
- * bundles a vulnerable tar, which no override of tar reaches. wb's main export replaces the plugin; the version equals
- * that of the repository's own wb, so that the lockfile gains no second wb.
+ * bundles a vulnerable tar, which no override of tar reaches. The override replaces the package with the repository's
+ * own wb, whose main export is the plugin that .releaserc.json names instead.
  */
 async function replaceNpmReleasePlugin(
   config: PackageConfig,
   rootConfig: PackageConfig,
-  jsonObj: WritablePackageJson
+  filePath: string
 ): Promise<void> {
+  // Read again, since `bun add` may have raised wb.
+  const jsonObj = await readPackageJson(filePath);
   const wbSpecifier = jsonObj.dependencies[wbDependency] ?? jsonObj.devDependencies[wbDependency];
-  // `bun add` later raises an older pin to the managed version and keeps a newer one.
-  const [wbVersion] = [await getManagedDependencyVersion(config, rootConfig, wbDependency), wbSpecifier]
-    .filter((version) => version !== undefined && semver.valid(version) !== null)
-    .toSorted((a, b) => semver.rcompare(a!, b!));
+  const wbVersion =
+    semver.valid(wbSpecifier) ?? semver.valid(await getManagedDependencyVersion(config, rootConfig, wbDependency));
   if (!wbVersion) {
     logger.failedSteps.add(`replace ${npmReleasePluginDependency} in ${config.dirPath}`);
     return;
   }
-
-  const alias = `npm:${wbDependency}@${wbVersion}`;
-  jsonObj.overrides = { ...jsonObj.overrides, [npmReleasePluginDependency]: alias };
-  if (wbSpecifier?.startsWith('workspace:')) {
-    // A direct dependency would link the `wb` command of the published wb over that of the workspace. The release
-    // finds the plugin anyway, since it runs with hoisted node_modules.
-    delete jsonObj.devDependencies[npmReleasePluginDependency];
-  } else if (
-    config.release.plugins.includes(npmReleasePluginDependency) ||
-    jsonObj.devDependencies[npmReleasePluginDependency]
-  ) {
-    jsonObj.devDependencies[npmReleasePluginDependency] = alias;
-  }
+  delete jsonObj.devDependencies[npmReleasePluginDependency];
+  jsonObj.overrides = { ...jsonObj.overrides, [npmReleasePluginDependency]: `npm:${wbDependency}@${wbVersion}` };
+  removeEmptyDependencySections(jsonObj);
+  await fsUtil.generateFile(filePath, JSON.stringify(jsonObj, undefined, 2));
 }
 
 function applyPlaywrightConventions(
@@ -1301,9 +1292,8 @@ async function getInstallDependencySpecifier(
   dependency: string
 ): Promise<string> {
   // TypeScript is version-capped in Blitz repositories, so its install specifier must carry the
-  // managed version — a bare `bun add` would install the incompatible latest. That of wb must equal
-  // the version that replaceNpmReleasePlugin wrote, even when a release lands in between.
-  if (dependency === wbDependency || (dependency === typescriptDependency && isBlitzRepository(config, rootConfig))) {
+  // managed version — a bare `bun add` would install the incompatible latest.
+  if (dependency === typescriptDependency && isBlitzRepository(config, rootConfig)) {
     return `${dependency}@${await getManagedDependencyVersion(config, rootConfig, dependency)}`;
   }
   return dependency;

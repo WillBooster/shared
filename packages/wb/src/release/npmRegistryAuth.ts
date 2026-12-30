@@ -13,20 +13,20 @@ import type { Project } from '../project.js';
  * trusted publishing), so a token another registry rejects (e.g. after a password rotation on a private registry) would
  * fail only the publish, after semantic-release has pushed the version tag. This runs the same check for every other
  * registry that the npm plugin publishes to, before anything is released. npmReleasePlugin.ts verifies every registry
- * itself, so this can go once every repository aliases @semantic-release/npm to it.
+ * itself, so this can go once no repository uses @semantic-release/npm.
  */
 export async function verifyPublishRegistryAuth(
   project: Pick<Project, 'dirPath' | 'env'>,
   forwardedArgs: string[],
   /** Receives each npm child so that the caller's signal handler can terminate it. */
   activeChild: { current: ChildProcess | undefined },
-  /** Returns the options of each @semantic-release/npm instance, or `undefined` when they cannot be read statically. */
+  /** Returns the options of each npm plugin instance, or `undefined` when they cannot be read statically. */
   readNpmPluginOptionsList: () => Record<string, unknown>[] | undefined
 ): Promise<void> {
   const npmPluginOptionsList = readNpmPluginOptionsList();
   if (!npmPluginOptionsList) {
     throw new Error(
-      'Cannot tell which registry @semantic-release/npm publishes to, so its authentication cannot be verified before releasing. Configure semantic-release in JSON (e.g. .releaserc.json) without `extends` or step-specific plugin definitions.'
+      'Cannot tell which registry the npm publish plugin publishes to, so its authentication cannot be verified before releasing. Configure semantic-release in JSON (e.g. .releaserc.json) without `extends` or step-specific plugin definitions.'
     );
   }
   const publishedPackages = npmPluginOptionsList.flatMap((options) => {
@@ -71,10 +71,10 @@ function assertForwardedArgsKeepNpmOptions(forwardedArgs: string[]): void {
   for (let index = 0; index < forwardedArgs.length; index++) {
     const arg = forwardedArgs[index]!;
     if (arg === '--branches' && /^[^-,][^,]*$/u.test(forwardedArgs[index + 1] ?? '')) index++;
-    // Any other option may override the @semantic-release/npm options (e.g. `--pkgRoot`).
+    // Any other option may override the npm plugin's options (e.g. `--pkgRoot`).
     else if (!['--debug', '--dry-run', '-d', '--no-ci'].includes(arg)) {
       throw new Error(
-        `Unsupported argument \`${arg}\`: \`wb release\` verifies the registry that @semantic-release/npm publishes to before releasing, so it forwards only --debug, --dry-run, -d, --no-ci, and --branches <branch> to semantic-release.`
+        `Unsupported argument \`${arg}\`: \`wb release\` verifies the registry that the npm publish plugin publishes to before releasing, so it forwards only --debug, --dry-run, -d, --no-ci, and --branches <branch> to semantic-release.`
       );
     }
   }
@@ -107,7 +107,7 @@ const publishedManifestSchema = z.object({
   publishConfig: z.object({ registry: z.string().optional() }).optional(),
 });
 
-/** Reads the manifest that @semantic-release/npm publishes with `options`, or `undefined` when it cannot be read. */
+/** Reads the manifest that the npm plugin publishes with `options`, or `undefined` when it cannot be read. */
 export function readPublishedManifest(
   project: Pick<Project, 'dirPath'>,
   options: Record<string, unknown>
