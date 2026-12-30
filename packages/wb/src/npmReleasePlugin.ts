@@ -7,6 +7,7 @@
 
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 import semver from 'semver';
@@ -169,21 +170,27 @@ async function canExchangeOidcToken(packageName: string, { env, logger }: Contex
 }
 
 async function runNpm(args: string[], registry: string, { cwd, env, stderr, stdout }: Context): Promise<void> {
-  const { host, pathname } = new URL(registry);
-  const code = await new Promise<number | null>((resolve, reject) => {
-    const child = spawn('npm', args, {
-      cwd,
-      env: {
-        ...env,
-        // npm reads a registry's token only from its configuration, never from NPM_TOKEN.
-        ...(env.NPM_TOKEN && { [`npm_config_//${host}${pathname.replace(/\/?$/u, '/')}:_authToken`]: env.NPM_TOKEN }),
-      },
-      stdio: ['ignore', 'pipe', 'pipe'],
+  const tempDirPath = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-npm-'));
+  try {
+    // npm reads a registry's token only from its configuration. The global one yields to the token that the project's
+    // or user's .npmrc holds for the registry, which NPM_TOKEN must not replace. npm itself expands the variable.
+    const globalConfigPath = path.join(tempDirPath, 'npmrc');
+    const { host, pathname } = new URL(registry);
+    const tokenLine = `//${host}${pathname.replace(/\/?$/u, '/')}:_authToken=\${NPM_TOKEN}\n`;
+    fs.writeFileSync(globalConfigPath, env.NPM_TOKEN ? tokenLine : '');
+    const code = await new Promise<number | null>((resolve, reject) => {
+      const child = spawn('npm', args, {
+        cwd,
+        env: { ...env, npm_config_globalconfig: globalConfigPath },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      // Not inherited: semantic-release masks secrets in its own streams.
+      child.stdout.pipe(stdout, { end: false });
+      child.stderr.pipe(stderr, { end: false });
+      child.on('error', reject).on('close', resolve);
     });
-    // Not inherited: semantic-release masks secrets in its own streams.
-    child.stdout.pipe(stdout, { end: false });
-    child.stderr.pipe(stderr, { end: false });
-    child.on('error', reject).on('close', resolve);
-  });
-  if (code !== 0) throw new Error(`npm ${args.join(' ')} exited with ${code}.`);
+    if (code !== 0) throw new Error(`npm ${args.join(' ')} exited with ${code}.`);
+  } finally {
+    fs.rmSync(tempDirPath, { force: true, recursive: true });
+  }
 }
