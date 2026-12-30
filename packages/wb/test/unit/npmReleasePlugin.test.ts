@@ -70,10 +70,11 @@ test(
 );
 
 // The release workflow passes the npmjs.org token in NPM_TOKEN and that of another registry in .npmrc.
-test(
-  'prefers the token that .npmrc holds for the registry to NPM_TOKEN',
-  async () => {
+test.each([['project'], ['user']] as const)(
+  "prefers the token that the %s's .npmrc holds for the registry to NPM_TOKEN",
+  async (npmrcOwner) => {
     const { output, status } = await release({
+      npmrcOwner,
       env: { NPM_TOKEN: 'of-another-registry', REGISTRY_TOKEN: 'valid' },
       manifest: { name: '@example/package', publishConfig: { registry: registryUrl } },
       npmrc: `${registryUrl.replace('http:', '')}:_authToken=\${REGISTRY_TOKEN}\n`,
@@ -154,6 +155,7 @@ async function release({
   env = {},
   manifest,
   npmrc = '',
+  npmrcOwner = 'project',
   options = {},
 }: {
   args?: string[];
@@ -161,6 +163,7 @@ async function release({
   env?: Record<string, string>;
   manifest: Record<string, unknown>;
   npmrc?: string;
+  npmrcOwner?: 'project' | 'user';
   options?: Record<string, unknown>;
 }): Promise<{ manifest: Record<string, unknown>; output: string; status: number | null; tags: string[] }> {
   const dirPath = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-npm-release-plugin-test-'));
@@ -189,7 +192,7 @@ async function release({
     fs.writeFileSync(manifestPath, JSON.stringify(manifest));
     fs.writeFileSync(path.join(repoDirPath, 'package.json'), JSON.stringify({ name: 'root', private: true }));
     fs.writeFileSync(path.join(repoDirPath, '.gitignore'), 'node_modules\n');
-    fs.writeFileSync(path.join(repoDirPath, '.npmrc'), npmrc);
+    fs.writeFileSync(path.join(npmrcOwner === 'project' ? repoDirPath : dirPath, '.npmrc'), npmrc);
     fs.writeFileSync(
       path.join(repoDirPath, '.releaserc.json'),
       JSON.stringify({

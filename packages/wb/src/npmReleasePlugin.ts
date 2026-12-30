@@ -172,16 +172,11 @@ async function canExchangeOidcToken(packageName: string, { env, logger }: Contex
 async function runNpm(args: string[], registry: string, { cwd, env, stderr, stdout }: Context): Promise<void> {
   const tempDirPath = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-npm-'));
   try {
-    // npm reads a registry's token only from its configuration. The global one yields to the token that the project's
-    // or user's .npmrc holds for the registry, which NPM_TOKEN must not replace. npm itself expands the variable.
-    const globalConfigPath = path.join(tempDirPath, 'npmrc');
-    const { host, pathname } = new URL(registry);
-    const tokenLine = `//${host}${pathname.replace(/\/?$/u, '/')}:_authToken=\${NPM_TOKEN}\n`;
-    fs.writeFileSync(globalConfigPath, env.NPM_TOKEN ? tokenLine : '');
     const code = await new Promise<number | null>((resolve, reject) => {
-      const child = spawn('npm', args, {
+      const configArgs = env.NPM_TOKEN ? ['--userconfig', writeUserConfig(tempDirPath, registry, env)] : [];
+      const child = spawn('npm', [...args, ...configArgs], {
         cwd,
-        env: { ...env, npm_config_globalconfig: globalConfigPath },
+        env,
         stdio: ['ignore', 'pipe', 'pipe'],
       });
       // Not inherited: semantic-release masks secrets in its own streams.
@@ -193,4 +188,20 @@ async function runNpm(args: string[], registry: string, { cwd, env, stderr, stdo
   } finally {
     fs.rmSync(tempDirPath, { force: true, recursive: true });
   }
+}
+
+/**
+ * Writes the user's npm configuration with NPM_TOKEN, which npm does not read itself, as the token for the registry.
+ * The line comes first, and the project's .npmrc outranks the file, so a token that either holds for the registry wins:
+ * the release workflow passes the npmjs.org token in NPM_TOKEN and that of another registry in .npmrc.
+ */
+function writeUserConfig(dirPath: string, registry: string, env: Context['env']): string {
+  const originalPath = env.NPM_CONFIG_USERCONFIG ?? path.join(os.homedir(), '.npmrc');
+  const original = fs.existsSync(originalPath) ? fs.readFileSync(originalPath, 'utf8') : '';
+  const { host, pathname } = new URL(registry);
+  const filePath = path.join(dirPath, '.npmrc');
+  // npm expands the variable.
+  const tokenLine = `//${host}${pathname.replace(/\/?$/u, '/')}:_authToken=\${NPM_TOKEN}`;
+  fs.writeFileSync(filePath, `${tokenLine}\n${original}`);
+  return filePath;
 }

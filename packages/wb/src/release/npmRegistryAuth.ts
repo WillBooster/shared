@@ -12,7 +12,8 @@ import type { Project } from '../project.js';
  * @semantic-release/npm verifies its token with `npm whoami` only for the official npm registry (where it also supports
  * trusted publishing), so a token another registry rejects (e.g. after a password rotation on a private registry) would
  * fail only the publish, after semantic-release has pushed the version tag. This runs the same check for every other
- * registry that the npm plugin publishes to, before anything is released.
+ * registry that the npm plugin publishes to, before anything is released. npmReleasePlugin.ts verifies every registry
+ * itself, so this can go once every repository aliases @semantic-release/npm to it.
  */
 export async function verifyPublishRegistryAuth(
   project: Pick<Project, 'dirPath' | 'env'>,
