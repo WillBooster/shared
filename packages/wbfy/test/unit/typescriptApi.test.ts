@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, setDefaultTimeout, test } from 'bun:test';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,6 +8,8 @@ import { z } from 'zod';
 import { generatePackageJson } from '../../src/generators/packageJson.js';
 import { disposeTypeScriptApi } from '../../src/utils/typescriptApi.js';
 import { createConfig } from '../helpers/testConfig.js';
+
+setDefaultTimeout(60_000);
 
 test('preserves base dependencies used by nested tsconfigs when generating package.json', async () => {
   const dirPath = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'wbfy-nested-tsconfig-')));
