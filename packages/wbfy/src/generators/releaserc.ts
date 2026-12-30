@@ -10,16 +10,12 @@ import { runWithConcurrencyLimit } from '../utils/concurrencyLimit.js';
 import { fsUtil } from '../utils/fsUtil.js';
 import { overwriteMerge } from '../utils/mergeUtil.js';
 
-/**
- * Conventional Commits parsing on top of the plugins' bundled Angular preset, shared by the commit
- * analyzer and the release notes generator so that a `type!:` header both bumps the major version
- * and appears in the notes. The `conventionalcommits` preset is not used because
- * repositories may still have `@semantic-release/release-notes-generator` 14, whose
- * `conventional-changelog-writer` v8 cannot render with `conventional-changelog-conventionalcommits` v10.
- */
+const typeAndScope = String.raw`^(\w*)(?:\(([^)]*)\))?`;
+
+// The conventionalcommits v10 preset cannot render with the v8 writer in release-notes-generator 14.
 const parserOpts = {
-  headerPattern: String.raw`^(\w*)(?:\((.*)\))?!?: (.*)$`,
-  breakingHeaderPattern: String.raw`^(\w*)(?:\((.*)\))?!: (.*)$`,
+  headerPattern: `${typeAndScope}!?: (.*)$`,
+  breakingHeaderPattern: `${typeAndScope}!: (.*)$`,
   noteKeywords: ['BREAKING CHANGE', 'BREAKING-CHANGE'],
   // The conventionalcommits pattern, unlike the Angular one, does not release on `git revert -m`'s
   // `This reverts commit <hash>, reversing`. `(?i:…)` stands in for its `i` flag, which a JSON string cannot carry.
@@ -27,7 +23,13 @@ const parserOpts = {
 };
 
 const managedPluginOptions: Record<string, Record<string, unknown>> = {
-  '@semantic-release/commit-analyzer': { parserOpts },
+  '@semantic-release/commit-analyzer': {
+    parserOpts,
+    releaseRules: [
+      { breaking: true, release: 'major' },
+      { type: 'revert', release: 'patch' },
+    ],
+  },
   '@semantic-release/release-notes-generator': { parserOpts },
   '@semantic-release/github': {
     // cf. https://github.com/semantic-release/semantic-release/issues/2204#issuecomment-1508417704
