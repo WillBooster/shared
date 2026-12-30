@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { defineCommand, runCli } from '@willbooster/args';
 import { normalizeBunLockfile } from '@willbooster/shared-lib-node/src';
 import { ignoreError, ignoreErrorAsync } from '@willbooster/shared-lib/src';
 import { lt } from 'semver';
-import yargs from 'yargs';
 
 import { updateApprovedCargoCrate } from './commands/updateApprovedCargoCrate.js';
 import { updateReleaseAgeExcludes } from './commands/updateReleaseAgeExcludes.js';
@@ -80,114 +80,113 @@ import { disposeTypeScriptApi } from './utils/typescriptApi.js';
 import { getWbfyVersion, getWbfyVersionLabel } from './utils/version.js';
 import { getWorkspaceSubDirPaths } from './utils/workspaceUtil.js';
 
-/**
- * Applies only the global release-age gate, without touching any repository. Spelled out in full
- * rather than shortened (e.g. `gate`) because the default command takes positional paths: a short
- * name would swallow a directory that happens to share it.
- */
-const applyReleaseAgeGateCommand = 'apply-release-age-gate';
-/** Same naming rationale as applyReleaseAgeGateCommand. */
-const generateUserAgentConfigsCommand = 'generate-user-agent-configs';
-const cargoUpdateCommand = 'cargo-update-approved';
-const updateReleaseAgeExcludesCommand = 'update-release-age-excludes';
 // wbfy may process several repositories in one run, and each must start from the caller's PATH.
 const callerPath = process.env.PATH ?? '';
 const callerRustEnvironment = Object.fromEntries(
   ['RUSTUP_TOOLCHAIN', 'RUSTUP_HOME', 'CARGO_HOME'].map((key) => [key, process.env[key]])
 );
 
-async function main(): Promise<void> {
-  const argv = await yargs(process.argv.slice(2))
-    .command(
-      applyReleaseAgeGateCommand,
-      "Apply only the organization's minimum-release-age policy to this machine's global package-manager configs"
-    )
-    .command(
-      generateUserAgentConfigsCommand,
-      "Overwrite this user's agent instruction files (~/.codex/AGENTS.md, ~/.claude/CLAUDE.md, ~/.gemini/GEMINI.md) and status line scripts with the organization's fixed content and merge the organization's settings into ~/.codex/config.toml (or $CODEX_HOME/config.toml when set), ~/.claude/settings.json, ~/.gemini/antigravity-cli/settings.json, ~/.gemini/config/skills.json, and ~/.gemini/settings.json, and append a line to ~/.zshenv that makes non-interactive zsh pass unmatched globs through"
-    )
-    .command(
-      `${cargoUpdateCommand} <crate> <release>`,
-      'Update an approved crates.io dependency to an exact version before the minimum publish age',
-      (command) =>
-        command
-          .positional('crate', { type: 'string', demandOption: true, describe: 'Approved crates.io crate name' })
-          .positional('release', {
-            type: 'string',
-            demandOption: true,
-            describe: 'Exact version to lock. Set the dependency to "=<release>" in Cargo.toml first.',
-          }),
-      async ({ crate, release }) => updateApprovedCargoCrate(crate, release)
-    )
-    .command(
-      `${updateReleaseAgeExcludesCommand} [packages..]`,
-      "Refresh only the release-age excludes in the current repository's bunfig.toml, adding the given packages that are in-house, and print the classification as JSON",
-      (command) =>
-        command.positional('packages', {
-          array: true,
-          type: 'string',
-          default: [],
-          describe: 'npm package names that the release-age gate blocks',
-        }),
-      async ({ packages }) => updateReleaseAgeExcludes(process.cwd(), packages)
-    )
-    .command('$0 [paths..]', 'Make a given project follow the WillBooster standard', (yargs) => {
-      yargs.positional('paths', {
-        describe: 'project paths to be wbfied',
-        array: true,
-        type: 'string',
-        default: ['.'],
-      });
-    })
-    .options({
-      force: {
-        description: 'Apply wbfy even when the repository already records this wbfy version',
-        type: 'boolean',
-        default: false,
-        alias: 'f',
-      },
-      skipDeps: {
-        description:
-          'Skip adding managed dependencies and the linker probe (the final `bun install` refreshing the lockfile still runs)',
-        type: 'boolean',
-        default: false,
-        alias: 'd',
-      },
-      verbose: {
-        description: 'Whether or not to enable verbose mode',
-        type: 'boolean',
-        default: false,
-        alias: 'v',
-      },
-    })
-    .version(getWbfyVersion())
-    .strict().argv;
-  options.isVerbose = argv.verbose;
-
-  if (argv._[0] === cargoUpdateCommand || argv._[0] === updateReleaseAgeExcludesCommand) return;
-  // Deliberately before the Bun check in willboosterifyPaths(): the gate must be appliable on a
+/**
+ * Applies only the global release-age gate, without touching any repository. The names of the subcommands are spelled
+ * out in full rather than shortened (e.g. `gate`) because the first word can also be a project path: a short name would
+ * swallow a directory that happens to share it.
+ */
+const applyReleaseAgeGateCommand = defineCommand({
+  name: 'apply-release-age-gate',
+  description:
+    "Apply only the organization's minimum-release-age policy to this machine's global package-manager configs",
+  // Deliberately without the Bun check in willboosterifyPaths(): the gate must be appliable on a
   // machine whose Bun is outdated, which is exactly a machine that still needs gating.
-  if (argv._[0] === applyReleaseAgeGateCommand) {
+  run: async () => {
     if (!(await ensureGlobalReleaseAgeGates())) process.exitCode = 1;
-    return;
-  }
-  if (argv._[0] === generateUserAgentConfigsCommand) {
-    if (!(await generateUserAgentConfigs())) process.exitCode = 1;
-    return;
-  }
+  },
+});
 
-  let hasInvalidPackageConfig = false;
-  try {
-    hasInvalidPackageConfig = await willboosterifyPaths(argv.paths as string[], argv.skipDeps, argv.force);
-  } finally {
-    // The TypeScript compiler server spawned for AST parsing keeps an open IPC
-    // channel that would otherwise prevent the Node.js process from exiting.
-    await disposeTypeScriptApi();
-  }
-  if (hasInvalidPackageConfig) {
-    process.exitCode = 1;
-  }
-}
+const generateUserAgentConfigsCommand = defineCommand({
+  name: 'generate-user-agent-configs',
+  description:
+    "Overwrite this user's agent instruction files (~/.codex/AGENTS.md, ~/.claude/CLAUDE.md, ~/.gemini/GEMINI.md) and status line scripts with the organization's fixed content and merge the organization's settings into ~/.codex/config.toml (or $CODEX_HOME/config.toml when set), ~/.claude/settings.json, ~/.gemini/antigravity-cli/settings.json, ~/.gemini/config/skills.json, and ~/.gemini/settings.json, and append a line to ~/.zshenv that makes non-interactive zsh pass unmatched globs through",
+  run: async () => {
+    if (!(await generateUserAgentConfigs())) process.exitCode = 1;
+  },
+});
+
+const cargoUpdateCommand = defineCommand({
+  name: 'cargo-update-approved',
+  description: 'Update an approved crates.io dependency to an exact version before the minimum publish age',
+  positionals: {
+    crate: { type: 'string', required: true, description: 'Approved crates.io crate name' },
+    release: {
+      type: 'string',
+      required: true,
+      description: 'Exact version to lock. Set the dependency to "=<release>" in Cargo.toml first.',
+    },
+  },
+  run: ({ crate, release }) => updateApprovedCargoCrate(crate, release),
+});
+
+const updateReleaseAgeExcludesCommand = defineCommand({
+  name: 'update-release-age-excludes',
+  description:
+    "Refresh only the release-age excludes in the current repository's bunfig.toml, adding the given packages that are in-house, and print the classification as JSON",
+  positionals: {
+    packages: {
+      type: 'string',
+      variadic: true,
+      description: 'npm package names that the release-age gate blocks',
+    },
+  },
+  run: ({ packages }) => updateReleaseAgeExcludes(process.cwd(), packages),
+});
+
+const wbfyCommand = defineCommand({
+  name: 'wbfy',
+  description: 'Make a given project follow the WillBooster standard',
+  version: getWbfyVersion(),
+  detachedBooleans: true,
+  options: {
+    force: {
+      description: 'Apply wbfy even when the repository already records this wbfy version',
+      type: 'boolean',
+      default: false,
+      alias: 'f',
+    },
+    skipDeps: {
+      description:
+        'Skip adding managed dependencies and the linker probe (the final `bun install` refreshing the lockfile still runs)',
+      type: 'boolean',
+      default: false,
+      alias: 'd',
+    },
+    verbose: {
+      description: 'Whether or not to enable verbose mode',
+      type: 'boolean',
+      default: false,
+      alias: 'v',
+    },
+  },
+  positionals: {
+    paths: { type: 'string', variadic: true, default: ['.'], description: 'project paths to be wbfied' },
+  },
+  commands: [
+    applyReleaseAgeGateCommand,
+    generateUserAgentConfigsCommand,
+    cargoUpdateCommand,
+    updateReleaseAgeExcludesCommand,
+  ],
+  before({ verbose }) {
+    options.isVerbose = verbose;
+  },
+  async run({ paths, skipDeps, force }) {
+    try {
+      if (await willboosterifyPaths(paths, skipDeps, force)) process.exitCode = 1;
+    } finally {
+      // The TypeScript compiler server spawned for AST parsing keeps an open IPC
+      // channel that would otherwise prevent the Node.js process from exiting.
+      await disposeTypeScriptApi();
+    }
+  },
+});
 
 async function willboosterifyPaths(paths: string[], skipDeps: boolean, force: boolean): Promise<boolean> {
   // Before anything else — even the Bun check below: the developer machine's global
@@ -762,4 +761,4 @@ async function refreshBunLock(rootDirPath: string): Promise<void> {
   throw new Error(`Failed to refresh Bun lockfile: bun install exited with status ${status}`);
 }
 
-await main();
+await runCli(wbfyCommand);
