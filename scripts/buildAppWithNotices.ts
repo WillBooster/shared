@@ -1,31 +1,36 @@
-// Builds a published CLI with `build-ts app`, passing the arguments on, and writes the license texts of the packages
-// whose code the bundle contains, which their licenses require a copy to carry, next to it.
+// The licenses of the bundled packages require every copy of their code to carry the license texts.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { parseArgs } from 'node:util';
 
+import { defineCommand, runCli } from '@willbooster/args';
 import { z } from 'zod';
 
 const sourceMapPrefix = '//# sourceMappingURL=data:application/json;charset=utf-8;base64,';
 const packageJsonSchema = z.object({ name: z.string(), version: z.string() });
 type BundledPackage = z.infer<typeof packageJsonSchema> & { dirPath: string };
 
-const buildArgs = process.argv.slice(2);
-const { values } = parseArgs({
-  args: buildArgs,
-  options: { 'out-dir': { type: 'string', short: 'o', default: 'dist' } },
-  strict: false,
-});
-const outDirPath = path.resolve(z.string().parse(values['out-dir']));
+await runCli(
+  defineCommand({
+    name: 'build',
+    description: 'Build a published CLI together with the license texts of the packages that its bundle contains.',
+    options: {
+      input: { type: 'string', multiple: true, default: [], description: 'Entry point, by default that of build-ts' },
+      outDir: { type: 'string', alias: 'o', default: 'dist', description: 'Output directory' },
+    },
+    async run({ input, outDir }) {
+      const inputArgs = input.map((filePath) => `--input=${filePath}`);
+      execFileSync('bun', ['build-ts', 'app', ...inputArgs, `--out-dir=${outDir}`], { stdio: 'inherit' });
+      const outDirPath = path.resolve(outDir);
+      await writeFile(path.join(outDirPath, 'THIRD-PARTY-NOTICES.txt'), await createNotices(outDirPath));
+    },
+  })
+);
 
-execFileSync('bun', ['build-ts', 'app', ...buildArgs], { stdio: 'inherit' });
-await writeFile(path.join(outDirPath, 'THIRD-PARTY-NOTICES.txt'), await createNotices());
-
-async function createNotices(): Promise<string> {
+async function createNotices(outDirPath: string): Promise<string> {
   const packages = new Map<string, BundledPackage>();
-  for (const sourcePath of await findBundledSourcePaths()) {
+  for (const sourcePath of await findBundledSourcePaths(outDirPath)) {
     const bundledPackage = findOwningPackage(path.dirname(sourcePath));
     if (bundledPackage) packages.set(bundledPackage.dirPath, bundledPackage);
   }
@@ -44,7 +49,7 @@ async function createNotices(): Promise<string> {
     .join(`\n${'='.repeat(100)}\n\n`)}`;
 }
 
-async function findBundledSourcePaths(): Promise<string[]> {
+async function findBundledSourcePaths(outDirPath: string): Promise<string[]> {
   const sourcePaths: string[] = [];
   for (const fileName of await readdir(outDirPath, { recursive: true })) {
     if (!fileName.endsWith('.js')) continue;

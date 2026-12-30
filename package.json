@@ -41,6 +41,7 @@
     "@types/bun": "1.5.0",
     "@types/node": "26.6.12",
     "@visulima/yaml": "2.0.0",
+    "@willbooster/args": "1.1.3",
     "@willbooster/oxlint-config": "1.4.9",
     "@willbooster/shared-lib": "workspace:*",
     "@willbooster/shared-lib-node": "workspace:*",
