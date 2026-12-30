@@ -97,9 +97,9 @@ Commands:
                                  Before running semantic-release (not
                                  multi-semantic-release), fail unless `npm
                                  whoami` authenticates against each registry
-                                 other than npmjs.org that @semantic-release/npm
-                                 publishes to, or when those registries cannot
-                                 be determined. When semantic-release fails
+                                 other than npmjs.org that the npm publish
+                                 plugin publishes to, or when those registries
+                                 cannot be determined. When semantic-release fails
                                  after pushing the version tag and the run can
                                  establish that nothing was published, delete
                                  the tag and its note and print how to release

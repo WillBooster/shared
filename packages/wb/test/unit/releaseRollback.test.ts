@@ -64,8 +64,7 @@ case "$1" in
 esac
 `;
 
-const npmPlugin = ['@semantic-release/npm', { pkgRoot: 'pkg' }];
-// @semantic-release/npm verifies its token itself only for npmjs.org.
+const npmPlugin = ['@willbooster/wb', { pkgRoot: 'pkg' }];
 const privateRegistry = 'https://registry.example.com/';
 
 interface RunResult {
@@ -112,8 +111,13 @@ async function createRepo(): Promise<Repo> {
     );
     fs.writeFileSync(path.join(pluginDirPath, 'index.js'), source);
   }
+  fs.mkdirSync(path.join(repoDirPath, 'node_modules', '@willbooster'));
+  fs.symlinkSync(
+    path.resolve(import.meta.dirname, '../..'),
+    path.join(repoDirPath, 'node_modules', '@willbooster', 'wb')
+  );
   fs.writeFileSync(path.join(repoDirPath, '.gitignore'), 'node_modules\n');
-  // wb removes NPM_* variables, so @semantic-release/npm authenticates from .npmrc as on CI.
+  // wb removes NPM_* variables, so the npm plugin authenticates from .npmrc as on CI.
   fs.writeFileSync(path.join(repoDirPath, '.npmrc'), `//${new URL(privateRegistry).host}/:_authToken=fake\n`);
   fs.writeFileSync(path.join(dirPath, 'fakeApi.mjs'), fakeApi);
   fs.mkdirSync(binDirPath);
@@ -225,7 +229,7 @@ test(
     withRepo(async (repo) => {
       const failed = await repo.run([npmPlugin]);
       expect(failed.status, failed.output).not.toBe(0);
-      expect(failed.output).toContain('Start step "publish" of plugin "@semantic-release/npm"');
+      expect(failed.output).toContain('Start step "publish" of plugin "@willbooster/wb"');
       expect(failed.remoteRefs, failed.output).toEqual([]);
     }),
   timeout

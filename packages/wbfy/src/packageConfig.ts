@@ -125,8 +125,13 @@ const wbfyConfigSchema = z.strictObject({
     .optional(),
 });
 
-// wb's release plugin publishes the npm package in its required pkgRoot.
-const npmPublishingReleasePlugins = new Set(['@semantic-release/npm', '@willbooster/wb/release-plugin']);
+// wb's main export takes the options of @semantic-release/npm; its release plugin publishes the npm package in its
+// required pkgRoot.
+const npmPublishingReleasePlugins = new Set([
+  '@semantic-release/npm',
+  '@willbooster/wb',
+  '@willbooster/wb/release-plugin',
+]);
 
 /**
  * The semantic-release config files wbfy expects, in cosmiconfig's resolution order (the leading
@@ -380,12 +385,12 @@ function doesReleasePluginPublishRoot(
 ): boolean {
   if (!npmPublishingReleasePlugins.has(pluginName)) return false;
   // With pkgRoot the plugin publishes another manifest (it resolves pkgRoot against the
-  // repo root, so `.` and `./` both mean the root itself), and @semantic-release/npm's
+  // repo root, so `.` and `./` both mean the root itself), and
   // npmPublish: false disables publishing entirely; only the remaining shape proves the
   // ROOT is published.
   const pkgRoot = pluginOptions?.pkgRoot;
   return (
-    (pluginName !== '@semantic-release/npm' || pluginOptions?.npmPublish !== false) &&
+    (pluginName === '@willbooster/wb/release-plugin' || pluginOptions?.npmPublish !== false) &&
     (pkgRoot === undefined || (typeof pkgRoot === 'string' && path.resolve(dirPath, pkgRoot) === path.resolve(dirPath)))
   );
 }
