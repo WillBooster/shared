@@ -1301,8 +1301,9 @@ async function getInstallDependencySpecifier(
   dependency: string
 ): Promise<string> {
   // TypeScript is version-capped in Blitz repositories, so its install specifier must carry the
-  // managed version — a bare `bun add` would install the incompatible latest.
-  if (dependency === typescriptDependency && isBlitzRepository(config, rootConfig)) {
+  // managed version — a bare `bun add` would install the incompatible latest. That of wb must equal
+  // the version that replaceNpmReleasePlugin wrote, even when a release lands in between.
+  if (dependency === wbDependency || (dependency === typescriptDependency && isBlitzRepository(config, rootConfig))) {
     return `${dependency}@${await getManagedDependencyVersion(config, rootConfig, dependency)}`;
   }
   return dependency;
