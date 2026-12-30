@@ -11,7 +11,10 @@ import { runWithConcurrencyLimit } from '../utils/concurrencyLimit.js';
 import { fsUtil } from '../utils/fsUtil.js';
 import { overwriteMerge } from '../utils/mergeUtil.js';
 
-const typeAndScope = String.raw`^(\w*)(?:\(([^)]*)\))?`;
+// Squash titles allow parentheses in scopes. Both patterns must stop at the first "): " or ")!: "
+// so the breaking pattern cannot take a later marker from the subject.
+const scope = String.raw`(?:(?!\)!?: ).)*`;
+const typeAndScope = String.raw`^(\w*)(?:\((${scope})\))?`;
 
 // The conventionalcommits v10 preset cannot render with the v8 writer in release-notes-generator 14.
 const parserOpts = {
