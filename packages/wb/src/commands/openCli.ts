@@ -10,7 +10,7 @@ const positionals = {
   target: {
     description: 'URL or file to open',
     required: true,
-    // A URL can carry a token, which error messages must not print.
+    // A URL can carry a token, which no error message, including those below, must print.
     secret: true,
     type: 'string',
   },
@@ -34,7 +34,9 @@ export const openCliCommand = defineCommand({
       await openTarget(argv.target);
     } catch (error) {
       if (argv.optional && argv.target) {
-        console.warn(colorize('yellow', `Could not open ${argv.target}: ${getErrorMessage(error)}. Open it manually.`));
+        console.warn(
+          colorize('yellow', `Could not open the URL or file: ${getErrorMessage(error)}. Open it manually.`)
+        );
         return;
       }
       console.error(colorize('red', getErrorMessage(error)));

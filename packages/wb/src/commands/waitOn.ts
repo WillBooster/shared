@@ -27,7 +27,7 @@ const positionals = {
   resource: {
     description: 'HTTP(S) URL or tcp:<host>:<port> resource',
     required: true,
-    // A URL can carry a token, which error messages must not print.
+    // A URL can carry a token, which no error message, including those below, must print.
     secret: true,
     type: 'string',
   },
@@ -62,7 +62,9 @@ export async function waitOn(
   const deadline = timeout === undefined ? Number.POSITIVE_INFINITY : Date.now() + timeout;
   while (!(await checkResource(deadline))) {
     const remainingMs = deadline - Date.now();
-    if (remainingMs <= 0) throw new Error(`Timed out waiting for: ${resource}`);
+    if (remainingMs <= 0) {
+      throw new Error(`Timed out waiting for: ${resource.startsWith('tcp:') ? resource : new URL(resource).host}`);
+    }
     await setTimeout(Math.min(interval, remainingMs));
   }
 }
@@ -73,7 +75,7 @@ function buildResourceCheck(resource: string, interval: number): (deadline: numb
     const host = match?.groups?.host ?? 'localhost';
     const port = Number(match?.groups?.port);
     if (!Number.isInteger(port) || port <= 0 || port > 65_535) {
-      throw new Error(`Invalid TCP resource: ${resource}`);
+      throw new Error('Invalid TCP resource. Expected tcp:<host>:<port>.');
     }
     return (deadline) => isTcpPortListening(host, port, deadline);
   }
@@ -82,10 +84,10 @@ function buildResourceCheck(resource: string, interval: number): (deadline: numb
   try {
     url = new URL(resource);
   } catch {
-    throw new Error(`Unsupported resource: ${resource}`);
+    throw new Error('Unsupported resource. Expected an HTTP(S) URL or tcp:<host>:<port>.');
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new Error(`Unsupported resource: ${resource}`);
+    throw new Error('Unsupported resource. Expected an HTTP(S) URL or tcp:<host>:<port>.');
   }
   return (deadline) => isHttpResponding(url, deadline, interval);
 }

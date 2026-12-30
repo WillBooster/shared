@@ -11,6 +11,8 @@ export const scriptOptions = {
     description: 'Arguments for "docker run"',
     type: 'string',
     multiple: 'greedy',
+    // It can hold `--env NAME=value`.
+    secret: true,
     default: [],
   },
 } as const satisfies Options;
