@@ -22,22 +22,21 @@ export const privateRegistryScopeMapping = `@willbooster-private:registry=https:
  * `minimumReleaseAgeExcludes` mentions the scope even in repositories that do not depend on it.
  */
 export function repoResolvesPrivatePackages(config: WorkspaceRootLike): boolean {
-  return privatePackageNames(config).length > 0;
+  return workspacePackageNames(config).some((name) => name.startsWith(PRIVATE_SCOPE));
 }
 
-export function privatePackageNames(config: WorkspaceRootLike): string[] {
-  return readWorkspaceManifests(config).flatMap((manifest) =>
-    [
-      manifest.name ?? '',
-      ...[manifest.dependencies, manifest.devDependencies, manifest.peerDependencies, manifest.optionalDependencies]
-        .flatMap((dependencies) => Object.entries(dependencies ?? {}))
-        .map(([name, spec]) => {
-          if (!spec?.startsWith('npm:')) return name;
-          const parsed = npa.resolve(name, spec);
-          return parsed.type === 'alias' ? (parsed.subSpec.name ?? '') : name;
-        }),
-    ].filter((name) => name.startsWith(PRIVATE_SCOPE))
-  );
+/** The names of the workspace packages and of the packages they declare, with npm aliases resolved. */
+export function workspacePackageNames(config: WorkspaceRootLike): string[] {
+  return readWorkspaceManifests(config).flatMap((manifest) => [
+    manifest.name ?? '',
+    ...[manifest.dependencies, manifest.devDependencies, manifest.peerDependencies, manifest.optionalDependencies]
+      .flatMap((dependencies) => Object.entries(dependencies ?? {}))
+      .map(([name, spec]) => {
+        if (!spec?.startsWith('npm:')) return name;
+        const parsed = npa.resolve(name, spec);
+        return parsed.type === 'alias' ? (parsed.subSpec.name ?? '') : name;
+      }),
+  ]);
 }
 
 /**

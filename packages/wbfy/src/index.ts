@@ -7,6 +7,7 @@ import { lt } from 'semver';
 import yargs from 'yargs';
 
 import { updateApprovedCargoCrate } from './commands/updateApprovedCargoCrate.js';
+import { updateReleaseAgeExcludes } from './commands/updateReleaseAgeExcludes.js';
 import { fixChakraToaster } from './fixers/chakraToaster.js';
 import { fixNextConfigJson } from './fixers/nextConfig.js';
 import { fixPlaywrightConfig } from './fixers/playwrightConfig.js';
@@ -88,6 +89,7 @@ const applyReleaseAgeGateCommand = 'apply-release-age-gate';
 /** Same naming rationale as applyReleaseAgeGateCommand. */
 const generateUserAgentConfigsCommand = 'generate-user-agent-configs';
 const cargoUpdateCommand = 'cargo-update-approved';
+const updateReleaseAgeExcludesCommand = 'update-release-age-excludes';
 // wbfy may process several repositories in one run, and each must start from the caller's PATH.
 const callerPath = process.env.PATH ?? '';
 const callerRustEnvironment = Object.fromEntries(
@@ -116,6 +118,18 @@ async function main(): Promise<void> {
             describe: 'Exact version to lock. Set the dependency to "=<release>" in Cargo.toml first.',
           }),
       async ({ crate, release }) => updateApprovedCargoCrate(crate, release)
+    )
+    .command(
+      `${updateReleaseAgeExcludesCommand} [packages..]`,
+      "Refresh only the release-age excludes in the current repository's bunfig.toml, adding the given packages that are in-house, and print the classification as JSON",
+      (command) =>
+        command.positional('packages', {
+          array: true,
+          type: 'string',
+          default: [],
+          describe: 'npm package names that the release-age gate blocks',
+        }),
+      async ({ packages }) => updateReleaseAgeExcludes(process.cwd(), packages)
     )
     .command('$0 [paths..]', 'Make a given project follow the WillBooster standard', (yargs) => {
       yargs.positional('paths', {
@@ -150,7 +164,7 @@ async function main(): Promise<void> {
     .strict().argv;
   options.isVerbose = argv.verbose;
 
-  if (argv._[0] === cargoUpdateCommand) return;
+  if (argv._[0] === cargoUpdateCommand || argv._[0] === updateReleaseAgeExcludesCommand) return;
   // Deliberately before the Bun check in willboosterifyPaths(): the gate must be appliable on a
   // machine whose Bun is outdated, which is exactly a machine that still needs gating.
   if (argv._[0] === applyReleaseAgeGateCommand) {
@@ -253,7 +267,7 @@ async function willboosterifyRepository(
   await markWbfyBadgeIncomplete(rootDirPath);
   const unconvertedWorkerError = findUnconvertedWorkerError(rootConfig, allPackageConfigs);
   if (unconvertedWorkerError) {
-    allowCfToolchainInstallation(rootConfig);
+    await allowCfToolchainInstallation(rootConfig);
     console.error(unconvertedWorkerError);
     return false;
   }
@@ -335,7 +349,7 @@ async function canSkipRepository(
   return Boolean(
     version &&
     (await readAppliedWbfyVersionLabel(root.dirPath)) === version &&
-    hasCurrentBunReleaseAgeExcludes(root) &&
+    (await hasCurrentBunReleaseAgeExcludes(root)) &&
     (await readAgentsMdBytes(root.dirPath)) <= AGENTS_MD_MAX_BYTES &&
     (await isAgentsMdCurrent(root, configs))
   );
@@ -354,9 +368,9 @@ async function recordAppliedVersion(rootConfig: PackageConfig): Promise<boolean>
  * The conversion to cf has to install its toolchain first, which the release-age gate blocks until
  * bunfig.toml carries the shared temporary excludes.
  */
-function allowCfToolchainInstallation(rootConfig: PackageConfig): void {
+async function allowCfToolchainInstallation(rootConfig: PackageConfig): Promise<void> {
   try {
-    updateBunReleaseAgeExcludes(rootConfig);
+    await updateBunReleaseAgeExcludes(rootConfig);
   } catch (error) {
     // The conversion guidance the caller prints matters more than this convenience.
     console.error(error);

@@ -8,8 +8,9 @@ import { logger } from '../logger.js';
 import type { PackageConfig } from '../packageConfig.js';
 import { runWithConcurrencyLimit } from '../utils/concurrencyLimit.js';
 import { fsUtil } from '../utils/fsUtil.js';
+import { inHouseScopedDependencies, isInHousePackage } from '../utils/inHousePackages.js';
 import { doesContainJava } from '../utils/packageCapabilities.js';
-import { privatePackageNames } from '../utils/privatePackages.js';
+import type { WorkspaceRootLike } from '../utils/workspaceUtil.js';
 
 interface BunfigToml {
   install?: {
@@ -32,24 +33,34 @@ export const bunMinimumReleaseAgeExcludes = [
     .map(([packageName]) => packageName),
 ];
 
-export function hasCurrentBunReleaseAgeExcludes(config: PackageConfig): boolean {
-  const filePath = path.resolve(config.dirPath, 'bunfig.toml');
-  if (!fs.existsSync(filePath)) return false;
-  const excludes = parseBunfigToml(fs.readFileSync(filePath, 'utf8'))?.install?.minimumReleaseAgeExcludes;
-  return excludes?.join('\n') === repositoryExcludes(config).join('\n');
+export async function hasCurrentBunReleaseAgeExcludes(config: WorkspaceRootLike): Promise<boolean> {
+  const excludes = readBunReleaseAgeExcludes(config.dirPath);
+  if (!excludes) return false;
+  const expected = await repositoryExcludes(config);
+  return excludes.join('\n') === expected.join('\n');
+}
+
+export function readBunReleaseAgeExcludes(dirPath: string): string[] | undefined {
+  const filePath = path.resolve(dirPath, 'bunfig.toml');
+  if (!fs.existsSync(filePath)) return undefined;
+  return parseBunfigToml(fs.readFileSync(filePath, 'utf8'))?.install?.minimumReleaseAgeExcludes;
 }
 
 /**
  * Rewrites only the release-age excludes of an existing bunfig.toml, leaving every other setting
  * as it is: the files that depend on those settings are not regenerated in the same run.
+ * `inHousePackageNames` are added to the excludes that a wbfy run would generate.
  */
-export function updateBunReleaseAgeExcludes(config: PackageConfig): void {
+export async function updateBunReleaseAgeExcludes(
+  config: WorkspaceRootLike,
+  inHousePackageNames: string[] = []
+): Promise<void> {
   const filePath = path.resolve(config.dirPath, 'bunfig.toml');
   // Without a bunfig.toml the repository has no gate of its own to lift.
   if (!fs.existsSync(filePath)) return;
   const content = fs.readFileSync(filePath, 'utf8');
   const install = parseBunfigToml(content)?.install;
-  const excludes = repositoryExcludes(config);
+  const excludes = await repositoryExcludes(config, inHousePackageNames);
   // Neither key (the global policy alone applies), or already the expected list. A list without a
   // local gate still counts: Bun applies it to the global one.
   if (
@@ -120,20 +131,26 @@ export async function generateBunfigToml(
         ? existingIgnoreLines
         : migrateOxfmtIgnoreLines(config.dirPath, managedIgnorePatterns)
     ).filter((line) => !managedIgnorePatterns.some((pattern) => line === `"${pattern}",`));
-    const content = newContent(
-      existingContent,
-      useGlobalStore,
-      managedIgnorePatterns,
-      projectIgnoreLines,
-      repositoryExcludes(config)
-    );
+    const excludes = await repositoryExcludes(config);
+    const content = newContent(existingContent, useGlobalStore, managedIgnorePatterns, projectIgnoreLines, excludes);
     await runWithConcurrencyLimit(() => fsUtil.generateFile(filePath, content));
   });
 }
 
-function repositoryExcludes(config: PackageConfig): string[] {
+async function repositoryExcludes(config: WorkspaceRootLike, inHousePackageNames: string[] = []): Promise<string[]> {
   // Bun 1.5.0 needs exact names even when npm and Yarn accept the scope glob.
-  return [...new Set([...bunMinimumReleaseAgeExcludes, ...privatePackageNames(config)])].toSorted();
+  const excludes = new Set([
+    ...bunMinimumReleaseAgeExcludes,
+    ...inHouseScopedDependencies(config),
+    ...inHousePackageNames,
+  ]);
+  // An in-house package can be listed before any manifest or lockfile names it, so what an earlier run added stays.
+  for (const name of readBunReleaseAgeExcludes(config.dirPath) ?? []) {
+    const isPlainName = !name.includes('*') && !name.includes('@', 1);
+    if (!isPlainName || excludes.has(name) || Object.hasOwn(releaseAgeGate.temporaryExcludes, name)) continue;
+    if (await isInHousePackage(name)) excludes.add(name);
+  }
+  return [...excludes].toSorted();
 }
 
 const fmtIgnorePatterns = [
