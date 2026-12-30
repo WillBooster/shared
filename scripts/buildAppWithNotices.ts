@@ -1,6 +1,7 @@
 // Builds a published CLI with `build-ts app`, passing the arguments on, and writes the license texts of the packages
 // whose code the bundle contains, which their licenses require a copy to carry, next to it.
 import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -8,6 +9,9 @@ import { parseArgs } from 'node:util';
 import { z } from 'zod';
 
 const sourceMapPrefix = '//# sourceMappingURL=data:application/json;charset=utf-8;base64,';
+const packageJsonSchema = z.object({ name: z.string(), version: z.string() });
+type BundledPackage = z.infer<typeof packageJsonSchema> & { dirPath: string };
+
 const buildArgs = process.argv.slice(2);
 const { values } = parseArgs({
   args: buildArgs,
@@ -20,16 +24,18 @@ execFileSync('bun', ['build-ts', 'app', ...buildArgs], { stdio: 'inherit' });
 await writeFile(path.join(outDirPath, 'THIRD-PARTY-NOTICES.txt'), await createNotices());
 
 async function createNotices(): Promise<string> {
-  const packageDirPaths = await findBundledPackageDirPaths();
+  const packages = new Map<string, BundledPackage>();
+  for (const sourcePath of await findBundledSourcePaths()) {
+    const bundledPackage = findOwningPackage(path.dirname(sourcePath));
+    if (bundledPackage) packages.set(bundledPackage.dirPath, bundledPackage);
+  }
+  packages.delete(realpathSync('.'));
   const sections = await Promise.all(
-    packageDirPaths.map(async (packageDirPath) => {
-      const { name, version } = z
-        .object({ name: z.string(), version: z.string() })
-        .parse(JSON.parse(await readFile(path.join(packageDirPath, 'package.json'), 'utf8')));
-      const allFileNames = await readdir(packageDirPath);
+    [...packages.values()].map(async ({ dirPath, name, version }) => {
+      const allFileNames = await readdir(dirPath);
       const fileNames = allFileNames.filter((file) => /^(?:licen[cs]e|copying|notice)/iu.test(file)).toSorted();
       if (fileNames.length === 0) throw new Error(`${name}@${version} is bundled but contains no license file.`);
-      const texts = await Promise.all(fileNames.map((file) => readFile(path.join(packageDirPath, file), 'utf8')));
+      const texts = await Promise.all(fileNames.map((file) => readFile(path.join(dirPath, file), 'utf8')));
       return `${name} ${version}\n\n${texts.map((text) => text.trim()).join('\n\n')}\n`;
     })
   );
@@ -38,8 +44,8 @@ async function createNotices(): Promise<string> {
     .join(`\n${'='.repeat(100)}\n\n`)}`;
 }
 
-async function findBundledPackageDirPaths(): Promise<string[]> {
-  const packageDirPaths = new Set<string>();
+async function findBundledSourcePaths(): Promise<string[]> {
+  const sourcePaths: string[] = [];
   for (const fileName of await readdir(outDirPath, { recursive: true })) {
     if (!fileName.endsWith('.js')) continue;
     const filePath = path.join(outDirPath, fileName);
@@ -49,10 +55,19 @@ async function findBundledPackageDirPaths(): Promise<string[]> {
     const { sources } = z
       .object({ sources: z.array(z.string()) })
       .parse(JSON.parse(Buffer.from(encodedMap.trim(), 'base64').toString()));
-    for (const source of sources) {
-      const packageDirPath = /^.*node_modules\/(?:@[^/]+\/)?[^/]+/u.exec(source)?.[0];
-      if (packageDirPath) packageDirPaths.add(path.resolve(path.dirname(filePath), packageDirPath));
-    }
+    // The bundler also lists virtual modules of its own, which are no files.
+    sourcePaths.push(...sources.map((source) => path.resolve(path.dirname(filePath), source)).filter(existsSync));
   }
-  return [...packageDirPaths];
+  return sourcePaths;
+}
+
+function findOwningPackage(dirPath: string): BundledPackage | undefined {
+  const packageJsonPath = path.join(dirPath, 'package.json');
+  if (existsSync(packageJsonPath)) {
+    // A directory of a package can hold a package.json that only sets the module type.
+    const { data } = packageJsonSchema.safeParse(JSON.parse(readFileSync(packageJsonPath, 'utf8')));
+    if (data) return { ...data, dirPath: realpathSync(dirPath) };
+  }
+  const parentDirPath = path.dirname(dirPath);
+  return parentDirPath === dirPath ? undefined : findOwningPackage(parentDirPath);
 }
