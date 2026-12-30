@@ -56,13 +56,15 @@ async function findBundledSourcePaths(outDirPath: string): Promise<string[]> {
     const filePath = path.join(outDirPath, fileName);
     const bundle = await readFile(filePath, 'utf8');
     const encodedMap = bundle.split(sourceMapPrefix)[1];
-    if (!encodedMap) throw new Error(`Expected an inline source map in ${filePath}.`);
+    // The bundler adds no source map to an entry point that only re-exports a shared chunk.
+    if (!encodedMap) continue;
     const { sources } = z
       .object({ sources: z.array(z.string()) })
       .parse(JSON.parse(Buffer.from(encodedMap.trim(), 'base64').toString()));
     // The bundler also lists virtual modules of its own, which are no files.
     sourcePaths.push(...sources.map((source) => path.resolve(path.dirname(filePath), source)).filter(existsSync));
   }
+  if (sourcePaths.length === 0) throw new Error(`Expected inline source maps in ${outDirPath}.`);
   return sourcePaths;
 }
 
