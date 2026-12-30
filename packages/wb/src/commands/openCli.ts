@@ -1,5 +1,4 @@
 import childProcess from 'node:child_process';
-import fs from 'node:fs';
 
 import { defineCommand } from '@willbooster/args';
 import { getErrorMessage } from '@willbooster/shared-lib/src';
@@ -51,7 +50,6 @@ export const openCliCommand = defineCommand({
 
 /** Names the target without the parts of a URL that can hold a credential. */
 function describeTarget(target: string): string {
-  if (fs.existsSync(target)) return target;
   const origin = URL.canParse(target) ? new URL(target).origin : 'null';
   return origin === 'null' ? 'the URL or file' : origin;
 }

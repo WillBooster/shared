@@ -19,7 +19,6 @@ describe('wb open-cli', () => {
   it.each([
     ['https://user:FAKE@example.com/FAKE?token=FAKE', 'https://example.com'],
     ['example.com/?token=FAKE', 'the URL or file'],
-    ['package.json', 'package.json'],
   ])('names %s in the warning without its credentials', async (target, name) => {
     const result = await runOpenCli(['--optional', target]);
 
