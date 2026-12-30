@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { type Context, defineCommand } from '@willbooster/args';
 import { resolveCascade } from '@willbooster/shared-lib-node/src';
 import type { EnvReaderOptions } from '@willbooster/shared-lib-node/src';
 import { getErrorMessage } from '@willbooster/shared-lib/src';
-import type { CommandModule, InferredOptionTypes } from 'yargs';
 
 import type { DatabaseOrm, Project } from '../project.js';
 import {
@@ -23,7 +23,7 @@ import { buildCfNativeD1DatabaseCommands, selectLocalD1Migrations } from '../scr
 import { prismaScripts } from '../scripts/prismaScripts.js';
 import { runWithSpawn } from '../scripts/run.js';
 import { isTursoDatabaseUrl, restoreTursoDatabase } from '../scripts/tursoRestore.js';
-import { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { sharedOptions } from '../sharedOptions.js';
 import { isDockerEnabled } from '../utils/ci.js';
 import {
   assertSingleProjectForChosenStateDir,
@@ -37,75 +37,40 @@ import { buildShellCommand } from '../utils/shell.js';
 import { prepareForRunningCommand } from './commandUtils.js';
 import { standardWbEnvModes } from './genDockerEnv.js';
 
-const builder = {} as const;
-
-export const prismaCommand: CommandModule = {
-  command: 'prisma',
-  aliases: ['db'],
-  describe:
-    "Run database commands. Use '--' to stop wb option parsing and forward the remaining arguments to Prisma. Drizzle projects use drizzle-kit, and deploy/migrate/reset apply cf-native D1 migrations with cf. Example: wb prisma migrate-dev -- --name init",
-  builder: (yargs) => {
-    return yargs
-      .parserConfiguration({ 'populate--': true })
-      .command(cleanUpLitestreamCommand)
-      .command(createLitestreamConfigCommand)
-      .command(deployCommand)
-      .command(deployForceCommand)
-      .command(generateCommand)
-      .command(listBackupsCommand)
-      .command(migrateCommand)
-      .command(migrateDevCommand)
-      .command(resetCommand)
-      .command(restoreCommand)
-      .command(seedCommand)
-      .command(studioCommand)
-      .command(defaultCommand)
-      .demandCommand()
-      .strict(false); // Allow unknown options to be passed through
-  },
-  handler() {
-    // Do nothing
-  },
-};
-
-const cleanUpLitestreamCommand: CommandModule<unknown, InferredOptionTypes<typeof builder>> = {
-  command: 'cleanup-litestream',
-  describe: 'Clean up temporal Litestream files',
-  builder,
-  async handler(argv) {
+const cleanUpLitestreamCommand = defineCommand({
+  name: 'cleanup-litestream',
+  description: 'Clean up temporal Litestream files',
+  options: sharedOptions,
+  async run(argv) {
     const allProjects = await findDatabaseOrmProjects(argv);
     for (const { orm, project } of prepareForRunningDatabaseOrmCommand('db cleanup-litestream', allProjects)) {
       await runWithSpawn(getDatabaseOrmScripts(orm).cleanUpLitestream(project), project, argv);
     }
   },
-};
+});
 
-const createLitestreamConfigBuilder = {
-  ...builder,
+const createLitestreamConfigOptions = {
   output: {
     description: 'Output path of the Litestream configuration file.',
     type: 'string',
     default: '/etc/litestream.yml',
   },
-  'env-refs': {
+  envRefs: {
     description:
       'Write the R2 credentials as ${VAR} placeholders that Litestream expands from the runtime environment, instead of embedding decrypted values. Allows generating the config during secret-less image builds.',
     type: 'boolean',
   },
 } as const;
 
-const createLitestreamConfigCommand: CommandModule<
-  unknown,
-  InferredOptionTypes<typeof createLitestreamConfigBuilder>
-> = {
-  command: 'create-litestream-config',
-  describe: 'Create Litestream configuration file',
-  builder: createLitestreamConfigBuilder,
-  async handler(argv) {
+const createLitestreamConfigCommand = defineCommand({
+  name: 'create-litestream-config',
+  description: 'Create Litestream configuration file',
+  options: { ...sharedOptions, ...createLitestreamConfigOptions },
+  async run(argv) {
     const allProjects = await findDatabaseOrmProjects(argv);
     // With --env-refs, every value comes from the committed plaintext fnox defaults so generation
     // stays possible in secret-less builds (reading `project.env` would spawn `fnox export`).
-    const envRefs = argv['env-refs'];
+    const envRefs = argv.envRefs;
     // With --env-refs the profile must be selected EXPLICITLY: the cascade's implicit
     // development fallback (auto-cascade with no WB_ENV/NODE_ENV) or a nonstandard mode could
     // make Litestream back up the wrong database, and the intended call sites (secret-less
@@ -142,98 +107,96 @@ const createLitestreamConfigCommand: CommandModule<
       createLitestreamConfig(project, orm, argv.output, envRefs, envOverrideFor(orm, project));
     }
   },
-};
+});
 
-const deployCommand: CommandModule<unknown, InferredOptionTypes<typeof builder>> = {
-  command: 'deploy',
-  describe: 'Apply migration to DB without initializing it',
-  builder,
-  async handler(argv) {
+const deployCommand = defineCommand({
+  name: 'deploy',
+  description: 'Apply migration to DB without initializing it',
+  options: sharedOptions,
+  async run(argv, context) {
     const allProjects = await findDatabaseProjects(argv, true);
-    const unknownOptions = extractUnknownOptions(argv);
+    const forwardedOptions = buildForwardedOptions(context);
     for (const databaseProject of prepareForRunningDatabaseOrmCommand('db deploy', allProjects)) {
       await runWithSpawn(
-        buildMigrationScript('deploy', databaseProject, unknownOptions),
+        buildMigrationScript('deploy', databaseProject, forwardedOptions),
         databaseProject.project,
         argv
       );
     }
   },
-};
+});
 
-const deployForceCommand: CommandModule<unknown, InferredOptionTypes<typeof builder>> = {
-  command: 'deploy-force',
-  describe: "Force to apply migration to DB utilizing Litestream's backup without initializing it",
-  builder,
-  async handler(argv) {
+const deployForceCommand = defineCommand({
+  name: 'deploy-force',
+  description: "Force to apply migration to DB utilizing Litestream's backup without initializing it",
+  options: sharedOptions,
+  async run(argv) {
     const allProjects = await findDatabaseOrmProjects(argv);
     for (const { orm, project } of prepareForRunningDatabaseOrmCommand('db deploy-force', allProjects)) {
       await runWithSpawn(getDatabaseOrmScripts(orm).deployForce(project), project, argv);
     }
   },
-};
+});
 
-const generateCommand: CommandModule<unknown, InferredOptionTypes<typeof builder>> = {
-  command: 'generate',
-  describe: 'Generate ORM client code',
-  builder,
-  async handler(argv) {
+const generateCommand = defineCommand({
+  name: 'generate',
+  description: 'Generate ORM client code',
+  options: sharedOptions,
+  async run(argv, context) {
     const allProjects = await findDatabaseOrmProjects(argv);
-    const unknownOptions = extractUnknownOptions(argv);
+    const forwardedOptions = buildForwardedOptions(context);
     for (const { orm, project } of prepareForRunningDatabaseOrmCommand('db generate', allProjects)) {
-      await runWithSpawn(getDatabaseOrmScripts(orm).generate(project, unknownOptions), project, argv);
+      await runWithSpawn(getDatabaseOrmScripts(orm).generate(project, forwardedOptions), project, argv);
     }
   },
-};
+});
 
-const litestreamConfigBuilder = {
-  ...builder,
+const litestreamConfigOptions = {
   config: {
     description: 'Path of the Litestream configuration file.',
     type: 'string',
   },
 } as const;
 
-const listBackupsCommand: CommandModule<unknown, InferredOptionTypes<typeof litestreamConfigBuilder>> = {
-  command: 'list-backups',
-  describe: 'List Litestream backups',
-  builder: litestreamConfigBuilder,
-  async handler(argv) {
+const listBackupsCommand = defineCommand({
+  name: 'list-backups',
+  description: 'List Litestream backups',
+  options: { ...sharedOptions, ...litestreamConfigOptions },
+  async run(argv) {
     const allProjects = await findDatabaseOrmProjects(argv);
     for (const { orm, project } of prepareForRunningDatabaseOrmCommand('db list-backups', allProjects)) {
       await runWithSpawn(getDatabaseOrmScripts(orm).listBackups(project, argv.config), project, argv);
     }
   },
-};
+});
 
-const migrateBuilder = {
-  ...builder,
-  'check-idempotency': {
+const migrateOptions = {
+  checkIdempotency: {
     description: 'Run the migration command twice to confirm it is idempotent.',
     type: 'boolean',
   },
 } as const;
 
-const migrateCommand: CommandModule<unknown, InferredOptionTypes<typeof migrateBuilder>> = {
-  command: 'migrate',
-  describe: 'Apply migration to DB with initializing it',
-  builder: migrateBuilder,
-  async handler(argv) {
+const migrateCommand = defineCommand({
+  name: 'migrate',
+  description: 'Apply migration to DB with initializing it',
+  options: { ...sharedOptions, ...migrateOptions },
+  async run(argv, context) {
     const allProjects = await findDatabaseProjects(argv, true);
-    const unknownOptions = extractUnknownOptions(argv, ['check-idempotency']);
+    const forwardedOptions = buildForwardedOptions(context);
     for (const databaseProject of prepareForRunningDatabaseOrmCommand('db migrate', allProjects)) {
       const { project } = databaseProject;
-      await runWithSpawn(buildMigrationScript('migrate', databaseProject, unknownOptions), project, argv);
+      await runWithSpawn(buildMigrationScript('migrate', databaseProject, forwardedOptions), project, argv);
       if (shouldCheckIdempotency(project, argv.checkIdempotency)) {
         if (isProductionEnvironment(project)) {
           console.info(colorize('yellow', `Skipping idempotency check for ${project.name} in production environment.`));
         } else {
-          await runWithSpawn(buildMigrationScript('deploy', databaseProject, unknownOptions), project, argv);
+          await runWithSpawn(buildMigrationScript('deploy', databaseProject, forwardedOptions), project, argv);
         }
       }
     }
   },
-};
+});
 
 function shouldCheckIdempotency(project: Project, checkIdempotency: boolean | undefined): boolean {
   return checkIdempotency ?? isDockerEnabled(project);
@@ -243,28 +206,32 @@ function isProductionEnvironment(project: Project): boolean {
   return isProjectEnvironment(project, 'production');
 }
 
-const migrateDevCommand: CommandModule<unknown, InferredOptionTypes<typeof builder>> = {
-  command: 'migrate-dev',
-  describe: 'Create a migration file',
-  builder,
-  async handler(argv) {
+const migrateDevCommand = defineCommand({
+  name: 'migrate-dev',
+  description: 'Create a migration file',
+  options: sharedOptions,
+  async run(argv, context) {
     const allProjects = await findDatabaseOrmProjects(argv);
-    const unknownOptions = extractUnknownOptions(argv);
+    const forwardedOptions = buildForwardedOptions(context);
     for (const { orm, project } of prepareForRunningDatabaseOrmCommand('db migrate-dev', allProjects)) {
-      await runWithSpawn(getDatabaseOrmScripts(orm).migrateDev(project, unknownOptions), project, argv);
+      await runWithSpawn(getDatabaseOrmScripts(orm).migrateDev(project, forwardedOptions), project, argv);
     }
   },
-};
+});
 
-const resetCommand: CommandModule<unknown, InferredOptionTypes<typeof builder>> = {
-  command: 'reset',
-  describe: 'Reset DB',
-  builder,
-  async handler(argv) {
+const resetCommand = defineCommand({
+  name: 'reset',
+  description: 'Reset DB',
+  options: sharedOptions,
+  async run(argv, context) {
     const allProjects = await findDatabaseProjects(argv, true);
-    const unknownOptions = extractUnknownOptions(argv);
+    const forwardedOptions = buildForwardedOptions(context);
     for (const databaseProject of prepareForRunningDatabaseOrmCommand('db reset', allProjects)) {
-      await runWithSpawn(buildMigrationScript('reset', databaseProject, unknownOptions), databaseProject.project, argv);
+      await runWithSpawn(
+        buildMigrationScript('reset', databaseProject, forwardedOptions),
+        databaseProject.project,
+        argv
+      );
     }
     // A chosen state directory holds the only local state the caller asked to reset.
     if (process.env.WB_ENV !== 'test' && !allProjects.some(({ project }) => getChosenLocalStateDir(project))) {
@@ -274,28 +241,28 @@ const resetCommand: CommandModule<unknown, InferredOptionTypes<typeof builder>> 
         await findDatabaseProjects(argv, true)
       )) {
         await runWithSpawn(
-          buildMigrationScript('reset', databaseProject, unknownOptions),
+          buildMigrationScript('reset', databaseProject, forwardedOptions),
           databaseProject.project,
           argv
         );
       }
     }
   },
-};
+});
 
-const restoreBuilder = {
-  ...litestreamConfigBuilder,
+const restoreOptions = {
+  ...litestreamConfigOptions,
   output: {
     description: 'Output path of the restored database. Defaults to "<db|drizzle|prisma>/restored.sqlite3".',
     type: 'string',
   },
 } as const;
 
-const restoreCommand: CommandModule<unknown, InferredOptionTypes<typeof restoreBuilder>> = {
-  command: 'restore',
-  describe: 'Restore DB from a Litestream backup or Turso',
-  builder: restoreBuilder,
-  async handler(argv) {
+const restoreCommand = defineCommand({
+  name: 'restore',
+  description: 'Restore DB from a Litestream backup or Turso',
+  options: { ...sharedOptions, ...restoreOptions },
+  async run(argv) {
     const allProjects = await findDatabaseOrmProjects(argv);
     for (const { orm, project } of prepareForRunningDatabaseOrmCommand('db restore', allProjects)) {
       const output = argv.output ?? getDefaultRestoreOutput(project, orm);
@@ -315,10 +282,9 @@ const restoreCommand: CommandModule<unknown, InferredOptionTypes<typeof restoreB
       await runWithSpawn(getDatabaseOrmScripts(orm).restore(project, output, argv.config), project, argv);
     }
   },
-};
+});
 
-const seedBuilder = {
-  ...builder,
+const seedOptions = {
   file: {
     alias: 'f',
     description: 'Path of the seed script.',
@@ -326,11 +292,11 @@ const seedBuilder = {
   },
 } as const;
 
-const seedCommand: CommandModule<unknown, InferredOptionTypes<typeof seedBuilder>> = {
-  command: 'seed',
-  describe: 'Populate DB with seed data',
-  builder: seedBuilder,
-  async handler(argv) {
+const seedCommand = defineCommand({
+  name: 'seed',
+  description: 'Populate DB with seed data',
+  options: { ...sharedOptions, ...seedOptions },
+  async run(argv) {
     const allProjects = await findDatabaseOrmProjects(argv);
     for (const { orm, project } of prepareForRunningDatabaseOrmCommand('db seed', allProjects)) {
       await runWithSpawn(
@@ -340,64 +306,79 @@ const seedCommand: CommandModule<unknown, InferredOptionTypes<typeof seedBuilder
       );
     }
   },
-};
+});
 
-const studioBuilder = {
-  ...builder,
-  'db-url-or-path': {
-    description: 'URL or path to the database',
-    type: 'string',
-  },
+const studioOptions = {
   restored: {
     description: 'Whether to open the default restored database (<db|prisma>/restored.sqlite3).',
     type: 'boolean',
   },
 } as const;
 
-const studioCommand: CommandModule<unknown, InferredOptionTypes<typeof studioBuilder>> = {
-  command: 'studio [db-url-or-path]',
-  describe: 'Open database studio',
-  builder: studioBuilder,
-  async handler(argv) {
+const studioCommand = defineCommand({
+  name: 'studio',
+  description: 'Open database studio',
+  options: { ...sharedOptions, ...studioOptions },
+  positionals: {
+    // A database URL can contain an authentication token.
+    dbUrlOrPath: { type: 'string', named: true, secret: true, description: 'URL or path to the database' },
+  },
+  async run(argv, context) {
     if (argv.restored && argv.dbUrlOrPath) {
       throw new Error('You cannot specify both --restored and --db-url-or-path.');
     }
 
     const allProjects = await findDatabaseOrmProjects(argv);
-    const unknownOptions = extractUnknownOptions(argv, ['db-url-or-path', 'restored']);
+    const forwardedOptions = buildForwardedOptions(context);
     for (const { orm, project } of prepareForRunningDatabaseOrmCommand('db studio', allProjects)) {
       // Resolved against the project directory because prismaScripts.studio resolves a relative
       // path against the CLI process directory, which differs for workspace descendants.
       const dbUrlOrPath = argv.restored
         ? path.resolve(project.dirPath, project.prismaDirName, 'restored.sqlite3')
-        : argv.dbUrlOrPath?.toString();
+        : argv.dbUrlOrPath;
       await runWithSpawn(
-        withLocalD1IfNeeded(orm, project, getDatabaseOrmScripts(orm).studio(project, dbUrlOrPath, unknownOptions)),
+        withLocalD1IfNeeded(orm, project, getDatabaseOrmScripts(orm).studio(project, dbUrlOrPath, forwardedOptions)),
         project,
         argv
       );
     }
   },
-};
+});
 
-const defaultCommandBuilder = { args: { type: 'array' } } as const;
-
-const defaultCommand: CommandModule<unknown, InferredOptionTypes<typeof defaultCommandBuilder>> = {
-  command: '$0 <args..>',
-  describe:
-    "Pass the command and arguments to the detected ORM as is. Additional Prisma flags can also be forwarded after '--'.",
-  builder: defaultCommandBuilder,
-  async handler(argv) {
+export const prismaCommand = defineCommand({
+  name: 'prisma',
+  aliases: ['db'],
+  description:
+    "Run database commands. Any other command and its options go to the detected ORM as they are. Use '--' to stop wb option parsing and forward the remaining arguments to Prisma. Drizzle projects use drizzle-kit, and deploy/migrate/reset apply cf-native D1 migrations with cf. Example: wb prisma migrate-dev -- --name init",
+  doubleDash: 'separate',
+  unknownOptions: 'separate',
+  options: sharedOptions,
+  positionals: {
+    args: { type: 'string', required: true, variadic: true, description: 'Command for the detected ORM' },
+  },
+  commands: [
+    cleanUpLitestreamCommand,
+    createLitestreamConfigCommand,
+    deployCommand,
+    deployForceCommand,
+    generateCommand,
+    listBackupsCommand,
+    migrateCommand,
+    migrateDevCommand,
+    resetCommand,
+    restoreCommand,
+    seedCommand,
+    studioCommand,
+  ],
+  async run(argv, context) {
     const allProjects = await findDatabaseOrmProjects(argv);
-    const script = (argv.args?.join(' ') ?? '').trimEnd();
-    const unknownOptions = extractUnknownOptions(argv, ['args']);
-    const fullCommand = [script, unknownOptions].filter(Boolean).join(' ');
+    const fullCommand = [argv.args.join(' '), buildForwardedOptions(context)].filter(Boolean).join(' ');
     for (const { orm, project } of prepareForRunningDatabaseOrmCommand(`db ${fullCommand}`, allProjects)) {
       const command = orm === 'prisma' ? `PRISMA ${fullCommand}` : buildDrizzleKitCommand(project, fullCommand);
       await runWithSpawn(withLocalD1IfNeeded(orm, project, command), project, argv);
     }
   },
-};
+});
 
 /**
  * The command of `wb db deploy|migrate|reset`, which migrates the package's local D1 bindings
@@ -408,7 +389,7 @@ const defaultCommand: CommandModule<unknown, InferredOptionTypes<typeof defaultC
 function buildMigrationScript(
   kind: 'deploy' | 'migrate' | 'reset',
   { orm, project }: DatabaseProject,
-  unknownOptions: string
+  forwardedOptions: string
 ): string {
   const cfNativeD1Commands = buildCfNativeD1DatabaseCommands(project, resolveCloudflareMode(project), kind) ?? [];
   const drizzleTargetsD1 = orm === 'drizzle' && usesDrizzleKitForD1(project);
@@ -417,10 +398,10 @@ function buildMigrationScript(
     orm === 'prisma' ||
     (orm === 'drizzle' &&
       (cfNativeD1Commands.length === 0 || (!drizzleTargetsD1 && findDrizzleConfig(project) !== undefined)));
-  if (!runsOrm && unknownOptions) {
+  if (!runsOrm && forwardedOptions) {
     throw new Error(`wb db ${kind} forwards options only to an ORM, which does not migrate the D1 of ${project.name}.`);
   }
-  const ormCommand = orm && runsOrm ? getDatabaseOrmScripts(orm)[kind](project, unknownOptions) : undefined;
+  const ormCommand = orm && runsOrm ? getDatabaseOrmScripts(orm)[kind](project, forwardedOptions) : undefined;
   return [
     ...(ormCommand ? [drizzleTargetsD1 ? withLocalD1IfNeeded('drizzle', project, ormCommand) : ormCommand] : []),
     ...cfNativeD1Commands,
@@ -624,45 +605,7 @@ function* prepareForRunningDatabaseOrmCommand<T extends DatabaseProject>(
   }
 }
 
-/**
- * Extract unknown options from argv to pass to ORM commands.
- */
-export function extractUnknownOptions(argv: Record<string, unknown>, knownOptions: string[] = []): string {
-  const unknownOptions: string[] = [];
-
-  const sharedOptionKeys = Object.keys(sharedOptionsBuilder);
-  const sharedOptionAliases = Object.values(sharedOptionsBuilder)
-    .flatMap((option) => {
-      if ('alias' in option) {
-        return Array.isArray(option.alias) ? option.alias : [option.alias];
-      }
-      return [];
-    })
-    .map(String);
-
-  const allKnownOptions = new Set([...knownOptions, ...sharedOptionKeys, ...sharedOptionAliases, '--', '_', '$0']);
-
-  for (const [key, value] of Object.entries(argv)) {
-    if (!allKnownOptions.has(key)) {
-      // Skip camelCase versions of kebab-case options to avoid duplication
-      // If we have both 'create-only' and 'createOnly', prefer the kebab-case version
-      const kebabCaseKey = key.replaceAll(/[A-Z]/g, (match) => `-${match.toLowerCase()}`);
-      if (kebabCaseKey !== key && argv[kebabCaseKey] !== undefined) {
-        continue; // Skip camelCase version if kebab-case exists
-      }
-
-      if (typeof value === 'boolean' && value) {
-        unknownOptions.push(`--${key}`);
-      } else if (typeof value === 'string' || typeof value === 'number') {
-        unknownOptions.push(`--${key}`, String(value));
-      } else if (Array.isArray(value)) {
-        for (const item of value) {
-          unknownOptions.push(`--${key}`, String(item));
-        }
-      }
-    }
-  }
-
-  const passthroughArgs = Array.isArray(argv['--']) ? argv['--'].map(String) : [];
-  return buildShellCommand([...unknownOptions, ...passthroughArgs]);
+/** The options wb does not know and the arguments after `--`, which the ORM command gets as they were given. */
+export function buildForwardedOptions({ rest, unknown }: Pick<Context, 'rest' | 'unknown'>): string {
+  return buildShellCommand([...unknown, ...rest]);
 }

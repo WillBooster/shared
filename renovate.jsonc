@@ -24,16 +24,18 @@
     {
       "description": "Release wbfy when a bundled package changes, even though it is a development dependency",
       "matchFileNames": ["packages/wbfy/package.json"],
-      "matchPackageNames": [
-        "@willbooster/args",
-        "@willbooster/jsonc",
-        "@willbooster/toml",
-        "@willbooster/xml",
-        "@willbooster/yaml",
-      ],
+      "matchPackageNames": ["@willbooster/jsonc", "@willbooster/toml", "@willbooster/xml", "@willbooster/yaml"],
       "semanticCommitType": "fix",
       "groupName": "packages bundled into wbfy",
       "groupSlug": "wbfy-bundled-packages",
+    },
+    {
+      "description": "Release wb and wbfy together when the argument parser they bundle changes",
+      "matchFileNames": ["package.json", "packages/wb/package.json", "packages/wbfy/package.json"],
+      "matchPackageNames": ["@willbooster/args"],
+      "semanticCommitType": "fix",
+      "groupName": "@willbooster/args",
+      "groupSlug": "willbooster-args",
     },
   ],
 }

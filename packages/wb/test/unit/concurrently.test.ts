@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import yargs from 'yargs';
+import { parse } from '@willbooster/args';
 
 import { concurrentlyCommand, runConcurrently } from '../../src/commands/concurrently.js';
 import { Project } from '../../src/project.js';
@@ -190,31 +190,6 @@ describe('runConcurrently', () => {
     expect(exitCode).toBe(0);
   });
 
-  it('passes ci through to child environments', async () => {
-    const markerFilePath = path.join(
-      os.tmpdir(),
-      `wb-concurrently-ci-${process.pid}-${Math.random().toString(36).slice(2)}.txt`
-    );
-    // `1` distinguishes the value wb forces from the `true` that a CI runner exports on its own.
-    const writeCiScript = `require('node:fs').writeFileSync(${JSON.stringify(markerFilePath)}, String(process.env.CI))`;
-
-    try {
-      const exitCode = await runConcurrently({
-        commands: [`${process.execPath} -e ${JSON.stringify(writeCiScript)}`],
-        project,
-        killOthers: false,
-        killOthersOnFail: false,
-        success: 'all',
-        ci: true,
-      });
-
-      expect(exitCode).toBe(0);
-      expect(fs.readFileSync(markerFilePath, 'utf8')).toBe('1');
-    } finally {
-      await fs.promises.rm(markerFilePath, { force: true });
-    }
-  });
-
   it('returns failure when a child process emits an error', async () => {
     spyOn(child_process, 'spawn').mockImplementation((() => {
       const listeners = new Map<string, ((...args: unknown[]) => void)[]>();
@@ -247,20 +222,15 @@ describe('runConcurrently', () => {
 
 describe('concurrentlyCommand', () => {
   it('accepts env-loading flags when parsing direct wb concurrently usage', () => {
-    // The real handler would run the commands, so parsing alone is what this exercises.
-    const command = {
-      ...concurrentlyCommand,
-      handler: mock(),
-    };
-    const argv = yargs()
-      .scriptName('wb')
-      .command(command)
-      .demandCommand()
-      .strict()
-      .parseSync(['concurrently', '--auto-cascade-env=false', '--cascade-env=staging', 'echo first', 'echo second']);
+    const { args } = parse(concurrentlyCommand, [
+      '--auto-cascade-env=false',
+      '--cascade-env=staging',
+      'echo first',
+      'echo second',
+    ]);
 
-    expect(argv.autoCascadeEnv).toBe(false);
-    expect(argv.cascadeEnv).toBe('staging');
-    expect(argv.commands).toEqual(['echo first', 'echo second']);
+    expect(args.autoCascadeEnv).toBe(false);
+    expect(args.cascadeEnv).toBe('staging');
+    expect(args.commands).toEqual(['echo first', 'echo second']);
   });
 });

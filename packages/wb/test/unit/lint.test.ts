@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { parse } from '@willbooster/args';
+
 import {
   buildDartFormatCommand,
   buildDartLintCommand,
@@ -14,6 +16,7 @@ import {
   getExplicitLintTargets,
   getLintTargetFileKind,
   getLintTargetFiles,
+  lintCommand,
 } from '../../src/commands/lint.js';
 import { createTempDir } from '../helpers/shared.js';
 
@@ -38,23 +41,10 @@ describe('lint', () => {
     ).toEndWith(` '/tmp/evil"file.ts'`);
   });
 
-  it('accepts lint target files passed after --', () => {
-    expect(
-      getLintTargetFiles({
-        _: ['lint', 'skills/complete-pr/SKILL.md'],
-        files: undefined,
-      })
-    ).toEqual(['skills/complete-pr/SKILL.md']);
-  });
+  it('merges the lint targets before and after --', () => {
+    const { args } = parse(lintCommand, ['--fix', 'a.ts', '1.0', '--', '--b.ts', 'a.ts']);
 
-  it('merges positional and double-dash lint targets and preserves numeric paths', () => {
-    expect(
-      getLintTargetFiles({
-        _: ['lint', 'double-dash.ts', 123],
-        '--': ['double-dash.ts', 456],
-        files: ['positional.ts', 123],
-      })
-    ).toEqual(['positional.ts', '123', 'double-dash.ts', '456']);
+    expect(getLintTargetFiles(args)).toEqual(['a.ts', '1.0', '--b.ts']);
   });
 
   it('treats explicit directories as lint targets', async () => {

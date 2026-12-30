@@ -7,10 +7,6 @@ if (!supported) {
   throw new Error('wb requires Node.js >= 26 or Bun >= 1.5.0.');
 }
 
-import { protectRunScriptArgs } from './runArgs.js';
-
-protectRunScriptArgs(process.argv);
-
 if (process.argv[2] === 'dotenv') {
   // This fast path skips dist/index.js, so it starts automatic GC through the dependency-free bundle.
   const { startAutoGcIfDue } = await import('../dist/gc.js');

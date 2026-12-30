@@ -1,14 +1,15 @@
 import net from 'node:net';
 import { setTimeout } from 'node:timers/promises';
 
+import { defineCommand } from '@willbooster/args';
 import { getErrorMessage } from '@willbooster/shared-lib/src';
-import type { Argv, CommandModule, InferredOptionTypes } from 'yargs';
 
+import { sharedOptions } from '../sharedOptions.js';
 import { colorize } from '../utils/colorize.js';
 
 const httpRequestTimeoutMs = 5000;
 
-const builder = {
+const options = {
   timeout: {
     alias: 't',
     description: 'Maximum time to wait in milliseconds',
@@ -22,21 +23,20 @@ const builder = {
   },
 } as const;
 
-const argumentsBuilder = {
+const positionals = {
   resource: {
     description: 'HTTP(S) URL or tcp:<host>:<port> resource',
+    required: true,
     type: 'string',
   },
 } as const;
 
-export const waitOnCommand: CommandModule<unknown, InferredOptionTypes<typeof builder & typeof argumentsBuilder>> = {
-  command: 'wait-on <resource>',
-  describe: 'Wait for an HTTP(S) URL or TCP port',
-  builder: (yargs: Argv<unknown>) =>
-    yargs.options(builder).positional('resource', argumentsBuilder.resource) as Argv<
-      InferredOptionTypes<typeof builder & typeof argumentsBuilder>
-    >,
-  async handler(argv) {
+export const waitOnCommand = defineCommand({
+  name: 'wait-on',
+  description: 'Wait for an HTTP(S) URL or TCP port',
+  options: { ...sharedOptions, ...options },
+  positionals,
+  async run(argv) {
     try {
       if (!argv.resource) throw new Error('A resource is required.');
       await waitOn(argv.resource, { interval: argv.interval, timeout: argv.timeout });
@@ -45,7 +45,7 @@ export const waitOnCommand: CommandModule<unknown, InferredOptionTypes<typeof bu
       process.exit(1);
     }
   },
-};
+});
 
 export async function waitOn(
   resource: string,

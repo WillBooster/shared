@@ -1,13 +1,14 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 
+import { defineCommand } from '@willbooster/args';
 import {
   expandEnv,
   readFnoxEnvironmentVariables,
   removeNpmAndYarnEnvironmentVariables,
 } from '@willbooster/shared-lib-node/src';
-import type { ArgumentsCamelCase, Argv, CommandModule } from 'yargs';
 
+import { sharedOptions } from '../sharedOptions.js';
 import { prependNodeModulesBinToPath } from '../utils/binPath.js';
 import { isCI } from '../utils/ci.js';
 
@@ -22,14 +23,15 @@ interface CommandEnvironment {
 
 const shutdownSignals = new Set<NodeJS.Signals>(['SIGINT', 'SIGTERM', 'SIGQUIT']);
 
-export const dotenvCommand: CommandModule = {
-  command: 'dotenv [args..]',
-  describe: 'Load environment variables from fnox and run a command.',
-  builder: (yargs: Argv<unknown>) => yargs.parserConfiguration({ 'populate--': true }),
-  async handler(argv) {
-    await runParsedDotenvCommand(getParsedDotenvArgsFromYargs(argv));
+export const dotenvCommand = defineCommand({
+  name: 'dotenv',
+  description: 'Load environment variables from fnox and run a command.',
+  options: sharedOptions,
+  positionals: { args: { type: 'string', variadic: true, description: 'Command to run with its arguments' } },
+  async run(argv) {
+    await runParsedDotenvCommand({ command: argv.args });
   },
-};
+});
 
 async function runParsedDotenvCommand({ command }: ParsedDotenvArgs): Promise<void> {
   await runCommandWithEnvironment(command, 'wb dotenv -- <command> [args...]');
@@ -96,15 +98,6 @@ export async function runCommandWithEnvironment(
       resolve();
     });
   });
-}
-
-function getParsedDotenvArgsFromYargs(argv: ArgumentsCamelCase): ParsedDotenvArgs {
-  return {
-    command: [
-      ...((argv.args as unknown[] | undefined) ?? []).map(String),
-      ...((argv['--'] as unknown[] | undefined) ?? []).map(String),
-    ],
-  };
 }
 
 function validateStandardWbEnv(value: string | undefined, fixTarget: string): void {

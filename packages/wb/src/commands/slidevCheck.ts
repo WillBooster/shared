@@ -1,48 +1,47 @@
 import path from 'node:path';
 
+import { type Args, defineCommand } from '@willbooster/args';
 import { getGlobIgnore } from '@willbooster/shared-lib-node/src';
 import fg from 'fast-glob';
-import type { ArgumentsCamelCase, Argv, CommandModule, InferredOptionTypes } from 'yargs';
 
 import { findSelfProject, type Project } from '../project.js';
-import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { sharedOptions } from '../sharedOptions.js';
 import { colorize } from '../utils/colorize.js';
 import { runPackageCommand } from '../utils/packageCommand.js';
 import { shellEscapeArgument } from '../utils/shell.js';
 
-const argumentsBuilder = {
-  files: { type: 'string', array: true, default: [] as string[], describe: 'Slidev deck files to check' },
+const positionals = {
+  files: { type: 'string', variadic: true, description: 'Slidev deck files to check' },
 } as const;
 
-const builder = {
-  fix: { type: 'boolean', default: false, describe: 'Apply fixes suggested by slidev-check' },
+const options = {
+  fix: { type: 'boolean', default: false, description: 'Apply fixes suggested by slidev-check' },
 } as const;
 
-type SlidevCheckOptions = InferredOptionTypes<typeof argumentsBuilder & typeof builder & typeof sharedOptionsBuilder>;
-type SlidevCheckArgv = ArgumentsCamelCase<SlidevCheckOptions>;
+type SlidevCheckOptions = Args<typeof positionals & typeof options & typeof sharedOptions>;
+type SlidevCheckArgv = SlidevCheckOptions;
 
-export const slidevCheckCommand: CommandModule<unknown, SlidevCheckOptions> = {
-  command: 'slidev-check [files..]',
-  describe: 'Check selected Slidev decks, or all *.slidev.md decks when no files are given',
-  builder: (yargs: Argv<unknown>) =>
-    yargs.options(builder).positional('files', argumentsBuilder.files) as Argv<SlidevCheckOptions>,
-  async handler(argv) {
+export const slidevCheckCommand = defineCommand({
+  name: 'slidev-check',
+  description: 'Check selected Slidev decks, or all *.slidev.md decks when no files are given',
+  options: { ...sharedOptions, ...options },
+  positionals,
+  async run(argv) {
     const project = findSelfProject(argv, false);
     if (!project) {
       console.error(colorize('red', 'No project found.'));
       process.exitCode = 1;
       return;
     }
-    const files = [...argv.files, ...argv._.slice(1)];
-    const deckPaths =
-      files.length > 0 ? files.map((file) => path.resolve(String(file))) : await findSlidevDecks(project);
+    const files = argv.files;
+    const deckPaths = files.length > 0 ? files.map((file) => path.resolve(file)) : await findSlidevDecks(project);
     if (deckPaths.length === 0) {
       console.info('No Slidev decks found.');
       return;
     }
     process.exitCode = await checkSlidevDecks(project, deckPaths, argv);
   },
-};
+});
 
 export async function findSlidevDecks(project: Project): Promise<string[]> {
   // Keep discovery identical to wbfy's dependency detection, including ignored fixture and build directories.

@@ -3,11 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { type Args, defineCommand } from '@willbooster/args';
 import { consumesDockerEnv } from '@willbooster/shared-lib-node/src';
 import { getErrorMessage } from '@willbooster/shared-lib/src';
 import { globby } from 'globby';
 import type { PackageJson } from 'type-fest';
-import type { CommandModule, InferredOptionTypes } from 'yargs';
 
 import {
   findDescendantProjects,
@@ -16,6 +16,7 @@ import {
   getFileDatabaseUrlPath,
   type Project,
 } from '../project.js';
+import { sharedOptions } from '../sharedOptions.js';
 import { isCI, isDockerEnabled } from '../utils/ci.js';
 import { colorize } from '../utils/colorize.js';
 import { lintDockerfile } from '../utils/dockerfileLint.js';
@@ -58,24 +59,24 @@ const dockerBuildCachePatterns = ['**/*.pyc', '**/*.tsbuildinfo', '**/__pycache_
 const generatedSqliteDirNames = ['prisma', 'db', 'drizzle'] as const;
 const dockerGeneratedDataDirPaths = ['/data'] as const;
 
-const builder = {
+const options = {
   outside: {
     description: 'Whether the optimization is executed outside a docker container or not',
     type: 'boolean',
     alias: 'o',
   },
-  'skip-install': {
+  skipInstall: {
     description:
       'Skip the dependency installation after rewriting package.json files (for Dockerfiles that run their own install afterwards)',
     type: 'boolean',
   },
 } as const;
 
-export const optimizeForDockerBuildCommand: CommandModule<unknown, InferredOptionTypes<typeof builder>> = {
-  command: 'optimizeForDockerBuild',
-  describe: 'Optimize configuration when building a Docker image',
-  builder,
-  async handler(argv) {
+export const optimizeForDockerBuildCommand = defineCommand({
+  name: 'optimizeForDockerBuild',
+  description: 'Optimize configuration when building a Docker image',
+  options: { ...sharedOptions, ...options },
+  async run(argv) {
     const projects = await findDescendantProjects(argv);
     if (!projects) {
       console.error(colorize('red', 'No project found.'));
@@ -150,7 +151,7 @@ export const optimizeForDockerBuildCommand: CommandModule<unknown, InferredOptio
       await cleanupDockerBuildArtifacts(optimizedProjects);
     }
   },
-};
+});
 
 /**
  * Lints the Dockerfile and generates the non-secret `.docker.env` before an outside optimization
@@ -338,7 +339,7 @@ function findDockerShellScriptsDirPath(): string {
   }
 }
 
-function optimizeDevDependencies(argv: InferredOptionTypes<typeof builder>, packageJson: PackageJson): string[] {
+function optimizeDevDependencies(argv: Args<typeof options>, packageJson: PackageJson): string[] {
   if (argv.outside) {
     // Outside optimization writes dist/package.json before Docker builds the app.
     // Keep build-time dependencies and remove only known non-build tooling.

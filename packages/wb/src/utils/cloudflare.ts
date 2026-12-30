@@ -1,8 +1,8 @@
 import path from 'node:path';
 
 import type { Project } from '../project.js';
-import type { ScriptArgv } from '../scripts/builder.js';
-import { buildEnvReaderOptionArgs } from '../sharedOptionsBuilder.js';
+import type { ScriptArgv } from '../scripts/scriptOptions.js';
+import { buildEnvReaderOptionArgs } from '../sharedOptions.js';
 import type { CfNativeD1Migration, CloudflareD1Database, D1MigrationSettings } from './cloudflareConfig.js';
 import { resolveLocalCloudflareConfig } from './cloudflareConfig.js';
 import { buildShellCommand, shellEscapeArgument } from './shell.js';

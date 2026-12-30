@@ -1,26 +1,25 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { defineCommand } from '@willbooster/args';
 import { resolveFallbackWbEnv } from '@willbooster/shared-lib-node/src';
-import type { ArgumentsCamelCase, Argv, CommandModule } from 'yargs';
 
-import { getRunScriptArgs } from '../../bin/runArgs.js';
 import { findSelfProject, type Project, readAndMergeEnvironmentVariables } from '../project.js';
+import { type SharedArgs, sharedOptions } from '../sharedOptions.js';
 import { applyLocalServerUrl } from '../utils/localServerUrl.js';
 import { usesBunRuntime } from '../utils/runtime.js';
 import { runCommandWithEnvironment } from './dotenv.js';
 
-export const runCommand: CommandModule = {
-  command: 'run [args..]',
-  describe: 'Load environment variables and run a script with the project runtime.',
-  builder: (yargs: Argv<unknown>) =>
-    yargs.parserConfiguration({
-      'parse-positional-numbers': false,
-      'populate--': true,
-      'unknown-options-as-args': true,
-    }),
-  async handler(argv) {
-    const args = getRunScriptArgs(process.argv);
+export const runCommand = defineCommand({
+  name: 'run',
+  description: 'Load environment variables and run a script with the project runtime.',
+  options: sharedOptions,
+  // An unknown option before the script belongs to the runtime (e.g. `wb run --watch script.ts`).
+  unknownOptions: 'positional',
+  optionsFirst: true,
+  positionals: { args: { type: 'string', variadic: true, description: 'Script to run with its arguments' } },
+  async run(argv) {
+    const { args } = argv;
     if (args.length === 0) {
       console.error('Usage: wb run <script> [args...]');
       process.exit(1);
@@ -44,7 +43,7 @@ export const runCommand: CommandModule = {
       env,
     });
   },
-};
+});
 
 function buildRunCommand(cwd: string, args: readonly string[], env: NodeJS.ProcessEnv, project?: Project): string[] {
   if (!usesBunRuntime(cwd)) return ['node', ...args];
@@ -82,14 +81,14 @@ function readPackageScript(cwd: string, name: string): string | undefined {
   }
 }
 
-function readStandaloneEnvironment(argv: ArgumentsCamelCase, cwd: string): NodeJS.ProcessEnv {
+function readStandaloneEnvironment(argv: SharedArgs, cwd: string): NodeJS.ProcessEnv {
   const [env] = readAndMergeEnvironmentVariables(argv, cwd);
   env.WB_ENV ||= resolveFallbackWbEnv(argv);
   validateStandaloneWbEnv(argv, env);
   return env;
 }
 
-function validateStandaloneWbEnv(argv: ArgumentsCamelCase, env: NodeJS.ProcessEnv): void {
+function validateStandaloneWbEnv(argv: SharedArgs, env: NodeJS.ProcessEnv): void {
   const standardModes = new Set(['development', 'test', 'staging', 'production']);
   if (env.WB_ENV && !standardModes.has(env.WB_ENV)) {
     console.error(

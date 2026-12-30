@@ -1,35 +1,32 @@
 import childProcess from 'node:child_process';
 
+import { defineCommand } from '@willbooster/args';
 import { getErrorMessage } from '@willbooster/shared-lib/src';
-import type { Argv, CommandModule, InferredOptionTypes } from 'yargs';
 
+import { sharedOptions } from '../sharedOptions.js';
 import { colorize } from '../utils/colorize.js';
 
-const argumentsBuilder = {
+const positionals = {
   target: {
     description: 'URL or file to open',
+    required: true,
     type: 'string',
   },
 } as const;
 
-const optionalBuilder = {
+const options = {
   optional: {
     description: 'Continue when the default application cannot be opened',
     type: 'boolean',
   },
 } as const;
 
-export const openCliCommand: CommandModule<
-  unknown,
-  InferredOptionTypes<typeof argumentsBuilder & typeof optionalBuilder>
-> = {
-  command: 'open-cli <target>',
-  describe: 'Open a URL or file in its default application',
-  builder: (yargs: Argv<unknown>) =>
-    yargs.options(optionalBuilder).positional('target', argumentsBuilder.target) as Argv<
-      InferredOptionTypes<typeof argumentsBuilder & typeof optionalBuilder>
-    >,
-  async handler(argv) {
+export const openCliCommand = defineCommand({
+  name: 'open-cli',
+  description: 'Open a URL or file in its default application',
+  options: { ...sharedOptions, ...options },
+  positionals,
+  async run(argv) {
     try {
       if (!argv.target) throw new Error('A URL or file is required.');
       await openTarget(argv.target);
@@ -42,7 +39,7 @@ export const openCliCommand: CommandModule<
       process.exit(1);
     }
   },
-};
+});
 
 export function openTarget(target: string): Promise<void> {
   const command = process.platform === 'darwin' ? 'open' : process.platform === 'linux' ? 'xdg-open' : undefined;
