@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
 import merge from 'deepmerge';
 import { z } from 'zod';
@@ -22,14 +23,13 @@ const parserOpts = {
   revertPattern: String.raw`^(?i:(?:Revert|revert:)\s"?([\s\S]+?)"?\s*This reverts commit (\w*)\.)`,
 };
 
+const releaseRules = [
+  { breaking: true, release: 'major' },
+  { type: 'revert', release: 'patch' },
+];
+
 const managedPluginOptions: Record<string, Record<string, unknown>> = {
-  '@semantic-release/commit-analyzer': {
-    parserOpts,
-    releaseRules: [
-      { breaking: true, release: 'major' },
-      { type: 'revert', release: 'patch' },
-    ],
-  },
+  '@semantic-release/commit-analyzer': { parserOpts },
   '@semantic-release/release-notes-generator': { parserOpts },
   '@semantic-release/github': {
     // cf. https://github.com/semantic-release/semantic-release/issues/2204#issuecomment-1508417704
@@ -56,9 +56,17 @@ export async function generateReleaserc(rootConfig: PackageConfig): Promise<void
       if (!managedOptions) return pluginEntry;
 
       const { preset: _preset, ...otherConfig } = oldConfig;
+      if (plugin === '@semantic-release/commit-analyzer') {
+        otherConfig.releaseRules = withReleaseDefaults(otherConfig.releaseRules);
+      }
       return [plugin, merge.all([otherConfig, managedOptions], { arrayMerge: overwriteMerge })];
     });
     const newContent = JSON.stringify(settings, undefined, 2);
     await runWithConcurrencyLimit(() => fsUtil.generateFile(filePath, newContent));
   });
+}
+
+function withReleaseDefaults(value: unknown): unknown[] {
+  const rules = z.array(z.unknown()).default([]).parse(value);
+  return [...rules, ...releaseRules.filter((rule) => !rules.some((current) => isDeepStrictEqual(current, rule)))];
 }
