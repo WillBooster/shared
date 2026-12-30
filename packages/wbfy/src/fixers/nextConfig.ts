@@ -19,6 +19,7 @@ const managedProperties: readonly { name: string; text: string }[] = [
 ];
 const reactCompilerProperty = { name: 'reactCompiler', text: 'reactCompiler: true' };
 
+// code-gauge-allow functionCognitiveComplexity -- Keep the edits for both compiler locations in one atomic plan.
 export async function fixNextConfigJson(config: PackageConfig): Promise<void> {
   return logger.functionIgnoringException('fixNextConfigJson', async () => {
     const filePath = ['ts', 'mts', 'cts', 'js', 'mjs', 'cjs']
@@ -36,18 +37,38 @@ export async function fixNextConfigJson(config: PackageConfig): Promise<void> {
     const { source, objectLiteral } = extracted;
 
     // vinext ignores `reactCompiler`; fixers/viteConfig.ts enables the compiler in vite.config.ts instead.
-    const removedProperty = config.depending.vinext
-      ? findProperty(objectLiteral, reactCompilerProperty.name, source)
-      : undefined;
-    const propertyTexts = (config.depending.vinext ? managedProperties : [reactCompilerProperty, ...managedProperties])
+    const removedProperty =
+      config.depending.vinext || config.depending.blitz
+        ? findProperty(objectLiteral, reactCompilerProperty.name, source)
+        : undefined;
+    const propertyTexts = (
+      config.depending.vinext || config.depending.blitz
+        ? managedProperties
+        : [reactCompilerProperty, ...managedProperties]
+    )
       .filter((property) => !findProperty(objectLiteral, property.name, source))
       .map((property) => property.text);
+    const experimental = findProperty(objectLiteral, 'experimental', source);
+    const needsBlitzCompiler = config.depending.blitz && !config.depending.vinext;
+    if (needsBlitzCompiler && !experimental) {
+      propertyTexts.push('experimental: { reactCompiler: true }');
+    }
     const edits = [
       ...(removedProperty ? [removePropertyEdit(source, removedProperty)] : []),
       ...(propertyTexts.length > 0
         ? [insertPropertiesEdit(source, objectLiteral, propertyTexts, removedProperty)]
         : []),
     ];
+    // Blitz is pinned to Next.js 15, where the React compiler is experimental.
+    // Emitting the Next.js 16 top-level option leaves the compiler disabled.
+    if (needsBlitzCompiler && experimental) {
+      if (!ast.isPropertyAssignment(experimental) || !ast.isObjectLiteralExpression(experimental.initializer)) {
+        throw new Error('Blitz next.config experimental must be an object literal');
+      }
+      if (!findProperty(experimental.initializer, 'reactCompiler', source)) {
+        edits.push(insertPropertiesEdit(source, experimental.initializer, [reactCompilerProperty.text]));
+      }
+    }
     if (edits.length === 0) return;
 
     const newContent = applyTextEdits(source.text, edits);
