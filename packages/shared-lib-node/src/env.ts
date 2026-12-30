@@ -40,10 +40,12 @@ export const yargsOptionsBuilderForEnv = {
 } as const;
 
 export type EnvReaderOptions = {
-  [Key in keyof typeof envOptions]?: (typeof envOptions)[Key]['type'] extends 'boolean' ? boolean : string;
+  [Key in keyof typeof envOptions]?:
+    | ((typeof envOptions)[Key]['type'] extends 'boolean' ? boolean : string)
+    | undefined;
 } & {
   /** Suppresses the loading information too, unless `quietEnv` is `false`. */
-  silent?: boolean;
+  silent?: boolean | undefined;
   /**
    * Command-level fallback for an unset WB_ENV (e.g. `wb test` supplies 'test' when explicit env
    * flags suppress its default test cascade). Not a CLI flag.
