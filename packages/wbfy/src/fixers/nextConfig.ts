@@ -82,11 +82,9 @@ function getBlitzExperimentalProperty(
   source: ast.SourceFile
 ): ast.ObjectLiteralElementLike | undefined {
   const experimental = findProperty(objectLiteral, 'experimental', source);
-  const lastSpread = objectLiteral.properties.findLastIndex(ast.isSpreadAssignment);
-  const experimentalIndex = experimental ? objectLiteral.properties.indexOf(experimental) : -1;
-  // An inserted experimental object must not discard settings inherited through a spread.
-  if (lastSpread !== -1 && experimentalIndex <= lastSpread) {
-    throw new Error('Blitz next.config with spreads must declare experimental after the final spread');
+  // Compiler keys inherited through spreads cannot be relocated without evaluating their sources.
+  if (objectLiteral.properties.some(ast.isSpreadAssignment)) {
+    throw new Error('Blitz next.config must declare its settings explicitly without top-level spreads');
   }
   return experimental;
 }
@@ -99,6 +97,9 @@ function getBlitzCompilerEdit(
   if (!experimental) return undefined;
   if (!ast.isPropertyAssignment(experimental) || !ast.isObjectLiteralExpression(experimental.initializer)) {
     throw new Error('Blitz next.config experimental must be an object literal');
+  }
+  if (experimental.initializer.properties.some(ast.isSpreadAssignment)) {
+    throw new Error('Blitz next.config experimental must declare its settings explicitly without spreads');
   }
   if (findProperty(experimental.initializer, 'reactCompiler', source)) return undefined;
   return insertPropertiesEdit(source, experimental.initializer, [compilerText]);
