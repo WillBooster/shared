@@ -10,6 +10,8 @@ const positionals = {
   target: {
     description: 'URL or file to open',
     required: true,
+    // A URL can carry a token, which error messages must not print.
+    secret: true,
     type: 'string',
   },
 } as const;

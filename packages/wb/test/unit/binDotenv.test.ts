@@ -73,6 +73,19 @@ describe.each(['node', 'bun'])('%s: bin/index.js dotenv fast path', (runtime) =>
     expect(result.status).toBe(0);
   });
 
+  it('parses options before the command and leaves those after it to the command', async () => {
+    const options = { cwd: projectDirPath, env: { ...process.env, WB_GC_CHECKED: '1' } };
+    const wbDotenv = [binIndexPath, 'dotenv'];
+    const help = await spawnAsync(runtimePath, [...wbDotenv, '--help'], options);
+    expect(help.status, help.stderr).toBe(0);
+    expect(help.stdout).toContain('Usage: wb dotenv');
+    const direct = await spawnAsync(runtimePath, [...wbDotenv, 'echo', '--help', '-v'], options);
+    expect(direct.stdout.trim(), direct.stderr).toBe('--help -v');
+    const unknown = await spawnAsync(runtimePath, [...wbDotenv, '--bogus', '--', 'echo', 'executed'], options);
+    expect(unknown.status).toBe(1);
+    expect(unknown.stdout).not.toContain('executed');
+  });
+
   it('does not rewrite dotenv child arguments containing run', async () => {
     const result = await spawnAsync(
       runtimePath,

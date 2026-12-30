@@ -12,10 +12,6 @@ import { sharedOptions } from '../sharedOptions.js';
 import { prependNodeModulesBinToPath } from '../utils/binPath.js';
 import { isCI } from '../utils/ci.js';
 
-interface ParsedDotenvArgs {
-  command: string[];
-}
-
 interface CommandEnvironment {
   cwd: string;
   env: NodeJS.ProcessEnv;
@@ -27,15 +23,12 @@ export const dotenvCommand = defineCommand({
   name: 'dotenv',
   description: 'Load environment variables from fnox and run a command.',
   options: sharedOptions,
+  optionsFirst: true,
   positionals: { args: { type: 'string', variadic: true, description: 'Command to run with its arguments' } },
   async run(argv) {
-    await runParsedDotenvCommand({ command: argv.args });
+    await runCommandWithEnvironment(argv.args, 'wb dotenv -- <command> [args...]');
   },
 });
-
-async function runParsedDotenvCommand({ command }: ParsedDotenvArgs): Promise<void> {
-  await runCommandWithEnvironment(command, 'wb dotenv -- <command> [args...]');
-}
 
 export async function runCommandWithEnvironment(
   command: string[],

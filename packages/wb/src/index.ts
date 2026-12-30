@@ -100,7 +100,8 @@ const wbCommand = defineCommand({
     }
 
     const command = context.path[0];
-    if (command !== 'run') removeNpmAndYarnEnvironmentVariables(process.env);
+    // `dotenv` and `run` read BERRY_BIN_FOLDER before they remove these variables themselves.
+    if (command !== 'run' && command !== 'dotenv') removeNpmAndYarnEnvironmentVariables(process.env);
     startAutoGcIfDue(command);
   },
 });

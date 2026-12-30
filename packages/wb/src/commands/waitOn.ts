@@ -27,6 +27,8 @@ const positionals = {
   resource: {
     description: 'HTTP(S) URL or tcp:<host>:<port> resource',
     required: true,
+    // A URL can carry a token, which error messages must not print.
+    secret: true,
     type: 'string',
   },
 } as const;

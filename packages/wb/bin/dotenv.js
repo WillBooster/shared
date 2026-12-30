@@ -6,8 +6,7 @@ import { expandEnv } from '../dist/expandEnv.js';
 
 const shutdownSignals = new Set(['SIGINT', 'SIGTERM', 'SIGQUIT']);
 
-export function runDotenvCommand(args) {
-  const { command } = parseDotenvArgs(args);
+export function runDotenvCommand(command) {
   runCommandWithEnvironment(command, 'wb dotenv -- <command> [args...]');
 }
 
@@ -283,9 +282,4 @@ function prependNodeModulesBinToPath(dirPath, env) {
   if (binPaths.length === 0) return false;
   env.PATH = env.PATH ? `${binPaths.join(':')}:${env.PATH}` : binPaths.join(':');
   return true;
-}
-
-function parseDotenvArgs(args) {
-  const separatorIndex = args.indexOf('--');
-  return { command: separatorIndex === -1 ? args : args.slice(separatorIndex + 1) };
 }
