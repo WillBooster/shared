@@ -40,10 +40,7 @@ export const runCommand = defineCommand({
     // is also the low-level runner wb wraps SERVER-STARTING commands in, which must keep resolving
     // their own port.
     await applyLocalServerUrl(cwd, env);
-    await runCommandWithEnvironment(command, 'wb run <script> [args...]', {
-      cwd,
-      env,
-    });
+    await runCommandWithEnvironment(command, { cwd, env });
   },
 });
 
