@@ -81,7 +81,8 @@ export async function updateBunReleaseAgeExcludes(
     fs.writeFileSync(filePath, content);
     throw error;
   }
-  console.info(`Updated the release-age excludes in ${filePath}`);
+  // The refresh command's stdout carries only its JSON result.
+  console.error(`Updated the release-age excludes in ${filePath}`);
 }
 
 export function readBunGlobalStore(rootDirPath: string): boolean | undefined {

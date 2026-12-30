@@ -174,6 +174,7 @@ minimumReleaseAgeExcludes = [
 test('the refresh command adds only in-house packages, and later runs keep them', async () => {
   const requestedUrls = mockRegistry({ 'in-house-tool': ['exkazuu'], zod: ['colinhacks'] });
   const log = spyOn(console, 'log').mockImplementation(() => {});
+  const info = spyOn(console, 'info').mockImplementation(() => {});
   const tempDirPath = await fs.promises.realpath(fs.mkdtempSync(path.join(os.tmpdir(), 'wbfy-refresh-')));
   try {
     const filePath = path.join(tempDirPath, 'bunfig.toml');
@@ -189,6 +190,8 @@ singleQuote = false # kept
 `;
     fs.writeFileSync(filePath, before);
     await updateReleaseAgeExcludes(tempDirPath, ['@willbooster/brand-new', 'in-house-tool', 'zod', 'unreachable-tool']);
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(info).not.toHaveBeenCalled();
     expect(JSON.parse(log.mock.lastCall?.[0] as string)).toEqual({
       inHouse: ['@willbooster/brand-new', 'in-house-tool'],
       thirdParty: ['zod', 'unreachable-tool'],
