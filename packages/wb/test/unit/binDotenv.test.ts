@@ -84,6 +84,15 @@ describe.each(['node', 'bun'])('%s: bin/index.js dotenv fast path', (runtime) =>
     const unknown = await spawnAsync(runtimePath, [...wbDotenv, '--bogus', '--', 'echo', 'executed'], options);
     expect(unknown.status).toBe(1);
     expect(unknown.stdout).not.toContain('executed');
+    for (const args of [
+      ['missing-command', '--token', 'FAKE'],
+      ['--', 'missing-command', '--token', 'FAKE'],
+    ]) {
+      const missing = await spawnAsync(runtimePath, [...wbDotenv, ...args], options);
+      expect(missing.status).toBe(1);
+      expect(missing.stderr).toContain('missing-command');
+      expect(missing.stderr).not.toContain('FAKE');
+    }
     const dryRun = await spawnAsync(runtimePath, [...wbDotenv, '-d', '--', 'touch', 'executed'], options);
     expect(dryRun.stdout.trim(), dryRun.stderr).toBe('Would run: touch executed');
     expect(await fs.exists(path.join(projectDirPath, 'executed'))).toBe(false);

@@ -67,7 +67,8 @@ export async function runCommandWithEnvironment(command: string[], { cwd, env }:
     });
     const signalHandlers = new Map<NodeJS.Signals, () => void>();
     child.on('error', (error) => {
-      console.error(error);
+      // Not the whole error, which lists the arguments of the command and thereby its credentials.
+      console.error(error.message);
       process.exit(1);
     });
     for (const signal of shutdownSignals) {
