@@ -1,5 +1,6 @@
 import { normalizeBunLockfile as normalizeSharedBunLockfile } from '@willbooster/shared-lib-node/src';
-import chalk from 'chalk';
+
+import { colorize } from './colorize.js';
 
 /**
  * Strip Takumi Guard proxy URLs from the nearest enclosing `bun.lock` and report a change.
@@ -23,5 +24,5 @@ import chalk from 'chalk';
 export function normalizeBunLockfile(rootDirPath: string): void {
   const lockfilePath = normalizeSharedBunLockfile(rootDirPath);
   if (!lockfilePath) return;
-  console.info(chalk.green(`Removed Takumi Guard proxy URLs from ${lockfilePath} to keep it registry-agnostic.`));
+  console.info(colorize('green', `Removed Takumi Guard proxy URLs from ${lockfilePath} to keep it registry-agnostic.`));
 }

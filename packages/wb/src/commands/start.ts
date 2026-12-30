@@ -1,4 +1,3 @@
-import chalk from 'chalk';
 import type { Argv, CommandModule, InferredOptionTypes } from 'yargs';
 
 import { findDescendantProjects } from '../project.js';
@@ -9,6 +8,7 @@ import { plainAppScripts } from '../scripts/execution/plainAppScripts.js';
 import { dependsOnHttpServerPackage, selectFrameworkScripts } from '../scripts/execution/selectScripts.js';
 import { runWithSpawn } from '../scripts/run.js';
 import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { colorize } from '../utils/colorize.js';
 
 const builder = {
   ...scriptOptionsBuilder,
@@ -32,7 +32,7 @@ export const startCommand: CommandModule<unknown, InferredOptionTypes<typeof bui
 
     const projects = await findDescendantProjects(argv);
     if (!projects) {
-      console.error(chalk.red('No project found.'));
+      console.error(colorize('red', 'No project found.'));
       process.exit(1);
     }
 

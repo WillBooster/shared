@@ -4,7 +4,6 @@ import path from 'node:path';
 import { resolveCascade } from '@willbooster/shared-lib-node/src';
 import type { EnvReaderOptions } from '@willbooster/shared-lib-node/src';
 import { getErrorMessage } from '@willbooster/shared-lib/src';
-import chalk from 'chalk';
 import type { CommandModule, InferredOptionTypes } from 'yargs';
 
 import type { DatabaseOrm, Project } from '../project.js';
@@ -32,6 +31,7 @@ import {
   wrapWithLocalD1DatabaseUrl,
 } from '../utils/cloudflare.js';
 import { findCloudflareConfigPath, resolveCloudflareMode } from '../utils/cloudflareConfig.js';
+import { colorize } from '../utils/colorize.js';
 import { collectPlaintextFnoxValues } from '../utils/fnoxToml.js';
 import { buildShellCommand } from '../utils/shell.js';
 import { prepareForRunningCommand } from './commandUtils.js';
@@ -226,7 +226,7 @@ const migrateCommand: CommandModule<unknown, InferredOptionTypes<typeof migrateB
       await runWithSpawn(buildMigrationScript('migrate', databaseProject, unknownOptions), project, argv);
       if (shouldCheckIdempotency(project, argv.checkIdempotency)) {
         if (isProductionEnvironment(project)) {
-          console.info(chalk.yellow(`Skipping idempotency check for ${project.name} in production environment.`));
+          console.info(colorize('yellow', `Skipping idempotency check for ${project.name} in production environment.`));
         } else {
           await runWithSpawn(buildMigrationScript('deploy', databaseProject, unknownOptions), project, argv);
         }
@@ -309,7 +309,7 @@ const restoreCommand: CommandModule<unknown, InferredOptionTypes<typeof restoreB
           databaseUrl: project.env.DATABASE_URL,
           outputPath: path.resolve(project.dirPath, output),
         });
-        console.info(chalk.green(`Restored Turso database to ${output}.`));
+        console.info(colorize('green', `Restored Turso database to ${output}.`));
         continue;
       }
       await runWithSpawn(getDatabaseOrmScripts(orm).restore(project, output, argv.config), project, argv);
@@ -579,7 +579,7 @@ async function findDatabaseOrmProjects(argv: EnvReaderOptions): Promise<Database
 async function findDatabaseProjects(argv: EnvReaderOptions, includesCfNativeD1: boolean): Promise<DatabaseProject[]> {
   const projects = await findDescendantProjects(argv);
   if (!projects) {
-    console.error(chalk.red('No project found.'));
+    console.error(colorize('red', 'No project found.'));
     process.exit(1);
   }
 
@@ -593,7 +593,7 @@ async function findDatabaseProjects(argv: EnvReaderOptions, includesCfNativeD1: 
     )
     .map((project) => ({ project, orm: project.databaseOrm }));
   if (filtered.length === 0) {
-    console.error(chalk.red('No supported database ORM project found.'));
+    console.error(colorize('red', 'No supported database ORM project found.'));
     process.exit(1);
   }
   if (includesCfNativeD1) {

@@ -2,11 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { getErrorMessage } from '@willbooster/shared-lib/src';
-import chalk from 'chalk';
 import type { PackageJson } from 'type-fest';
 import type { CommandModule, InferredOptionTypes } from 'yargs';
 
 import { findDescendantProjects, findRootAndSelfProjects, type FoundProjects } from '../project.js';
+import { colorize } from '../utils/colorize.js';
 import type { PrivateRegistryAuth } from '../utils/privateRegistry.js';
 import {
   downloadAndExtractRegistryPackage,
@@ -53,7 +53,7 @@ export const setupPrivatePackagesCommand: CommandModule<{ dryRun?: boolean }, In
   async handler(argv) {
     const rootAndSelf = findRootAndSelfProjects(argv, false);
     if (!rootAndSelf) {
-      console.error(chalk.red('No project found.'));
+      console.error(colorize('red', 'No project found.'));
       process.exit(1);
     }
     // Resolve the descendant set from the repository ROOT (not the current directory) so the
@@ -61,7 +61,7 @@ export const setupPrivatePackagesCommand: CommandModule<{ dryRun?: boolean }, In
     // findDescendantProjects returns only the current project when invoked from a workspace.
     const projects = await findDescendantProjects(argv, false, rootAndSelf.root.dirPath);
     if (!projects) {
-      console.error(chalk.red('No project found.'));
+      console.error(colorize('red', 'No project found.'));
       process.exit(1);
     }
 
@@ -74,7 +74,7 @@ export const setupPrivatePackagesCommand: CommandModule<{ dryRun?: boolean }, In
         dryRun: Boolean(argv.dryRun),
       });
     } catch (error) {
-      console.error(chalk.red(getErrorMessage(error)));
+      console.error(colorize('red', getErrorMessage(error)));
       process.exit(1);
     }
   },
@@ -159,7 +159,8 @@ export async function materializePrivatePackages(
   if (path.relative(rootDirPath, outDirPath) !== '@willbooster') {
     // Pre-existing limitation of the option: the Docker manifest rewrite has no access to it.
     console.warn(
-      chalk.yellow(
+      colorize(
+        'yellow',
         'Note: wb optimizeForDockerBuild rewrites git dependencies to <root>/@willbooster; a custom --out-dir requires a matching Dockerfile layout.'
       )
     );
@@ -756,7 +757,8 @@ export async function swapMaterializedTrees(
         // missing, so it must not pass silently — and its backup is then the ONLY remaining copy.
         restoreFailed = true;
         console.error(
-          chalk.red(
+          colorize(
+            'red',
             `Failed to restore ${swapped.outDirPath}: ${String(rollbackError)}\n` +
               `The previous materialization is kept at ${swapped.backupDirPath}; move it back by hand.`
           )
@@ -773,7 +775,7 @@ export async function swapMaterializedTrees(
       try {
         await fs.promises.rm(backupDirRoot, { recursive: true, force: true });
       } catch (cleanupError) {
-        console.warn(chalk.yellow(`Failed to remove ${backupDirRoot}: ${String(cleanupError)}`));
+        console.warn(colorize('yellow', `Failed to remove ${backupDirRoot}: ${String(cleanupError)}`));
       }
     }
   }

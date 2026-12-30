@@ -2,11 +2,11 @@ import child_process from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 
-import chalk from 'chalk';
 import type { ArgumentsCamelCase, CommandModule, InferredOptionTypes } from 'yargs';
 
 import { findDescendantProjects } from '../project.js';
 import { runWithSpawn, runWithSpawnInParallel } from '../scripts/run.js';
+import { colorize } from '../utils/colorize.js';
 import { shellEscapeArgument } from '../utils/shell.js';
 import { prepareForRunningCommand } from './commandUtils.js';
 
@@ -28,7 +28,7 @@ export async function setup(
 ): Promise<void> {
   const projects = await findDescendantProjects(argv, false, projectPathForTesting);
   if (!projects) {
-    console.error(chalk.red('No project found.'));
+    console.error(colorize('red', 'No project found.'));
     process.exit(1);
   }
 

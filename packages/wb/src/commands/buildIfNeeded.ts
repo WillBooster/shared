@@ -6,12 +6,12 @@ import path from 'node:path';
 
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
 import { ignoreEnoentAsync } from '@willbooster/shared-lib/src';
-import chalk from 'chalk';
 import type { ArgumentsCamelCase, CommandModule, InferredOptionTypes } from 'yargs';
 
 import type { Project } from '../project.js';
 import { findSelfProject } from '../project.js';
 import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { colorize } from '../utils/colorize.js';
 
 const builder = {
   command: {
@@ -43,14 +43,14 @@ export async function buildIfNeeded(
 ): Promise<boolean | undefined> {
   const project = findSelfProject(argv, true, projectPathForTesting);
   if (!project) {
-    console.error(chalk.red('No project found.'));
+    console.error(colorize('red', 'No project found.'));
     return true;
   }
 
   const buildCommand =
     argv.command ?? (project.packageJson.scripts?.build ? `${project.packageManagerRunCommand} build` : undefined);
   if (!buildCommand) {
-    console.info(chalk.green('Skip to build because no build command is defined.'));
+    console.info(colorize('green', 'Skip to build because no build command is defined.'));
     return false;
   }
   argv = { ...argv, command: buildCommand };
@@ -70,7 +70,7 @@ export async function buildIfNeeded(
 
   const [canSkip, cacheFilePath, contentHash] = await canSkipBuild(project, argv, commitHash);
   if (canSkip) {
-    console.info(chalk.green(`Skip to run '${argv.command}' 💫`));
+    console.info(colorize('green', `Skip to run '${argv.command}' 💫`));
     return false;
   }
 
@@ -82,7 +82,10 @@ export async function buildIfNeeded(
       // With no recorded outputs, a deleted build directory can never invalidate the cache; make
       // the inactive protection visible instead of failing silently (cf. issue #981).
       console.info(
-        chalk.yellow('No build output directory detected; pass --output to enable missing-output cache invalidation.')
+        colorize(
+          'yellow',
+          'No build output directory detected; pass --output to enable missing-output cache invalidation.'
+        )
       );
     }
     await fs.promises.writeFile(cacheFilePath, JSON.stringify({ hash: contentHash, outputPaths }), 'utf8');
@@ -119,7 +122,7 @@ async function build(
   project: Project,
   argv: Partial<ArgumentsCamelCase<InferredOptionTypes<typeof builder>>>
 ): Promise<boolean> {
-  console.info(chalk.green(`Run '${argv.command}'`));
+  console.info(colorize('green', `Run '${argv.command}'`));
   if (!argv.dryRun) {
     const ret = await spawnAsync(argv.command ?? '', [], {
       cwd: project.dirPath,
@@ -175,7 +178,7 @@ async function canSkipBuild(
     (outputPath) => !fs.existsSync(path.resolve(project.dirPath, outputPath))
   );
   if (missingOutputPaths.length > 0) {
-    console.info(chalk.yellow(`Rebuilding because build outputs are missing: ${missingOutputPaths.join(', ')}`));
+    console.info(colorize('yellow', `Rebuilding because build outputs are missing: ${missingOutputPaths.join(', ')}`));
     return [false, cacheFilePath, contentHash];
   }
   return [true, cacheFilePath, contentHash];

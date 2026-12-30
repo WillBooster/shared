@@ -8,10 +8,10 @@ import { pathToFileURL } from 'node:url';
 
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
 import type { EnvReaderOptions } from '@willbooster/shared-lib-node/src';
-import chalk from 'chalk';
 import { z } from 'zod';
 
 import type { Project } from '../project.js';
+import { colorize } from '../utils/colorize.js';
 import { exitWithError } from '../utils/exit.js';
 import { collectFnoxKeyNamesForProfile } from '../utils/fnoxToml.js';
 import type { CheckEnvArgv } from './checkEnv.js';
@@ -141,19 +141,20 @@ export async function deployRailway(argv: CheckEnvArgv & { dryRun?: boolean }, p
   const deadline = Date.now() + timeoutSeconds * 1000;
   const up = await runRailwayUp(context, envName, targetArgs, deadline);
   if (up.status === 'success' && up.exitCode === 0) {
-    console.info(chalk.green(`[${envName}] The Railway deployment succeeded.`));
+    console.info(colorize('green', `[${envName}] The Railway deployment succeeded.`));
     return;
   }
   if (up.status) {
     exitWithError(`railway up reported the Railway deployment as ${up.status} (${up.exitDescription}).`);
   }
   console.warn(
-    chalk.yellow(
+    colorize(
+      'yellow',
       `[${envName}] railway up ended (${up.exitDescription}) without reporting the deployment's result; checking it on Railway.`
     )
   );
   const deploymentId = await waitForDeployment(context, envName, targetArgs, up.startedAt, deadline, timeoutSeconds);
-  console.info(chalk.green(`[${envName}] Railway deployment ${deploymentId} succeeded.`));
+  console.info(colorize('green', `[${envName}] Railway deployment ${deploymentId} succeeded.`));
 }
 
 /**
@@ -196,7 +197,8 @@ async function applyRecheckedPlan(
     if (attempt >= MAX_APPLY_ATTEMPTS || !ret.stderr.includes(STALE_PLAN_MESSAGE))
       exitWithRailwayError(args, ret.status);
     console.warn(
-      chalk.yellow(
+      colorize(
+        'yellow',
         `[${envName}] Railway rejected the plan as stale (apply attempt ${attempt}/${MAX_APPLY_ATTEMPTS}); re-planning in ${STALE_PLAN_RETRY_DELAY_MS / 1000} seconds.`
       )
     );
@@ -229,7 +231,8 @@ async function waitForAppliedDeployment(
     return;
   }
   console.warn(
-    chalk.yellow(
+    colorize(
+      'yellow',
       `[${envName}] No deployment triggered by config apply was seen within ${APPLIED_DEPLOYMENT_TIMEOUT_MS / 1000} seconds; running railway up.`
     )
   );
@@ -363,7 +366,8 @@ async function waitForDeployment(
     intervalMs = rateLimited ? Math.min(intervalMs * 2, MAX_STATUS_CHECK_INTERVAL_MS) : STATUS_CHECK_INTERVAL_MS;
     if (rateLimited) {
       console.warn(
-        chalk.yellow(
+        colorize(
+          'yellow',
           `[${envName}] Railway rate-limited the status check; checking again in ${intervalMs / 1000} seconds.`
         )
       );
@@ -394,7 +398,8 @@ async function printBuildLogs(
   const ret = await spawnRailway(context, args, envName, 'pipe', CALL_TIMEOUT_MS);
   if (ret.status !== 0) {
     console.warn(
-      chalk.yellow(
+      colorize(
+        'yellow',
         `railway logs failed (${ret.status === null ? 'timed out' : `exit ${ret.status}`}); build logs are unavailable.`
       )
     );
@@ -435,12 +440,12 @@ async function listDeployments(
     try {
       return { deployments: deploymentListSchema.parse(JSON.parse(ret.stdout)), rateLimited: false };
     } catch (error) {
-      console.warn(chalk.yellow(`railway deployment list printed unexpected output: ${String(error)}`));
+      console.warn(colorize('yellow', `railway deployment list printed unexpected output: ${String(error)}`));
     }
   } else if (ret.status === null) {
-    console.warn(chalk.yellow(`railway deployment list did not answer within ${callTimeoutMs / 1000} seconds.`));
+    console.warn(colorize('yellow', `railway deployment list did not answer within ${callTimeoutMs / 1000} seconds.`));
   } else {
-    console.warn(chalk.yellow(`railway deployment list failed (exit ${ret.status}): ${ret.stderr.trim()}`));
+    console.warn(colorize('yellow', `railway deployment list failed (exit ${ret.status}): ${ret.stderr.trim()}`));
     return { rateLimited: RATE_LIMIT_PATTERN.test(`${ret.stdout}${ret.stderr}`) };
   }
   return { rateLimited: false };
@@ -477,7 +482,7 @@ async function planAndCheck(
   const planPath = createPlanPath(envName);
   const output = await runRailway(context, ['config', 'plan', '--json', '--out', planPath], envName);
   for (const diagnostic of planReportSchema.parse(JSON.parse(output)).diagnostics ?? []) {
-    console.warn(chalk.yellow(`[${envName}] ${diagnostic.severity}: ${diagnostic.message}`));
+    console.warn(colorize('yellow', `[${envName}] ${diagnostic.severity}: ${diagnostic.message}`));
   }
   // Check the artifact that `config apply` applies, not the stdout report.
   const plan = planArtifactSchema.parse(JSON.parse(fs.readFileSync(planPath, 'utf8')));
@@ -501,7 +506,7 @@ async function planAndCheck(
       rejection: `The Railway plan for ${envName} contains changes that need a human decision:\n${rejectedChanges.map((change) => `- ${change.summary}`).join('\n')}\nDeclare what Railway should keep: a volume, domain, or service in ${RAILWAY_IAC_FILE_PATH}; a variable in fnox, or in railwayOnlyVariables when Railway supplies it (including RAILWAY_*, NIXPACKS_*, and CI keys). Delete it on Railway by hand only when it is no longer needed.`,
     };
   }
-  console.info(chalk.green(`[${envName}] The Railway plan has ${changes.length} allowed change(s).`));
+  console.info(colorize('green', `[${envName}] The Railway plan has ${changes.length} allowed change(s).`));
   return { planPath, needsApply };
 }
 

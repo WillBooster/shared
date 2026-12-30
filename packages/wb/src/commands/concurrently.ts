@@ -3,12 +3,12 @@ import { constants } from 'node:os';
 
 import { treeKill } from '@willbooster/shared-lib-node/src';
 import { getErrorMessage, hasErrorCode } from '@willbooster/shared-lib/src';
-import chalk from 'chalk';
 import type { CommandModule, InferredOptionTypes } from 'yargs';
 
 import { findSelfProjectOrExit, type Project } from '../project.js';
 import { configureEnv, normalizeScript } from '../scripts/run.js';
 import { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { colorize } from '../utils/colorize.js';
 
 const FORCE_KILL_DELAY_MS = 5000;
 
@@ -54,7 +54,7 @@ export const concurrentlyCommand: CommandModule<
   builder: { ...sharedOptionsBuilder, ...builder, ...argumentsBuilder },
   async handler(argv) {
     if (process.platform === 'win32') {
-      console.error(chalk.red('This command is not supported on Windows.'));
+      console.error(colorize('red', 'This command is not supported on Windows.'));
       process.exit(1);
     }
 
@@ -62,7 +62,7 @@ export const concurrentlyCommand: CommandModule<
 
     const commands = (argv.commands ?? []).map(String).filter(Boolean);
     if (commands.length === 0) {
-      console.error(chalk.red('No commands provided.'));
+      console.error(colorize('red', 'No commands provided.'));
       process.exit(1);
     }
 
@@ -77,7 +77,7 @@ export const concurrentlyCommand: CommandModule<
       });
       process.exit(exitCode);
     } catch (error) {
-      console.error(chalk.red(getErrorMessage(error)));
+      console.error(colorize('red', getErrorMessage(error)));
       process.exit(1);
     }
   },

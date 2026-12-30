@@ -1,8 +1,8 @@
 import { getErrorMessage } from '@willbooster/shared-lib/src';
-import chalk from 'chalk';
 import type { Argv, CommandModule, InferredOptionTypes } from 'yargs';
 
 import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { colorize } from '../utils/colorize.js';
 import { killListeningProcessesByPort } from '../utils/process.js';
 
 const argumentsBuilder = {
@@ -27,7 +27,7 @@ export const killPortCommand: CommandModule<
     try {
       killPorts(argv.ports ?? [], argv.dryRun);
     } catch (error) {
-      console.error(chalk.red(getErrorMessage(error)));
+      console.error(colorize('red', getErrorMessage(error)));
       process.exit(1);
     }
   },
@@ -37,7 +37,7 @@ export function killPorts(ports: string[], dryRun?: boolean): void {
   // Parse every port before killing any, so an invalid argument frees no port at all.
   const parsedPorts = ports.map(parsePort);
   if (dryRun) {
-    console.info(chalk.cyan(`Would kill the processes listening on the ports: ${parsedPorts.join(', ')}`));
+    console.info(colorize('cyan', `Would kill the processes listening on the ports: ${parsedPorts.join(', ')}`));
     return;
   }
   for (const port of parsedPorts) {

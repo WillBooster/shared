@@ -1,12 +1,12 @@
 import path from 'node:path';
 
 import { getGlobIgnore } from '@willbooster/shared-lib-node/src';
-import chalk from 'chalk';
 import fg from 'fast-glob';
 import type { ArgumentsCamelCase, Argv, CommandModule, InferredOptionTypes } from 'yargs';
 
 import { findSelfProject, type Project } from '../project.js';
 import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { colorize } from '../utils/colorize.js';
 import { runPackageCommand } from '../utils/packageCommand.js';
 import { shellEscapeArgument } from '../utils/shell.js';
 
@@ -29,7 +29,7 @@ export const slidevCheckCommand: CommandModule<unknown, SlidevCheckOptions> = {
   async handler(argv) {
     const project = findSelfProject(argv, false);
     if (!project) {
-      console.error(chalk.red('No project found.'));
+      console.error(colorize('red', 'No project found.'));
       process.exitCode = 1;
       return;
     }

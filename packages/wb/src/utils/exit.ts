@@ -1,6 +1,6 @@
-import chalk from 'chalk';
+import { colorize } from './colorize.js';
 
 export function exitWithError(message: string): never {
-  console.error(chalk.red(message));
+  console.error(colorize('red', message));
   process.exit(1);
 }
