@@ -54,8 +54,8 @@ export async function fixNextConfigJson(config: PackageConfig): Promise<void> {
     )
       .filter((property) => !findProperty(objectLiteral, property.name, source))
       .map((property) => property.text);
-    const experimental = findProperty(objectLiteral, 'experimental', source);
     const needsBlitzCompiler = config.depending.blitz && !config.depending.vinext;
+    const experimental = needsBlitzCompiler ? getBlitzExperimentalProperty(objectLiteral, source) : undefined;
     const compilerText =
       removedProperty && ast.isPropertyAssignment(removedProperty)
         ? `reactCompiler: ${removedProperty.initializer.getText(source)}`
@@ -78,6 +78,20 @@ export async function fixNextConfigJson(config: PackageConfig): Promise<void> {
     const newContent = applyTextEdits(source.text, edits);
     await runWithConcurrencyLimit(() => fsUtil.generateFile(filePath, newContent));
   });
+}
+
+function getBlitzExperimentalProperty(
+  objectLiteral: ast.ObjectLiteralExpression,
+  source: ast.SourceFile
+): ast.ObjectLiteralElementLike | undefined {
+  const experimental = findProperty(objectLiteral, 'experimental', source);
+  const lastSpread = objectLiteral.properties.findLastIndex(ast.isSpreadAssignment);
+  const experimentalIndex = experimental ? objectLiteral.properties.indexOf(experimental) : -1;
+  // An inserted experimental object must not discard settings inherited through a spread.
+  if (lastSpread !== -1 && experimentalIndex <= lastSpread) {
+    throw new Error('Blitz next.config with spreads must declare experimental after the final spread');
+  }
+  return experimental;
 }
 
 function getBlitzCompilerEdit(
