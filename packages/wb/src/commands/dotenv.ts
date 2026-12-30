@@ -129,8 +129,9 @@ function readAndApplyEnvironmentVariables(argv: SharedArgs, cwd: string): void {
   const mode = selectedMode ?? (argv.autoCascadeEnv ? exportedWbEnv : undefined);
   const fnoxCascade =
     mode || (argv.autoCascadeEnv ? runtimeEnv.FNOX_PROFILE || runtimeEnv.NODE_ENV || 'development' : undefined);
-  // fnox and the child would otherwise select this profile by themselves.
-  if (!fnoxCascade) delete process.env.FNOX_PROFILE;
+  // fnox, here and in the child, would otherwise select an inherited profile by itself.
+  if (selectedMode) process.env.FNOX_PROFILE = selectedMode;
+  else if (!fnoxCascade) delete process.env.FNOX_PROFILE;
   // Values from a forced mode's own fnox profile win over variables inherited from the parent
   // shell — except on CI, where injected env vars must keep overriding committed values
   // (see https://github.com/WillBooster/shared/issues/930).
