@@ -48,7 +48,7 @@
     "@willbooster/jsonc": "1.1.1",
     "@willbooster/toml": "1.1.2",
     "@willbooster/yaml": "1.0.2",
-    "code-gauge": "14.0.0",
+    "code-gauge": "15.0.2",
     "fast-glob": "3.3.3",
     "globby": "17.0.0",
     "semver": "7.8.6",
