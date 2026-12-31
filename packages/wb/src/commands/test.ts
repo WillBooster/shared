@@ -95,7 +95,7 @@ export const testCommand = defineCommand({
   name: 'test',
   description: 'Test project',
   epilogue:
-    "If you pass no arguments, it will run all tests. Pass test paths and --grep directly. Use '--' to stop wb option parsing only for extra Playwright flags when wb runs Playwright tests (plain projects need webServer in playwright.config; omit '--' args for --e2e generate/trace or projects without Playwright). Args after '--' select E2E tests, skip test/post, and skip default unit tests unless --grep is passed without test paths (pass test/e2e/ to run E2E only). Example: wb test --grep 'uploaded image asset'",
+    "Run 'wb test' with no arguments to run all suites. Pass test paths and --grep directly. Use '--' to stop wb option parsing only for extra Playwright flags when wb runs Playwright tests (plain projects need webServer in playwright.config; omit '--' args for --e2e generate/trace or projects without Playwright); args after '--' select E2E and skip test/post (a name-only --grep without test paths can also select unit tests). Examples: wb test --grep 'uploaded image asset'; wb test test/e2e/ -- --workers=1 (E2E only, in a package with test/e2e/).",
   doubleDash: 'separate',
   options: { ...sharedOptions, ...testOptions },
   positionals: testPositionals,
