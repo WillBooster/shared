@@ -76,7 +76,7 @@ export async function buildAgentsMd(rootConfig: PackageConfig, allConfigs: Packa
     ? ` End the commit message with a blank line followed by \`${getWillBoosterCoAuthorTrailer('AGENT_NAME')}\`, replacing \`AGENT_NAME\` with your agent name (e.g., \`Claude Code\`), the only AI attribution to add.`
     : '';
   const pushProtectionInstruction = rootConfig.isPublicRepo
-    ? '\n- When GitHub push protection blocks a push, remove the detected secret, even a fake one, by rewriting the unpushed commits instead of bypassing the block, and report the type and location, never the value, of a real secret so that a person can revoke it.'
+    ? "\n- When GitHub push protection blocks a push, never bypass the block: rewrite the unpushed commits that contain the detected secret, even a fake one, until none does (the one exception to not amending), and report a real secret's type and location, never its value, to the user only, so that a person can revoke it."
     : '';
   const languageInstruction =
     getDefaultProseLanguage(rootConfig) === 'Japanese'
