@@ -387,13 +387,16 @@ describe('wb deploy for .railway/railway.ts', () => {
   it('fails when railway up reports that the deployment failed', async () => {
     const result = await runWb(projectDirPath, ['deploy'], [safeUpdate], {
       WB_ENV: 'production',
+      WB_VERSION: 'v1.2.3',
       FAKE_RAILWAY_UP: 'FAILED',
     });
 
     expect(result.status).toBe(1);
     expect(result.stdout).toContain('fake build log 3');
     expect(result.stderr).toContain('railway up reported the Railway deployment as failed (exit 1).');
-    expect(readCalls(projectDirPath).at(-1)?.args[0]).toBe('up');
+    const calls = readCalls(projectDirPath);
+    expect(calls.at(-2)?.args[0]).toBe('up');
+    expect(calls.at(-1)?.args.slice(-2)).toEqual(['--set', 'WB_VERSION=unknown']);
   });
 
   it('fails when the created deployment does not finish within the timeout', async () => {

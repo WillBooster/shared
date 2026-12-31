@@ -149,6 +149,8 @@ export async function deployRailway(argv: CheckEnvArgv & { dryRun?: boolean }, p
     return;
   }
   if (up.status) {
+    // The previous image stays live, and the next deployment may start it again with this variable.
+    await pushVariables(context, envName, targetArgs, [['WB_VERSION', 'unknown']]);
     exitWithError(`railway up reported the Railway deployment as ${up.status} (${up.exitDescription}).`);
   }
   console.warn(
