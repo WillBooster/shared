@@ -225,20 +225,23 @@ function updateScripts(config: PackageConfig, jsonObj: WritablePackageJson): voi
   if (blitzNextMajor !== undefined) selectWebpack(jsonObj.scripts, blitzNextMajor);
 }
 
+const nextCommandPattern =
+  /^(?:\w+=\S* )*(?:(?:bun )?wb dotenv -- |bunx? (?:--bun |run )?)?(?:\S*\/\.bin\/)?next (?:build|dev)(?= |$)/u;
+
+/**
+ * Edits only the commands that are certainly Next.js ones, and warns about every other possible Next.js command without
+ * a webpack option, so that no shell syntax has to be guessed.
+ */
 function selectWebpack(scripts: PackageJson.Scripts, nextMajor: number): void {
-  for (const [name, script] of Object.entries(scripts)) {
-    if (!script) continue;
-    const segments = splitScriptSegments(script);
-    if (!segments) {
-      if (nextMajor >= 16 && /\bnext\s+(?:build|dev)\b/u.test(script) && !script.includes('webpack')) {
-        console.warn(
-          `Skipped the "${name}" script (${JSON.stringify(script)}) because of its shell syntax. Blitz needs webpack, so add --webpack to its Next.js command.`
-        );
-      }
-      continue;
-    }
+  for (const [name, script = ''] of Object.entries(scripts)) {
+    const segments = splitScriptSegments(script) ?? [];
     const newSegments = segments.map((segment) => selectWebpackInCommand(segment, nextMajor));
     if (newSegments.some((segment, index) => segment !== segments[index])) scripts[name] = newSegments.join(' && ');
+    if (nextMajor >= 16 && /\bnext['"]?\s+(?:build|dev)\b(?!\s+--(?:custom-)?webpack\b)/u.test(scripts[name] ?? '')) {
+      console.warn(
+        `Check that each Next.js command in the "${name}" script (${JSON.stringify(script)}) has --webpack right after build or dev: Blitz needs webpack, and wbfy could not add it.`
+      );
+    }
   }
 }
 
@@ -247,18 +250,17 @@ function selectWebpack(scripts: PackageJson.Scripts, nextMajor: number): void {
  * uses webpack by default and rejects `--webpack` as an unknown option. Both reject a second bundler option.
  */
 function selectWebpackInCommand(command: string, nextMajor: number): string {
-  const words = command.split(/\s+/u);
-  const nextIndex = words.findIndex(
-    (word, index) => /^(?:\S*\/\.bin\/)?next$/u.test(word) && /^(?:build|dev)$/u.test(words[index + 1] ?? '')
-  );
-  if (nextIndex === -1 || words.includes('--custom-webpack')) return command;
+  const normalizedCommand = command.replaceAll(/\s+/gu, ' ');
+  const nextCommand = nextCommandPattern.exec(normalizedCommand)?.[0];
+  if (!nextCommand) return command;
 
+  const options = normalizedCommand.slice(nextCommand.length).split(' ').filter(Boolean);
+  if (options.includes('--custom-webpack')) return command;
   const removedOptions = nextMajor < 16 ? ['--webpack'] : ['--turbo', '--turbopack', '--webpack'];
-  const optionsStart = nextIndex + 2;
   return [
-    ...words.slice(0, optionsStart),
+    nextCommand,
     ...(nextMajor < 16 ? [] : ['--webpack']),
-    ...words.slice(optionsStart).filter((word) => !removedOptions.includes(word)),
+    ...options.filter((option) => !removedOptions.includes(option)),
   ].join(' ');
 }
 
