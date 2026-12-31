@@ -222,7 +222,13 @@ describe.each(['node', 'bun'])('%s: bin/index.js dotenv fast path', (runtime) =>
       ] as const) {
         const result = await spawnAsync(runtimePath, [binIndexPath, ...args], {
           cwd: projectDirPath,
-          env: { PATH: process.env.PATH, HOME: process.env.HOME, WB_GC_CHECKED: '1', ...env },
+          env: {
+            PATH: process.env.PATH,
+            HOME: process.env.HOME,
+            FNOX_CONFIG_DIR: projectDirPath,
+            WB_GC_CHECKED: '1',
+            ...env,
+          },
         });
         expect(result.stdout, result.stderr).toContain(`TZ:${expected}\n`);
       }
