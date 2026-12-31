@@ -63,7 +63,8 @@ export async function verifyConditions(pluginConfig: unknown, context: Context):
   // `npm whoami` knows no trusted publishing. A dry run exchanges the OIDC token as the publish does, but only warns
   // when that leaves it without credentials.
   const packageDirPath = resolvePackageDir(pluginConfig, context);
-  const dryRunArgs = ['publish', packageDirPath, '--dry-run', '--ignore-scripts', '--tag', 'latest'];
+  // --force: package.json may still hold a published version, since prepare writes the next one later.
+  const dryRunArgs = ['publish', packageDirPath, '--dry-run', '--force', '--ignore-scripts', '--tag', 'latest'];
   // A quieter configured log level would hide the warning.
   const output = await runNpm([...dryRunArgs, '--loglevel', 'warn', '--registry', target.registry], context);
   if (output.includes('requires you to be logged in')) {

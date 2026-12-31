@@ -66,7 +66,7 @@ test.each([
     'npmjs.org trusts no publisher and no token exists',
     { npm_config_loglevel: 'error' },
     'https://registry.npmjs.org/',
-    'npm trusts no publisher of untrusted-package',
+    'npm trusts no publisher of @willbooster/wb',
   ],
 ])(
   'pushes no tag when %s',
@@ -74,8 +74,9 @@ test.each([
     const { output, status, tags } = await release({
       env,
       manifest: {
-        name: 'untrusted-package',
-        version: '0.0.0-semantically-released',
+        name: '@willbooster/wb',
+        // Published, as in a repository that commits the released version.
+        version: '25.2.0',
         publishConfig: { registry: publishRegistry },
       },
     });
