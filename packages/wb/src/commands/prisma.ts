@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { type Context, defineCommand } from '@willbooster/args';
+import { type Context, defineCommand, UsageError } from '@willbooster/args';
 import { resolveCascade } from '@willbooster/shared-lib-node/src';
 import type { EnvReaderOptions } from '@willbooster/shared-lib-node/src';
 import { getErrorMessage } from '@willbooster/shared-lib/src';
@@ -37,9 +37,22 @@ import { buildShellCommand } from '../utils/shell.js';
 import { prepareForRunningCommand } from './commandUtils.js';
 import { standardWbEnvModes } from './genDockerEnv.js';
 
+const nonForwardingSubcommand = {
+  doubleDash: 'positional',
+  unknownOptions: 'error',
+  check(_args: unknown, { unknown }: Context) {
+    if (unknown.length > 0) {
+      throw new UsageError(
+        'Unknown options cannot be passed to this subcommand (place subcommand options after the subcommand name).'
+      );
+    }
+  },
+} as const;
+
 const cleanUpLitestreamCommand = defineCommand({
   name: 'cleanup-litestream',
   description: 'Clean up temporal Litestream files',
+  ...nonForwardingSubcommand,
   options: sharedOptions,
   async run(argv) {
     const allProjects = await findDatabaseOrmProjects(argv);
@@ -65,6 +78,7 @@ const createLitestreamConfigOptions = {
 const createLitestreamConfigCommand = defineCommand({
   name: 'create-litestream-config',
   description: 'Create Litestream configuration file',
+  ...nonForwardingSubcommand,
   options: { ...sharedOptions, ...createLitestreamConfigOptions },
   async run(argv) {
     const allProjects = await findDatabaseOrmProjects(argv);
@@ -129,6 +143,7 @@ const deployCommand = defineCommand({
 const deployForceCommand = defineCommand({
   name: 'deploy-force',
   description: "Force to apply migration to DB utilizing Litestream's backup without initializing it",
+  ...nonForwardingSubcommand,
   options: sharedOptions,
   async run(argv) {
     const allProjects = await findDatabaseOrmProjects(argv);
@@ -166,6 +181,7 @@ const litestreamConfigOptions = {
 const listBackupsCommand = defineCommand({
   name: 'list-backups',
   description: 'List Litestream backups',
+  ...nonForwardingSubcommand,
   options: { ...sharedOptions, ...litestreamConfigOptions },
   async run(argv) {
     const allProjects = await findDatabaseOrmProjects(argv);
@@ -266,6 +282,7 @@ const restoreOptions = {
 const restoreCommand = defineCommand({
   name: 'restore',
   description: 'Restore DB from a Litestream backup or Turso',
+  ...nonForwardingSubcommand,
   options: { ...sharedOptions, ...restoreOptions },
   async run(argv) {
     const allProjects = await findDatabaseOrmProjects(argv);
@@ -300,6 +317,7 @@ const seedOptions = {
 const seedCommand = defineCommand({
   name: 'seed',
   description: 'Populate DB with seed data',
+  ...nonForwardingSubcommand,
   options: { ...sharedOptions, ...seedOptions },
   async run(argv) {
     const allProjects = await findDatabaseOrmProjects(argv);
