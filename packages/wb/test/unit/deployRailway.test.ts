@@ -399,28 +399,16 @@ describe('wb deploy for .railway/railway.ts', () => {
     expect(commands.slice(commands.indexOf('up --json'))).toEqual(['up --json', 'deployment list']);
   });
 
-  it.each<{ env: Record<string, string>; message: string; name: string }>([
-    {
-      name: 'railway up',
-      env: { FAKE_RAILWAY_UP: 'FAILED' },
-      message: 'railway up reported the Railway deployment as failed (exit 1).',
-    },
-    {
-      name: 'the deployment status',
-      env: { FAKE_RAILWAY_UP: 'DISCONNECT', FAKE_RAILWAY_DEPLOYMENT_STATUSES: 'FAILED' },
-      message: 'Railway deployment deployment-new ended with FAILED.',
-    },
-  ])('fails and names no release when $name reports that the deployment failed', async ({ env, message }) => {
+  it('fails when railway up reports that the deployment failed', async () => {
     const result = await runWb(projectDirPath, ['deploy'], [safeUpdate], {
       WB_ENV: 'production',
-      WB_VERSION: 'v1.2.3',
-      ...env,
+      FAKE_RAILWAY_UP: 'FAILED',
     });
 
     expect(result.status).toBe(1);
     expect(result.stdout).toContain('fake build log 3');
-    expect(result.stderr).toContain(message);
-    expect(readCalls(projectDirPath).at(-1)?.args.slice(-2)).toEqual(['--set', 'WB_VERSION=unknown']);
+    expect(result.stderr).toContain('railway up reported the Railway deployment as failed (exit 1).');
+    expect(readCalls(projectDirPath).at(-1)?.args[0]).toBe('up');
   });
 
   it('fails when the created deployment does not finish within the timeout', async () => {

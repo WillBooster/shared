@@ -151,8 +151,7 @@ export async function deployRailway(argv: CheckEnvArgv & { dryRun?: boolean }, p
     return;
   }
   if (up.status) {
-    const message = `railway up reported the Railway deployment as ${up.status} (${up.exitDescription}).`;
-    return await exitWithFailedDeployment(context, envName, targetArgs, message);
+    exitWithError(`railway up reported the Railway deployment as ${up.status} (${up.exitDescription}).`);
   }
   console.warn(
     colorize(
@@ -360,9 +359,8 @@ async function waitForDeployment(
       }
       if (status && (SUCCEEDED_STATUSES.has(status) || FAILED_STATUSES.has(status))) {
         await printBuildLogs(context, envName, targetArgs, deploymentId);
-        if (SUCCEEDED_STATUSES.has(status)) return deploymentId;
-        const message = `Railway deployment ${deploymentId} ended with ${status}.`;
-        return await exitWithFailedDeployment(context, envName, targetArgs, message);
+        if (FAILED_STATUSES.has(status)) exitWithError(`Railway deployment ${deploymentId} ended with ${status}.`);
+        return deploymentId;
       }
     }
     const lastCheckStart = deadline - SHORT_CALL_TIMEOUT_MS;
@@ -382,19 +380,6 @@ async function waitForDeployment(
     }
     await sleep(Math.min(intervalMs, lastCheckStart - Date.now()));
   }
-}
-
-async function exitWithFailedDeployment(
-  context: RailwayContext,
-  envName: string,
-  targetArgs: string[],
-  message: string
-): Promise<never> {
-  // Printed first, since a failing push exits by itself.
-  console.error(colorize('red', message));
-  // The previous image stays live, and the next deployment may start it again with this variable.
-  await pushVariables(context, envName, targetArgs, [['WB_VERSION', UNKNOWN_VERSION]]);
-  process.exit(1);
 }
 
 function identifyCreatedDeployment(deployments: z.infer<typeof deploymentListSchema>, upStartedAt: number): string {
@@ -551,7 +536,6 @@ async function pushVariables(
   targetArgs: string[],
   variables: [string, string][]
 ): Promise<void> {
-  if (variables.length === 0) return;
   await pushRailwayVariables(context.binaryPath, targetArgs, variables, envName, {
     cwd: context.project.dirPath,
     env: await buildRailwayEnv(context, envName),
