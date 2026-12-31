@@ -16,8 +16,9 @@ import { resolveDeclaredSecrets } from '../utils/workerSecrets.js';
 // to that file.
 export const genDevVarsCommand = defineCommand({
   name: 'gen-dev-vars',
-  description:
-    'Generate a .dev.vars file for a locally served Worker: the secrets cloudflare.config.ts declares with bindings.secret(), with their values from fnox or the environment.',
+  description: 'Generate a .dev.vars file for a locally served Cloudflare Worker',
+  epilogue:
+    'Writes the secrets cloudflare.config.ts declares with bindings.secret(), with their values from fnox or the environment.',
   options: sharedOptions,
   positionals: {
     path: {

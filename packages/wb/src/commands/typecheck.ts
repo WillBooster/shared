@@ -18,7 +18,8 @@ export type TypeCheckCommandArgv = SharedArgs;
 
 export const typeCheckCommand = defineCommand({
   name: 'typecheck',
-  description: 'Run type checking. Environment variables are not loaded.',
+  description: 'Run type checking',
+  epilogue: 'Environment variables are not loaded.',
   options: sharedOptions,
   async run(argv) {
     process.exit(await typeCheck(argv));

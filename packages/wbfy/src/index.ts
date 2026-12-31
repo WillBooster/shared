@@ -104,8 +104,9 @@ const applyReleaseAgeGateCommand = defineCommand({
 
 const generateUserAgentConfigsCommand = defineCommand({
   name: 'generate-user-agent-configs',
-  description:
-    "Overwrite this user's agent instruction files (~/.codex/AGENTS.md, ~/.claude/CLAUDE.md, ~/.gemini/GEMINI.md) and status line scripts with the organization's fixed content and merge the organization's settings into ~/.codex/config.toml (or $CODEX_HOME/config.toml when set), ~/.claude/settings.json, ~/.gemini/antigravity-cli/settings.json, ~/.gemini/config/skills.json, and ~/.gemini/settings.json, and append a line to ~/.zshenv that makes non-interactive zsh pass unmatched globs through",
+  description: "Sync this user's AI agent instruction files, status line scripts, settings, and ~/.zshenv",
+  epilogue:
+    "Overwrites ~/.codex/AGENTS.md, ~/.claude/CLAUDE.md, ~/.gemini/GEMINI.md, and status line scripts with the organization's fixed content, merges the organization's settings into ~/.codex/config.toml (or $CODEX_HOME/config.toml when set), ~/.claude/settings.json, ~/.gemini/antigravity-cli/settings.json, ~/.gemini/config/skills.json, and ~/.gemini/settings.json, and appends a line to ~/.zshenv that makes non-interactive zsh pass unmatched globs through.",
   run: async () => {
     if (!(await generateUserAgentConfigs())) process.exitCode = 1;
   },
@@ -127,8 +128,8 @@ const cargoUpdateCommand = defineCommand({
 
 const updateReleaseAgeExcludesCommand = defineCommand({
   name: 'update-release-age-excludes',
-  description:
-    "Refresh only the release-age excludes in the current repository's bunfig.toml, adding the given packages that are in-house, and print the classification as JSON",
+  description: "Refresh release-age excludes in the current repository's bunfig.toml",
+  epilogue: 'Adds the given packages that are in-house and prints the classification as JSON.',
   positionals: {
     packages: {
       type: 'string',

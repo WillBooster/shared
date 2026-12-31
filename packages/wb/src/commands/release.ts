@@ -29,14 +29,14 @@ type ReleaseArgv = Partial<SharedArgs> & {
 
 export const releaseCommand = defineCommand({
   name: 'release',
-  description:
-    'Run semantic-release (or multi-semantic-release) so that repositories using Bun isolated installs can publish to npm: ' +
-    "reinstall with the hoisted linker (npm cannot walk Bun's isolated node_modules layout), " +
-    'rewrite `workspace:` ranges npm cannot parse, run the release, then restore the modified files. ' +
+  description: 'Run semantic-release (or multi-semantic-release) for Bun isolated installs',
+  epilogue:
+    "Reinstalls with the hoisted linker (npm cannot walk Bun's isolated node_modules layout), " +
+    'rewrites `workspace:` ranges npm cannot parse, runs the release, then restores the modified files. ' +
     'Extra arguments (e.g. `--debug`, after `--`) are forwarded to the release command. ' +
-    'Before running semantic-release (not multi-semantic-release), fail unless `npm whoami` authenticates against each registry other than npmjs.org that the npm publish plugin publishes to, or when those registries cannot be determined. ' +
-    'When semantic-release fails after pushing the version tag and the run can establish that nothing was published, delete the tag and its note and print how to release the version again; otherwise keep the tag and print the manual recovery. ' +
-    `With the ${releasePluginName} semantic-release plugin, first complete a release that a failed run left pending.`,
+    'Before running semantic-release (not multi-semantic-release), fails unless `npm whoami` authenticates against each registry other than npmjs.org that the npm publish plugin publishes to, or when those registries cannot be determined. ' +
+    'When semantic-release fails after pushing the version tag and the run can establish that nothing was published, deletes the tag and its note and prints how to release the version again; otherwise keeps the tag and prints the manual recovery. ' +
+    `With the ${releasePluginName} semantic-release plugin, first completes a release that a failed run left pending.`,
   options: sharedOptions,
   positionals: {
     args: { type: 'string', variadic: true, secret: true, description: 'Arguments for semantic-release' },

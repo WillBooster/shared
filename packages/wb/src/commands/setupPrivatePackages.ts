@@ -47,8 +47,9 @@ const options = {
 
 export const setupPrivatePackagesCommand = defineCommand({
   name: 'setup-private-packages',
-  description:
-    'Materialize private dependencies for Docker builds: copy git dependencies, reuse installed @willbooster-private/* registry packages whose exact-version or semver-range specifier the installed copy satisfies, and download the rest (auth via .npmrc / ~/.npmrc locally, or VERDACCIO_TOKEN on CI; dist-tag specifiers such as `latest` always download). ' +
+  description: 'Materialize private dependencies for Docker builds',
+  epilogue:
+    'Copies git dependencies, reuses installed @willbooster-private/* registry packages whose exact-version or semver-range specifier the installed copy satisfies, and downloads the rest (auth via .npmrc / ~/.npmrc locally, or VERDACCIO_TOKEN on CI; dist-tag specifiers such as `latest` always download). ' +
     'The Dockerfile must COPY the generated directories (e.g. `COPY @willbooster/ @willbooster/` and `COPY @willbooster-private/ @willbooster-private/`) so the in-image install resolves the rewritten file: paths.',
   options: { ...sharedOptions, ...options },
   async run(argv) {

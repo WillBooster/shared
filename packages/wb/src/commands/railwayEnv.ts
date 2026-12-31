@@ -40,8 +40,8 @@ export function selectRailwayVariables(envVars: Record<string, string | undefine
 
 export const railwayEnvCommand = defineCommand({
   name: 'railway-env',
-  description:
-    'Sync the environment variables declared for the current WB_ENV (resolved from fnox) to the Railway service, keeping fnox the single source of truth. Railway-managed keys (RAILWAY_*, NIXPACKS_*, CI) are never pushed.',
+  description: 'Sync fnox environment variables for the current WB_ENV to the Railway service',
+  epilogue: 'Keeps fnox the single source of truth. Railway-managed keys (RAILWAY_*, NIXPACKS_*, CI) are never pushed.',
   options: sharedOptions,
   async run(argv) {
     const project = findSelfProjectOrExit(argv);
