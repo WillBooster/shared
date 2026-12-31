@@ -225,11 +225,18 @@ function updateScripts(config: PackageConfig, jsonObj: WritablePackageJson): voi
   if (blitzNextMajor !== undefined) selectWebpack(jsonObj.scripts, blitzNextMajor);
 }
 
-/** Scripts that `splitScriptSegments` does not model stay as they are. */
 function selectWebpack(scripts: PackageJson.Scripts, nextMajor: number): void {
   for (const [name, script] of Object.entries(scripts)) {
-    const segments = script && splitScriptSegments(script);
-    if (!segments) continue;
+    if (!script) continue;
+    const segments = splitScriptSegments(script);
+    if (!segments) {
+      if (nextMajor >= 16 && /\bnext\s+(?:build|dev)\b/u.test(script) && !script.includes('webpack')) {
+        console.warn(
+          `Skipped the "${name}" script (${JSON.stringify(script)}) because of its shell syntax. Blitz needs webpack, so add --webpack to its Next.js command.`
+        );
+      }
+      continue;
+    }
     const newSegments = segments.map((segment) => selectWebpackInCommand(segment, nextMajor));
     if (newSegments.some((segment, index) => segment !== segments[index])) scripts[name] = newSegments.join(' && ');
   }
@@ -242,7 +249,7 @@ function selectWebpack(scripts: PackageJson.Scripts, nextMajor: number): void {
 function selectWebpackInCommand(command: string, nextMajor: number): string {
   const words = command.split(/\s+/u);
   const nextIndex = words.findIndex(
-    (word, index) => word === 'next' && /^(?:build|dev)$/u.test(words[index + 1] ?? '')
+    (word, index) => /^(?:\S*\/\.bin\/)?next$/u.test(word) && /^(?:build|dev)$/u.test(words[index + 1] ?? '')
   );
   if (nextIndex === -1 || words.includes('--custom-webpack')) return command;
 
