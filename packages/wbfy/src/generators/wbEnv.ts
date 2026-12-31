@@ -14,8 +14,8 @@ type WbEnvMode = (typeof wbEnvModes)[number];
 
 /**
  * Ensures a fnox repository defines WB_ENV for every standard mode (and NEXT_PUBLIC_WB_ENV when
- * any workspace depends on Next.js or vinext) in fnox.toml profiles. Existing definitions are
- * always left untouched. Non-fnox repositories are skipped: .env files are no longer managed.
+ * any workspace depends on Next.js or vinext) in fnox.toml profiles, and declares the development
+ * profile. Existing definitions are always left untouched. Non-fnox repositories are skipped: .env files are no longer managed.
  */
 export async function ensureWbEnvDefinitions(rootConfig: PackageConfig, allConfigs: PackageConfig[]): Promise<void> {
   return logger.functionIgnoringException('ensureWbEnvDefinitions', async () => {
@@ -50,6 +50,10 @@ export function insertWbEnvIntoFnoxToml(content: string, needsNextPublic: boolea
   try {
     const document = parseDocument(content);
     const keys = needsNextPublic ? ['WB_ENV', 'NEXT_PUBLIC_WB_ENV'] : ['WB_ENV'];
+    // wb selects this profile by default and fails when it is not declared.
+    if (!document.hasIn(['profiles', 'development'])) {
+      document.setIn(['profiles', 'development', 'secrets', 'WB_ENV'], { default: 'development' });
+    }
     for (const mode of wbEnvModes) {
       if (mode === 'staging' && !document.hasIn(['profiles', mode])) continue;
       const section = mode === 'development' ? ['secrets'] : ['profiles', mode, 'secrets'];

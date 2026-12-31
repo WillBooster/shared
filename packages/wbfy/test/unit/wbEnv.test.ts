@@ -48,8 +48,15 @@ test('creates missing profile sections for the standard modes', () => {
   const updated = insertWbEnvIntoFnoxToml(minimal, false);
   const settings = TOML.parse(updated ?? '') as FnoxSubtree;
   expect(settings.secrets?.WB_ENV).toEqual({ default: 'development' });
+  expect(settings.profiles?.development?.secrets?.WB_ENV).toEqual({ default: 'development' });
   expect(settings.profiles?.test?.secrets?.WB_ENV).toEqual({ default: 'test' });
   expect(settings.profiles?.production?.secrets?.WB_ENV).toEqual({ default: 'production' });
+});
+
+test('leaves an existing development profile without overrides unchanged', () => {
+  const updated = insertWbEnvIntoFnoxToml('[profiles.development]\n', false);
+  const settings = TOML.parse(updated ?? '') as FnoxSubtree;
+  expect(settings.profiles?.development).toEqual({});
 });
 
 test('completes an existing staging profile', () => {

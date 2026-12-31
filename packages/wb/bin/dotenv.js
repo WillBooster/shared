@@ -204,8 +204,15 @@ function runFnoxExport(cwd, cascade, options) {
     // The profile-only export reports what its failure costs plus its likeliest cause, and always
     // quotes fnox's own error because other causes (e.g. a fnox too old for `--no-defaults`) look
     // identical from here.
+    const reason = result.error?.message || result.stderr?.trim() || `fnox exited with status ${result.status}`;
+    if (reason.includes('fnox::profile::not_found')) {
+      const profile = cascade || env.FNOX_PROFILE;
+      console.error(
+        `Failed to select the fnox profile "${profile}". Select an existing profile or declare the missing one in fnox.toml (its table may be empty).\n${reason}`
+      );
+      process.exit(1);
+    }
     if (!options.quiet) {
-      const reason = result.error?.message || result.stderr?.trim() || `fnox exited with status ${result.status}`;
       console.warn(
         options.profileOnly
           ? `Failed to read the "${cascade}" fnox profile's own secrets, so its values equal to the base values do not override the inherited environment variables. Make the defaults in [profiles.${cascade}.secrets] independent of the base [secrets] table. ${reason}`

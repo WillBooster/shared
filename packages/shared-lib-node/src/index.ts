@@ -16,6 +16,7 @@ export {
   envOptions,
   hasProjectFnoxConfig,
   readEnvironmentVariables,
+  MissingFnoxProfileError,
   readAndApplyEnvironmentVariables,
   readFnoxEnvironmentVariables,
   removeNpmAndYarnEnvironmentVariables,

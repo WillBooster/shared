@@ -1,4 +1,4 @@
-import { spawnAsync } from '@willbooster/shared-lib-node/src';
+import { MissingFnoxProfileError, spawnAsync } from '@willbooster/shared-lib-node/src';
 
 import type { Project } from '../project.js';
 import { configureEnv } from '../scripts/run.js';
@@ -16,6 +16,13 @@ export class PackageCommandError extends Error {
     super(`Package command exited with code ${exitCode}.`);
     this.exitCode = exitCode;
   }
+}
+
+/** Prints the error unless the failed command already did, and returns the exit code to use. */
+export function reportCommandError(error: unknown): number {
+  if (error instanceof PackageCommandError) return error.exitCode;
+  console.error(error instanceof MissingFnoxProfileError ? colorize('red', error.message) : error);
+  return 1;
 }
 
 export async function runPackageCommand(

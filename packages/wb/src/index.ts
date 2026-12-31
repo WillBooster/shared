@@ -3,7 +3,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { defineCommand, runCli } from '@willbooster/args';
-import { removeNpmAndYarnEnvironmentVariables, treeKill } from '@willbooster/shared-lib-node/src';
+import {
+  MissingFnoxProfileError,
+  removeNpmAndYarnEnvironmentVariables,
+  treeKill,
+} from '@willbooster/shared-lib-node/src';
 import { z } from 'zod';
 
 import { buildIfNeededCommand } from './commands/buildIfNeeded.js';
@@ -39,6 +43,7 @@ import { verifyCodeCommand } from './commands/verifyCode.js';
 import { waitOnCommand } from './commands/waitOn.js';
 import { startAutoGcIfDue } from './gc.js';
 import { sharedOptions } from './sharedOptions.js';
+import { colorize } from './utils/colorize.js';
 import { readNearestPackageJson } from './utils/nearestPackageJson.js';
 
 const wbCommand = defineCommand({
@@ -104,7 +109,13 @@ const wbCommand = defineCommand({
     startAutoGcIfDue(command);
   },
 });
-await runCli(wbCommand);
+try {
+  await runCli(wbCommand);
+} catch (error) {
+  if (!(error instanceof MissingFnoxProfileError)) throw error;
+  console.error(colorize('red', error.message));
+  process.exit(1);
+}
 
 /** The first executable `node` on PATH, i.e. the one child processes will run. */
 function findFirstNodeOnPath(): string | undefined {

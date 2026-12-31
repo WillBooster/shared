@@ -192,7 +192,7 @@ export function readEnvironmentVariables(
 /**
  * This function reads environment variables from the repository's fnox configuration (`fnox.toml`).
  * The base `[secrets]` table carries the development values, and `[profiles.<cascade>.secrets]`
- * overlays it; selected profiles must be declared in the configuration.
+ * overlays it. Selecting a profile that the configuration does not declare throws a {@link MissingFnoxProfileError}.
  */
 export function readFnoxEnvironmentVariables(
   cwd: string,
@@ -261,6 +261,9 @@ export function readFnoxEnvironmentVariables(
   return [envVars, keys];
 }
 
+/** The configuration does not declare the selected fnox profile. */
+export class MissingFnoxProfileError extends Error {}
+
 function runFnoxExport(
   cwd: string,
   cascade: string | undefined,
@@ -312,8 +315,14 @@ function runFnoxExport(
     // The profile-only export reports what its failure costs plus its likeliest cause, and always
     // quotes fnox's own error because other causes (e.g. a fnox too old for `--no-defaults`) look
     // identical from here.
+    const reason = result.error?.message || result.stderr?.trim() || `fnox exited with status ${result.status}`;
+    if (reason.includes('fnox::profile::not_found')) {
+      const profile = cascade || env.FNOX_PROFILE;
+      throw new MissingFnoxProfileError(
+        `Failed to select the fnox profile "${profile}". Select an existing profile or declare the missing one in fnox.toml (its table may be empty).\n${reason}`
+      );
+    }
     if (!options.quiet) {
-      const reason = result.error?.message || result.stderr?.trim() || `fnox exited with status ${result.status}`;
       console.warn(
         options.profileOnly
           ? `Failed to read the "${cascade}" fnox profile's own secrets, so its values equal to the base values do not override the inherited environment variables. Make the defaults in [profiles.${cascade}.secrets] independent of the base [secrets] table. ${reason}`
