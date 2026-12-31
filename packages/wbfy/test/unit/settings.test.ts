@@ -71,10 +71,17 @@ test('warns when GitHub accepts the request without enabling both', async () => 
   expect(warnings).toHaveLength(1);
 });
 
+test('sends nothing about secret scanning when GitHub reports that the repository became private during the run', async () => {
+  const { patches } = await run({}, undefined, disabledBoth, true);
+
+  expect(patches).toHaveLength(1);
+});
+
 async function run(
   overrides: Partial<PackageConfig>,
   respondToSecurityPatch?: () => Response,
-  currentSecurity: object = disabledBoth
+  currentSecurity: object = disabledBoth,
+  isPrivateNow = false
 ): Promise<{ patches: Record<string, unknown>[]; warnings: string[] }> {
   const patches: Record<string, unknown>[] = [];
   const warnings: string[] = [];
@@ -84,7 +91,7 @@ async function run(
     patches.push(body);
     return 'security_and_analysis' in body && respondToSecurityPatch
       ? respondToSecurityPatch()
-      : Response.json({ security_and_analysis: currentSecurity });
+      : Response.json({ private: isPrivateNow, security_and_analysis: currentSecurity });
   }) as unknown as typeof fetch);
   const warnMock = spyOn(console, 'warn').mockImplementation((...args: unknown[]) => {
     warnings.push(args.join(' '));

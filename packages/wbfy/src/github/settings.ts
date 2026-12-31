@@ -6,6 +6,7 @@ import { logger } from '../logger.js';
 import type { PackageConfig } from '../packageConfig.js';
 import { getOctokit, hasGitHubToken, isGitHubPermissionOrVisibilityError } from '../utils/githubUtil.js';
 
+const privateRepositorySchema = z.object({ private: z.literal(true) });
 const enabledSchema = z.object({ status: z.literal('enabled') });
 const secretProtectionEnabledSchema = z.object({
   security_and_analysis: z.object({
@@ -24,6 +25,16 @@ export async function setupGitHubSettings(config: PackageConfig): Promise<void> 
     const octokit = getOctokit();
     const updatedRepository = await updateRepositorySettings(octokit, owner, repo);
 
+    // GitHub charges for these features on private and internal repositories (both reported as private), and the
+    // visibility may have changed since the config was read.
+    if (
+      config.isPublicRepo &&
+      !privateRepositorySchema.safeParse(updatedRepository).success &&
+      !isSecretProtectionEnabled(updatedRepository)
+    ) {
+      await enableSecretProtection(octokit, owner, repo);
+    }
+
     try {
       await withRetry(() => disableDiscussions(octokit, owner, repo), {
         shouldRetry: (error) => !isGitHubSettingsError(error),
@@ -32,15 +43,10 @@ export async function setupGitHubSettings(config: PackageConfig): Promise<void> 
       if (!isGitHubSettingsError(error)) throw error;
       console.warn('Skip disabling GitHub Discussions due to:', (error as Error | undefined)?.stack ?? error);
     }
-
-    // GitHub charges for these features on private and internal repositories.
-    if (config.isPublicRepo && !isSecretProtectionEnabled(updatedRepository)) {
-      await enableSecretProtection(octokit, owner, repo);
-    }
   });
 }
 
-/** Returns the repository as GitHub reports it after the update, or undefined when GitHub refused it. */
+/** Returns the repository as GitHub reports it after the update, or undefined when the update failed. */
 async function updateRepositorySettings(octokit: Octokit, owner: string, repo: string): Promise<unknown> {
   try {
     // Repository settings need administration permission, unlike file generation.
@@ -69,10 +75,8 @@ async function updateRepositorySettings(octokit: Octokit, owner: string, repo: s
     );
     return response.data;
   } catch (error) {
-    if (!isGitHubPermissionOrVisibilityError(error)) throw error;
-
     // Local wbfy runs often have push permission without admin permission.
-    console.warn('Skip setupGitHubSettings due to:', (error as Error | undefined)?.stack ?? error);
+    console.warn('Skip updating repository settings due to:', (error as Error | undefined)?.stack ?? error);
     return undefined;
   }
 }
