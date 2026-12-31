@@ -388,9 +388,11 @@ async function exitWithFailedDeployment(
   targetArgs: string[],
   message: string
 ): Promise<never> {
+  // Printed first, since a failing push exits by itself.
+  console.error(colorize('red', message));
   // The previous image stays live, and the next deployment may start it again with this variable.
   await pushVariables(context, envName, targetArgs, [['WB_VERSION', 'unknown']]);
-  exitWithError(message);
+  process.exit(1);
 }
 
 function identifyCreatedDeployment(deployments: z.infer<typeof deploymentListSchema>, upStartedAt: number): string {
