@@ -61,17 +61,27 @@ test(
 );
 
 test.each([
-  ['the registry rejects the token', { REGISTRY_TOKEN: 'expired' }, registryUrl],
-  ['npmjs.org trusts no publisher and no token exists', {}, 'https://registry.npmjs.org/'],
+  ['the registry rejects the token', { REGISTRY_TOKEN: 'expired' }, registryUrl, 'npm whoami'],
+  [
+    'npmjs.org trusts no publisher and no token exists',
+    { npm_config_loglevel: 'error' },
+    'https://registry.npmjs.org/',
+    'npm trusts no publisher of untrusted-package',
+  ],
 ])(
   'pushes no tag when %s',
-  async (_case, env, publishRegistry) => {
+  async (_case, env, publishRegistry, reason) => {
     const { output, status, tags } = await release({
       env,
-      manifest: { name: 'untrusted-package', publishConfig: { registry: publishRegistry } },
+      manifest: {
+        name: 'untrusted-package',
+        version: '0.0.0-semantically-released',
+        publishConfig: { registry: publishRegistry },
+      },
     });
 
     expect(status, output).not.toBe(0);
+    expect(output).toContain(reason);
     expect(tags).toEqual([]);
     expect(published).toEqual([]);
   },
