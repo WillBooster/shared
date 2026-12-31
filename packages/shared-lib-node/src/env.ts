@@ -250,7 +250,7 @@ export function readFnoxEnvironmentVariables(
     // requested cascade profile should win over the stale activation.)
     if (
       !options?.ignoreProcessEnv &&
-      key in process.env &&
+      isExported(key) &&
       !(options?.modeFileOverridesProcessEnv && cascade && overridesProcessEnv(key, value))
     ) {
       continue;
@@ -400,6 +400,11 @@ function readMiseEnvironmentVariables(
   return [envVars, keys];
 }
 
+/** Whether the variable exists in `process.env`: in Bun, `'TZ' in process.env` is true even when `TZ` is unset. */
+export function isExported(name: string): boolean {
+  return Object.keys(process.env).includes(name);
+}
+
 function hasProjectMiseConfig(cwd: string): boolean {
   return hasAncestorContaining(cwd, ['mise.toml', '.mise.toml']);
 }
@@ -438,7 +443,7 @@ export function readAndApplyEnvironmentVariables(
     // Existing process.env keys are kept: envVars may deliberately contain differing values that
     // must win only in the returned record (mise cascade-profile values, forced-mode overrides
     // consumed via `project.env`), never clobber the caller's own process environment.
-    if (!(key in process.env)) {
+    if (!isExported(key)) {
       process.env[key] = value;
     }
   }
