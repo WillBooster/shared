@@ -8,7 +8,7 @@ export const scriptOptions = {
     type: 'boolean',
   },
   dockerOptions: {
-    description: 'Arguments for "docker run"',
+    description: 'Arguments for "docker run" (use = for values starting with -, e.g. --docker-options=--rm)',
     type: 'string',
     multiple: 'greedy',
     // It can hold `--env NAME=value`.

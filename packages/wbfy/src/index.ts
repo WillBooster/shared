@@ -158,14 +158,15 @@ const wbfyCommand = defineCommand({
   detachedBooleans: true,
   options: {
     force: {
-      description: 'Apply wbfy even when the repository already records this wbfy version',
+      description:
+        'Apply wbfy even when the repository already records this wbfy version (root command only; rejected by subcommands)',
       type: 'boolean',
       default: false,
       alias: 'f',
     },
     skipDeps: {
       description:
-        'Skip adding managed dependencies and the linker probe (the final `bun install` refreshing the lockfile still runs)',
+        'Skip adding managed dependencies and the linker probe (the final `bun install` refreshing the lockfile still runs; root command only, rejected by subcommands)',
       type: 'boolean',
       default: false,
       alias: 'd',
