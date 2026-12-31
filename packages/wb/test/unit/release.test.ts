@@ -38,10 +38,12 @@ describe('buildCredentialFreeEnv', () => {
   it('empties credential variables and keeps the rest', () => {
     const env = {
       ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'identity',
+      ACTIONS_ID_TOKEN_REQUEST_URL: 'https://example.com',
       GH_TOKEN: 'gh',
       GITHUB_TOKEN: 'github',
       NPM_TOKEN: 'npm',
       PATH: '/usr/bin',
+      TAKUMI_GUARD_TOKEN: 'guard',
       VERDACCIO_TOKEN: 'secret',
       WB_ENV: 'production',
     };
@@ -49,10 +51,12 @@ describe('buildCredentialFreeEnv', () => {
     // Emptied (not deleted) so `${VERDACCIO_TOKEN}` references in .npmrc expand to ''.
     expect(scrubbedEnv).toEqual({
       ACTIONS_ID_TOKEN_REQUEST_TOKEN: '',
+      ACTIONS_ID_TOKEN_REQUEST_URL: '',
       GH_TOKEN: '',
       GITHUB_TOKEN: '',
       NPM_TOKEN: '',
       PATH: '/usr/bin',
+      TAKUMI_GUARD_TOKEN: '',
       VERDACCIO_TOKEN: '',
       WB_ENV: 'production',
     });
