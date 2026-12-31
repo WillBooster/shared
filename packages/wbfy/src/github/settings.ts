@@ -6,7 +6,7 @@ import { logger } from '../logger.js';
 import type { PackageConfig } from '../packageConfig.js';
 import { getOctokit, hasGitHubToken, isGitHubPermissionOrVisibilityError } from '../utils/githubUtil.js';
 
-const privateRepositorySchema = z.object({ private: z.literal(true) });
+const publicRepositorySchema = z.object({ private: z.literal(false) });
 const enabledSchema = z.object({ status: z.literal('enabled') });
 const secretProtectionEnabledSchema = z.object({
   security_and_analysis: z.object({
@@ -25,15 +25,7 @@ export async function setupGitHubSettings(config: PackageConfig): Promise<void> 
     const octokit = getOctokit();
     const updatedRepository = await updateRepositorySettings(octokit, owner, repo);
 
-    // GitHub charges for these features on private and internal repositories (both reported as private), and the
-    // visibility may have changed since the config was read.
-    if (
-      config.isPublicRepo &&
-      !privateRepositorySchema.safeParse(updatedRepository).success &&
-      !isSecretProtectionEnabled(updatedRepository)
-    ) {
-      await enableSecretProtection(octokit, owner, repo);
-    }
+    if (config.isPublicRepo) await enableSecretProtection(octokit, owner, repo, updatedRepository);
 
     try {
       await withRetry(() => disableDiscussions(octokit, owner, repo), {
@@ -85,8 +77,21 @@ function isSecretProtectionEnabled(repository: unknown): boolean {
   return secretProtectionEnabledSchema.safeParse(repository).success;
 }
 
-async function enableSecretProtection(octokit: Octokit, owner: string, repo: string): Promise<void> {
+async function enableSecretProtection(
+  octokit: Octokit,
+  owner: string,
+  repo: string,
+  currentRepository: unknown
+): Promise<void> {
   const warningPrefix = `Failed to enable secret scanning and push protection of ${owner}/${repo}:`;
+  // GitHub charges for these features on private and internal repositories (both reported as private), and the
+  // visibility may have changed since the config was read.
+  if (!publicRepositorySchema.safeParse(currentRepository).success) {
+    console.warn(warningPrefix, 'the response to the repository settings update did not confirm that it is public.');
+    return;
+  }
+  if (isSecretProtectionEnabled(currentRepository)) return;
+
   try {
     const response = await withRetry(
       () =>

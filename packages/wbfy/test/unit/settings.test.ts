@@ -72,9 +72,10 @@ test('warns when GitHub accepts the request without enabling both', async () => 
 });
 
 test('sends nothing about secret scanning when GitHub reports that the repository became private during the run', async () => {
-  const { patches } = await run({}, undefined, disabledBoth, true);
+  const { patches, warnings } = await run({}, undefined, disabledBoth, true);
 
   expect(patches).toHaveLength(1);
+  expect(warnings).toHaveLength(1);
 });
 
 async function run(
