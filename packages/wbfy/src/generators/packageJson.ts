@@ -239,7 +239,7 @@ function selectWebpack(scripts: PackageJson.Scripts, nextMajor: number): void {
     if (newSegments.some((segment, index) => segment !== segments[index])) scripts[name] = newSegments.join(' && ');
     if (nextMajor >= 16 && /\bnext['"]?\s+(?:build|dev)\b(?!\s+--(?:custom-)?webpack\b)/u.test(scripts[name] ?? '')) {
       console.warn(
-        `Check that each Next.js command in the "${name}" script (${JSON.stringify(script)}) has --webpack right after build or dev: Blitz needs webpack, and wbfy could not add it.`
+        `Check that each Next.js command in the "${name}" script (${JSON.stringify(script)}) has --webpack right after build or dev, in place of any --turbo or --turbopack: Blitz needs webpack, and wbfy could not select it.`
       );
     }
   }
