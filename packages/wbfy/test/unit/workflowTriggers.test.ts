@@ -26,3 +26,27 @@ test('replaces pull_request_target with pull_request in a semantic-pr caller and
     });
   });
 });
+
+const manualStart = '  workflow_dispatch:\n';
+const manualStartWithInputs = '  workflow_dispatch:\n    inputs:\n      dry_run:\n        type: boolean\n';
+
+test.each([
+  ['', manualStart],
+  [manualStartWithInputs, manualStartWithInputs],
+])('lets people start a release, keeping their own inputs: %j', async (existing, expected) => {
+  await withTempWorkflowsRepo('wbfy-release-triggers-', async (dirPath, workflowsPath) => {
+    const filePath = path.join(workflowsPath, 'release.yml');
+    fs.writeFileSync(filePath, toReleaseCaller(existing));
+    const config = createConfig({ dirPath, isRoot: true });
+    config.release.branches = ['main'];
+
+    await generateWorkflows(config);
+
+    const workflow = YAML.parse(fs.readFileSync(filePath, 'utf8')) as { on: unknown };
+    expect(workflow.on).toEqual((YAML.parse(toReleaseCaller(expected)) as { on: unknown }).on);
+  });
+});
+
+function toReleaseCaller(trigger: string): string {
+  return `name: Release\non:\n  push:\n    branches: [main]\n${trigger}jobs:\n  release:\n    uses: WillBooster/reusable-workflows/.github/workflows/release.yml@main\n`;
+}

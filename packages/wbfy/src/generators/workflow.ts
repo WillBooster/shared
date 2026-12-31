@@ -421,6 +421,7 @@ function normalizeReleaseWorkflow(config: PackageConfig, settings: Workflow): bo
   } else {
     return false;
   }
+  settings.on.workflow_dispatch ??= null;
   if (config.isPublicRepo) {
     settings.permissions ??= {};
     settings.permissions['id-token'] = 'write';
