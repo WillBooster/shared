@@ -5,6 +5,7 @@ import * as ast from 'typescript/ast';
 
 import { logger } from '../logger.js';
 import type { PackageConfig } from '../packageConfig.js';
+import { getBlitzNextMajor } from '../utils/blitzNext.js';
 import { runWithConcurrencyLimit } from '../utils/concurrencyLimit.js';
 import { fsUtil } from '../utils/fsUtil.js';
 import {
@@ -25,7 +26,6 @@ const managedProperties: readonly { name: string; text: string }[] = [
 ];
 const reactCompilerProperty = { name: 'reactCompiler', text: 'reactCompiler: true' };
 
-// code-gauge-allow functionCognitiveComplexity -- Keep the edits for both compiler locations in one atomic plan.
 export async function fixNextConfigJson(config: PackageConfig): Promise<void> {
   return logger.functionIgnoringException('fixNextConfigJson', async () => {
     const filePath = ['ts', 'mts', 'cts', 'js', 'mjs', 'cjs']
@@ -42,39 +42,71 @@ export async function fixNextConfigJson(config: PackageConfig): Promise<void> {
     }
     const { source, objectLiteral } = extracted;
 
-    // vinext ignores `reactCompiler`; fixers/viteConfig.ts enables the compiler in vite.config.ts instead.
-    const removedProperty =
-      config.depending.vinext || config.depending.blitz
-        ? findProperty(objectLiteral, reactCompilerProperty.name, source)
-        : undefined;
-    const propertyTexts = (
-      config.depending.vinext || config.depending.blitz
-        ? managedProperties
-        : [reactCompilerProperty, ...managedProperties]
-    )
-      .filter((property) => !findProperty(objectLiteral, property.name, source))
-      .map((property) => property.text);
-    const needsBlitzCompiler = config.depending.blitz && !config.depending.vinext;
-    const experimental = needsBlitzCompiler ? getBlitzExperimentalProperty(objectLiteral, source) : undefined;
-    const compilerText = removedProperty?.getText(source) ?? reactCompilerProperty.text;
-    if (needsBlitzCompiler && !experimental) {
-      propertyTexts.push(`experimental: { ${compilerText} }`);
+    const { edits, propertyTexts, removedProperty } = planCompilerPlacement(config, objectLiteral, source);
+    for (const { name, text } of managedProperties) {
+      if (!findProperty(objectLiteral, name, source)) propertyTexts.push(text);
     }
-    const edits = [
-      ...(removedProperty ? [removePropertyEdit(source, removedProperty)] : []),
-      ...(propertyTexts.length > 0
-        ? [insertPropertiesEdit(source, objectLiteral, propertyTexts, removedProperty)]
-        : []),
-    ];
-    // Blitz is pinned to Next.js 15, where the React compiler is experimental.
-    // Emitting the Next.js 16 top-level option leaves the compiler disabled.
-    const compilerEdit = needsBlitzCompiler ? getBlitzCompilerEdit(source, experimental, compilerText) : undefined;
-    if (compilerEdit) edits.push(compilerEdit);
+    if (propertyTexts.length > 0) {
+      edits.push(insertPropertiesEdit(source, objectLiteral, propertyTexts, removedProperty));
+    }
     if (edits.length === 0) return;
 
     const newContent = applyTextEdits(source.text, edits);
     await runWithConcurrencyLimit(() => fsUtil.generateFile(filePath, newContent));
   });
+}
+
+interface CompilerPlacement {
+  edits: TextEdit[];
+  /** Properties to add at the top level. */
+  propertyTexts: string[];
+  /** The top-level property that `edits` delete. */
+  removedProperty?: ast.ObjectLiteralElementLike;
+}
+
+function planCompilerPlacement(
+  config: PackageConfig,
+  objectLiteral: ast.ObjectLiteralExpression,
+  source: ast.SourceFile
+): CompilerPlacement {
+  const topLevelCompiler = findProperty(objectLiteral, reactCompilerProperty.name, source);
+  const removalEdits = topLevelCompiler ? [removePropertyEdit(source, topLevelCompiler)] : [];
+  // vinext ignores `reactCompiler`; fixers/viteConfig.ts enables the compiler in vite.config.ts instead.
+  if (config.depending.vinext) return { edits: removalEdits, propertyTexts: [], removedProperty: topLevelCompiler };
+
+  // Next.js 15 reads the setting only from `experimental`; later versions moved it to the top level.
+  if (getBlitzNextMajor(config) === 15) {
+    const experimental = getBlitzExperimentalProperty(objectLiteral, source);
+    const compilerText = topLevelCompiler?.getText(source) ?? reactCompilerProperty.text;
+    const compilerEdit = getBlitzCompilerEdit(source, experimental, compilerText);
+    return {
+      edits: compilerEdit ? [...removalEdits, compilerEdit] : removalEdits,
+      propertyTexts: experimental ? [] : [`experimental: { ${compilerText} }`],
+      removedProperty: topLevelCompiler,
+    };
+  }
+
+  const experimentalCompiler = findExperimentalCompiler(objectLiteral, source);
+  if (!experimentalCompiler) return { edits: [], propertyTexts: topLevelCompiler ? [] : [reactCompilerProperty.text] };
+  // Next.js 16 lets the experimental value override the top-level one, so it is the value to keep.
+  return {
+    edits: [...removalEdits, removePropertyEdit(source, experimentalCompiler)],
+    propertyTexts: [experimentalCompiler.getText(source)],
+    removedProperty: topLevelCompiler,
+  };
+}
+
+function findExperimentalCompiler(
+  objectLiteral: ast.ObjectLiteralExpression,
+  source: ast.SourceFile
+): ast.ObjectLiteralElementLike | undefined {
+  const experimental = findProperty(objectLiteral, 'experimental', source);
+  if (!experimental || !ast.isPropertyAssignment(experimental)) return undefined;
+  const value = unwrapExpression(experimental.initializer);
+  if (!ast.isObjectLiteralExpression(value)) return undefined;
+  // A spread can override the setting, so its effective value is unknown.
+  if ([objectLiteral, value].some((object) => object.properties.some(ast.isSpreadAssignment))) return undefined;
+  return findProperty(value, reactCompilerProperty.name, source);
 }
 
 function getBlitzExperimentalProperty(

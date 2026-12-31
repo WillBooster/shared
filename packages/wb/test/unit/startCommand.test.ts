@@ -29,6 +29,12 @@ describe('wb start --dry-run', () => {
     expect(stdout).not.toContain('open-cli');
   });
 
+  it('selects webpack only for a Blitz app on Next.js 16', async () => {
+    expect(await dryRunStart({ dependencies: { blitz: '3.0.2', next: '16.5.3' } })).toContain('next dev --webpack');
+    expect(await dryRunStart({ dependencies: { blitz: '3.0.2', next: '15.5.31' } })).not.toContain('--webpack');
+    expect(await dryRunStart({ dependencies: { next: '16.5.3' } })).not.toContain('--webpack');
+  });
+
   it('serves a vinext app without cloudflare.config.ts on Node.js', async () => {
     const packageJson = { scripts: { build: 'vite build' }, dependencies: { next: '16.3.6', vinext: '1.4.9' } };
     const devStdout = await dryRunStart(packageJson);
