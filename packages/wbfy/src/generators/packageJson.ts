@@ -13,6 +13,7 @@ import * as ast from 'typescript/ast';
 
 import { logger } from '../logger.js';
 import { generatesCfWorkerTypes, getGenCodeScriptError, type PackageConfig } from '../packageConfig.js';
+import { getBlitzNextMajor } from '../utils/blitzNext.js';
 import { runWithConcurrencyLimit } from '../utils/concurrencyLimit.js';
 import { fsUtil } from '../utils/fsUtil.js';
 import { gitHubUtil } from '../utils/githubUtil.js';
@@ -74,7 +75,8 @@ export async function generatePackageJson(
   rootConfig: PackageConfig,
   skipAddingDeps: boolean
 ): Promise<void> {
-  const blitzNextVersion = config.depending.blitz ? await getBlitzNextVersion() : undefined;
+  const blitzNextMajor = getBlitzNextMajor(config);
+  const blitzNextVersion = blitzNextMajor === undefined ? undefined : await getLatestNextVersion(blitzNextMajor);
   return logger.functionIgnoringException('generatePackageJson', async () => {
     await core(config, rootConfig, skipAddingDeps, blitzNextVersion);
   });
@@ -150,10 +152,9 @@ async function formatPackageJson(config: PackageConfig): Promise<void> {
   }
 }
 
-async function getBlitzNextVersion(): Promise<string> {
-  // Blitz's RPC transform relies on Next.js 15's default webpack pipeline.
-  const version = await getLatestAgeGatedVersionBelow('next', '16.0.0');
-  assert.ok(version && semver.major(version) === 15, 'Could not resolve a stable Next.js 15 release');
+async function getLatestNextVersion(major: number): Promise<string> {
+  const version = await getLatestAgeGatedVersionBelow('next', `${major + 1}.0.0`);
+  assert.ok(version && semver.major(version) === major, `Could not resolve a stable Next.js ${major} release`);
   return version;
 }
 
@@ -220,6 +221,54 @@ function isNextFamily(config: PackageConfig): boolean {
 
 function updateScripts(config: PackageConfig, jsonObj: WritablePackageJson): void {
   jsonObj.scripts = { ...jsonObj.scripts, ...generateScripts(config, jsonObj.scripts) };
+  const blitzNextMajor = getBlitzNextMajor(config);
+  if (blitzNextMajor !== undefined) selectWebpack(jsonObj.scripts, blitzNextMajor);
+}
+
+const nextCommandPattern =
+  /^(?:\w+=\S* )*(?:(?:bun )?wb dotenv -- |bunx? (?:--bun |run )?)?(?:\S*\/\.bin\/)?next (?:build|dev)(?= |$)/u;
+
+/** Edits only the commands that are certainly Next.js ones, and asks to check every other text that may start Next.js. */
+function selectWebpack(scripts: PackageJson.Scripts, nextMajor: number): void {
+  for (const [name, script = ''] of Object.entries(scripts)) {
+    const uneditedTexts: string[] = [];
+    const segments = splitScriptSegments(script);
+    if (segments) {
+      const newSegments = segments.map((segment) => {
+        const newSegment = selectWebpackInCommand(segment, nextMajor);
+        if (newSegment === undefined) uneditedTexts.push(segment);
+        return newSegment ?? segment;
+      });
+      if (newSegments.some((segment, index) => segment !== segments[index])) scripts[name] = newSegments.join(' && ');
+    } else {
+      uneditedTexts.push(script);
+    }
+    if (nextMajor >= 16 && uneditedTexts.some((text) => /\bnext\b.*\b(?:build|dev)\b/su.test(text))) {
+      console.warn(
+        `wbfy could not edit all of the "${name}" script (${JSON.stringify(script)}). If it starts Next.js, check that the command selects webpack (--webpack instead of --turbo, --turbopack or no option), which Blitz needs.`
+      );
+    }
+  }
+}
+
+/**
+ * Blitz's RPC transform is a webpack loader. Next.js 16 uses Turbopack unless `--webpack` is given, while Next.js 15
+ * uses webpack by default and rejects `--webpack` as an unknown option. Both reject a second bundler option.
+ * Returns `undefined` for a command that is not certainly a Next.js one.
+ */
+function selectWebpackInCommand(command: string, nextMajor: number): string | undefined {
+  const normalizedCommand = command.replaceAll(/\s+/gu, ' ');
+  const nextCommand = nextCommandPattern.exec(normalizedCommand)?.[0];
+  if (!nextCommand) return undefined;
+
+  const options = normalizedCommand.slice(nextCommand.length).split(' ').filter(Boolean);
+  if (options.includes('--custom-webpack')) return command;
+  const removedOptions = nextMajor < 16 ? ['--webpack'] : ['--turbo', '--turbopack', '--webpack'];
+  return [
+    nextCommand,
+    ...(nextMajor < 16 ? [] : ['--webpack']),
+    ...options.filter((option) => !removedOptions.includes(option)),
+  ].join(' ');
 }
 
 /**
@@ -286,7 +335,7 @@ async function applyPackageJsonConventions(
     applyRootPackageJsonConventions(config, rootConfig, jsonObj, updates);
   }
 
-  // fixers/nextConfig.ts enables the compiler (under experimental for Blitz), and Next.js
+  // fixers/nextConfig.ts enables the compiler, and Next.js
   // resolves `babel-plugin-react-compiler` at build time when React Compiler is on. Add it here so
   // the managed next.config never breaks `next build` with an unresolved-package error.
   // fixers/viteConfig.ts enables it in vinext instead, whose @vitejs/plugin-react runs `oxc-transform-react`.
@@ -1292,17 +1341,17 @@ async function getInstallDependencySpecifier(
   rootConfig: PackageConfig,
   dependency: string
 ): Promise<string> {
-  // TypeScript is version-capped in Blitz repositories, so its install specifier must carry the
+  // TypeScript is version-capped in Blitz repositories on Next.js 15, so its install specifier must carry the
   // managed version — a bare `bun add` would install the incompatible latest.
-  if (dependency === typescriptDependency && isBlitzRepository(config, rootConfig)) {
+  if (dependency === typescriptDependency && needsClassicTypeScript(config, rootConfig)) {
     return `${dependency}@${await getManagedDependencyVersion(config, rootConfig, dependency)}`;
   }
   return dependency;
 }
 
-/** Whether the repository contains a Blitz app (the current package or the workspace root). */
-function isBlitzRepository(config: PackageConfig, rootConfig: PackageConfig): boolean {
-  return config.depending.blitz || rootConfig.depending.blitz;
+/** Whether the package, or for a package that is no Blitz app the workspace root, is on Next.js 15, whose build cannot use TypeScript 7. */
+function needsClassicTypeScript(config: PackageConfig, rootConfig: PackageConfig): boolean {
+  return (getBlitzNextMajor(config) ?? getBlitzNextMajor(rootConfig)) === 15;
 }
 
 const workspacePackageDirsCache = new Map<string, Map<string, string>>();
@@ -1341,15 +1390,15 @@ async function shouldUpdateExistingManagedDependency(
   if (!managedDependencyNames.has(dependency)) return false;
   const managedVersion = await getManagedDependencyVersion(config, rootConfig, dependency);
   const currentValidVersion = semver.valid(currentVersion);
-  // A TypeScript 7 pin in a Blitz repository is likewise incompatible (`next build` fails on
-  // the Next.js 15 that Blitz pins — see getManagedDependencyVersion), so rewrite it to the
+  // A TypeScript 7 pin in a Blitz repository on Next.js 15 is likewise incompatible (`next build`
+  // fails — see getManagedDependencyVersion), so rewrite it to the
   // capped release instead of preserving it via the no-downgrade rule below. The pin may be a
   // RANGE (e.g. `^7.0.0`), which semver.valid rejects — judge the major from the range minimum.
   const currentTypescriptVersion =
     currentValidVersion ?? (semver.validRange(currentVersion) ? semver.minVersion(currentVersion)?.version : undefined);
   if (
     dependency === typescriptDependency &&
-    isBlitzRepository(config, rootConfig) &&
+    needsClassicTypeScript(config, rootConfig) &&
     currentTypescriptVersion &&
     semver.major(currentTypescriptVersion) >= 7 &&
     semver.valid(managedVersion) &&
@@ -1398,13 +1447,11 @@ async function getManagedDependencyVersion(
   dependency: string
 ): Promise<string> {
   const latestVersion = await getLatestDependencyVersion(dependency);
-  if (dependency === typescriptDependency && isBlitzRepository(config, rootConfig)) {
-    // Blitz pins Next.js 15, whose build-time `verifyTypeScriptSetup` requires the classic
+  if (dependency === typescriptDependency && needsClassicTypeScript(config, rootConfig)) {
+    // Next.js 15's build-time `verifyTypeScriptSetup` requires the classic
     // `typescript` compiler API; the TypeScript 7 `typescript` package is the tsgo binary
     // without that API, so `next build` aborts with "Failed to install required TypeScript
-    // dependencies" (observed in WillBooster/survey-system). Cap `typescript` below 7 until
-    // Blitz supports a Next.js release that understands tsgo. A failed registry lookup must
-    // resolve to a known-compatible release — falling back to latestVersion would reinstall the
+    // dependencies". Next.js 16 accepts tsgo. A failed registry lookup must resolve to a known-compatible release — falling back to latestVersion would reinstall the
     // incompatible TypeScript 7.
     const validLatestVersion = semver.valid(latestVersion);
     if (validLatestVersion && semver.major(validLatestVersion) < 7) return latestVersion;
