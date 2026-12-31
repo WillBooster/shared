@@ -41,24 +41,14 @@
     "verify-full": "bun wb verify --full"
   },
   "dependencies": {
+    "code-gauge": "15.0.2"
+  },
+  "devDependencies": {
+    "@slidev/parser": "53.5.1",
     "@textlint-rule/textlint-rule-no-invalid-control-character": "3.0.0",
     "@textlint/kernel": "16.1.4",
     "@textlint/module-interop": "16.1.4",
     "@textlint/textlint-plugin-markdown": "16.1.4",
-    "@willbooster/jsonc": "1.1.1",
-    "@willbooster/toml": "1.1.2",
-    "@willbooster/yaml": "1.0.2",
-    "code-gauge": "15.0.2",
-    "fast-glob": "3.3.3",
-    "globby": "17.0.0",
-    "semver": "7.8.6",
-    "textlint-filter-rule-node-types": "1.1.0",
-    "textlint-rule-ja-space-between-half-and-full-width": "3.1.0",
-    "textlint-rule-no-zero-width-spaces": "1.0.2",
-    "zod": "4.6.7"
-  },
-  "devDependencies": {
-    "@slidev/parser": "53.5.1",
     "@tsconfig/bun": "1.0.12",
     "@tsconfig/node-lts": "26.0.1",
     "@tsconfig/node-ts": "23.6.5",
@@ -66,15 +56,25 @@
     "@types/node": "26.6.12",
     "@types/semver": "7.8.0",
     "@willbooster/args": "1.2.1",
+    "@willbooster/jsonc": "1.1.1",
     "@willbooster/oxlint-config": "1.4.9",
-    "build-ts": "21.0.51",
+    "@willbooster/toml": "1.1.2",
+    "@willbooster/yaml": "1.0.2",
+    "build-ts": "22.0.1",
     "cf": "1.2.0",
+    "fast-glob": "3.3.3",
+    "globby": "17.0.0",
     "oxlint": "1.99.0",
     "oxlint-tsgolint": "7.1.2000",
     "semantic-release": "26.0.3",
+    "semver": "7.8.6",
+    "textlint-filter-rule-node-types": "1.1.0",
+    "textlint-rule-ja-space-between-half-and-full-width": "3.1.0",
     "textlint-rule-no-hankaku-kana": "2.0.1",
+    "textlint-rule-no-zero-width-spaces": "1.0.2",
     "type-fest": "6.0.3",
-    "wrangler": "4.176.0"
+    "wrangler": "4.176.0",
+    "zod": "4.6.7"
   },
   "engines": {
     "bun": ">=1.5.0",
