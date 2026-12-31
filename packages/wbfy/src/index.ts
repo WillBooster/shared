@@ -44,6 +44,7 @@ import { removeOxfmtConfig } from './generators/oxfmtConfig.js';
 import { generateOxlintConfig } from './generators/oxlintConfig.js';
 import { generatePackageJson, getWorkspacePackageDirs } from './generators/packageJson.js';
 import { generatePrettierignore } from './generators/prettierignore.js';
+import { generatePyprojectToml } from './generators/pyprojectToml.js';
 import { generatePyrightConfigJson } from './generators/pyrightConfig.js';
 import { fixRailwayignore } from './generators/railwayignore.js';
 import { generateReadme, markWbfyBadgeIncomplete, readAppliedWbfyVersionLabel } from './generators/readme.js';
@@ -295,6 +296,7 @@ async function willboosterifyRepository(
   const fixTyposPromise = fixTypos(rootConfig);
 
   await generateRepositoryNpmrc(allPackageConfigs);
+  await generatePyprojectToml(rootConfig);
 
   if (options.isVerbose) {
     for (const config of allPackageConfigs) {
