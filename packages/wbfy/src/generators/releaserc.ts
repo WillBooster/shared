@@ -43,6 +43,9 @@ const managedPluginOptions: Record<string, Record<string, unknown>> = {
   },
 };
 
+// Replaces @semantic-release/npm, whose npm CLI bundles a vulnerable tar.
+const npmPublishPlugin = '@willbooster/wb';
+
 const pluginsSchema = z.array(z.union([z.string(), z.tuple([z.string(), z.record(z.string(), z.unknown())])]));
 
 export async function generateReleaserc(rootConfig: PackageConfig): Promise<void> {
@@ -55,6 +58,9 @@ export async function generateReleaserc(rootConfig: PackageConfig): Promise<void
 
     settings.plugins = pluginsSchema.parse(settings.plugins).map((pluginEntry) => {
       const [plugin, oldConfig = {}] = typeof pluginEntry === 'string' ? [pluginEntry] : pluginEntry;
+      if (plugin === '@semantic-release/npm') {
+        return typeof pluginEntry === 'string' ? npmPublishPlugin : [npmPublishPlugin, oldConfig];
+      }
       const managedOptions = managedPluginOptions[plugin];
       if (!managedOptions) return pluginEntry;
 
