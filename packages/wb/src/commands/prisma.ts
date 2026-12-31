@@ -37,6 +37,10 @@ import { buildShellCommand } from '../utils/shell.js';
 import { prepareForRunningCommand } from './commandUtils.js';
 import { standardWbEnvModes } from './genDockerEnv.js';
 
+const forwardingSubcommandEpilogue = "Unknown options and arguments after '--' are forwarded to the detected ORM.";
+const migrationForwardingSubcommandEpilogue =
+  "Unknown options and arguments after '--' are forwarded only to an ORM migration step (never to cf) and are rejected when migrations run through cf alone.";
+
 const nonForwardingSubcommand = {
   doubleDash: 'positional',
   unknownOptions: 'error',
@@ -126,6 +130,7 @@ const createLitestreamConfigCommand = defineCommand({
 const deployCommand = defineCommand({
   name: 'deploy',
   description: 'Apply migration to DB without initializing it',
+  epilogue: migrationForwardingSubcommandEpilogue,
   options: sharedOptions,
   async run(argv, context) {
     const allProjects = await findDatabaseProjects(argv, true);
@@ -156,6 +161,7 @@ const deployForceCommand = defineCommand({
 const generateCommand = defineCommand({
   name: 'generate',
   description: 'Generate ORM client code',
+  epilogue: forwardingSubcommandEpilogue,
   options: sharedOptions,
   async run(argv, context) {
     const allProjects = await findDatabaseOrmProjects(argv);
@@ -201,6 +207,7 @@ const migrateOptions = {
 const migrateCommand = defineCommand({
   name: 'migrate',
   description: 'Apply migration to DB with initializing it',
+  epilogue: migrationForwardingSubcommandEpilogue,
   options: { ...sharedOptions, ...migrateOptions },
   async run(argv, context) {
     const allProjects = await findDatabaseProjects(argv, true);
@@ -230,6 +237,7 @@ function isProductionEnvironment(project: Project): boolean {
 const migrateDevCommand = defineCommand({
   name: 'migrate-dev',
   description: 'Create a migration file',
+  epilogue: forwardingSubcommandEpilogue,
   options: sharedOptions,
   async run(argv, context) {
     const allProjects = await findDatabaseOrmProjects(argv);
@@ -243,6 +251,7 @@ const migrateDevCommand = defineCommand({
 const resetCommand = defineCommand({
   name: 'reset',
   description: 'Reset DB',
+  epilogue: migrationForwardingSubcommandEpilogue,
   options: sharedOptions,
   async run(argv, context) {
     const allProjects = await findDatabaseProjects(argv, true);
@@ -341,6 +350,7 @@ const studioOptions = {
 const studioCommand = defineCommand({
   name: 'studio',
   description: 'Open database studio',
+  epilogue: forwardingSubcommandEpilogue,
   options: { ...sharedOptions, ...studioOptions },
   positionals: {
     // A database URL can contain an authentication token.
@@ -373,7 +383,7 @@ export const prismaCommand = defineCommand({
   aliases: ['db'],
   description: 'Run database commands for Prisma, Drizzle, or Cloudflare D1',
   epilogue:
-    "Any other command and its options go to the detected ORM as they are. Use '--' to stop wb option parsing and forward the remaining arguments to Prisma. Drizzle projects use drizzle-kit, and deploy/migrate/reset apply cf-native D1 migrations with cf. Example: wb prisma migrate-dev -- --name init",
+    "Any other command and its options go to the detected ORM as they are. Use '--' to stop wb option parsing and forward the remaining arguments to Prisma. Unknown options and '--' forwarding apply to passthrough commands and deploy, generate, migrate, migrate-dev, reset, and studio (the other subcommands reject them); for deploy/migrate/reset, forwarded arguments go only to an ORM migration step (never to cf) and are rejected when migrations run through cf alone. Drizzle projects use drizzle-kit, and deploy/migrate/reset apply cf-native D1 migrations with cf. Example: wb prisma migrate-dev -- --name init",
   doubleDash: 'separate',
   unknownOptions: 'separate',
   options: sharedOptions,

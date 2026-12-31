@@ -8,7 +8,8 @@ export const scriptOptions = {
     type: 'boolean',
   },
   dockerOptions: {
-    description: 'Arguments for "docker run"',
+    description:
+      'Arguments for "docker run"; each value is one argv token, not shell-split (repeat to append, greedy until next option or --; use = for values starting with -, e.g. --docker-options=--cpus --docker-options=2)',
     type: 'string',
     multiple: 'greedy',
     // It can hold `--env NAME=value`.
