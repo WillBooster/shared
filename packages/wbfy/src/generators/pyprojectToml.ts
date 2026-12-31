@@ -40,12 +40,12 @@ async function disableUvBuild(filePath: string): Promise<void> {
   if (!uv && !fs.existsSync(path.join(path.dirname(filePath), 'uv.lock'))) return;
   if (uv?.['no-build'] === false) {
     console.warn(
-      `${filePath} sets \`no-build = false\`, so uv can run the build code of any package it installs. Remove the line and re-run wbfy with --force, and list the packages that need a build in \`no-binary-package\`.`
+      `${filePath} sets \`no-build = false\`, so uv can run the build code of any package it installs. Set it to \`true\` and list the packages that need a build in \`no-binary-package\`.`
     );
   }
   if (uv?.['no-build'] !== undefined) return;
 
   const document = parseDocument(content);
   document.setIn(['tool', 'uv', 'no-build'], true);
-  await fsUtil.generateFile(filePath, document.toString());
+  await fsUtil.writeFileConfined(filePath, document.toString());
 }
