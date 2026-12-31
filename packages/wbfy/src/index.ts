@@ -104,7 +104,8 @@ const applyReleaseAgeGateCommand = defineCommand({
 
 const generateUserAgentConfigsCommand = defineCommand({
   name: 'generate-user-agent-configs',
-  description: "Sync this user's AI agent instruction files, status line scripts, settings, and ~/.zshenv",
+  description:
+    "Overwrite this user's agent instruction files and status line scripts, merge settings, and update ~/.zshenv",
   epilogue:
     "Overwrites ~/.codex/AGENTS.md, ~/.claude/CLAUDE.md, ~/.gemini/GEMINI.md, and status line scripts with the organization's fixed content, merges the organization's settings into ~/.codex/config.toml (or $CODEX_HOME/config.toml when set), ~/.claude/settings.json, ~/.gemini/antigravity-cli/settings.json, ~/.gemini/config/skills.json, and ~/.gemini/settings.json, and appends a line to ~/.zshenv that makes non-interactive zsh pass unmatched globs through.",
   run: async () => {
