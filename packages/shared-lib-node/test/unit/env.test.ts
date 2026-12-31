@@ -97,7 +97,7 @@ describe('readAndApplyEnvironmentVariables()', () => {
 
   it.if(isFnoxAvailable())('should throw when the selected fnox profile is not declared', () => {
     // The user's global fnox configuration may declare the profile.
-    process.env.FNOX_CONFIG_DIR = 'test/fixtures/app-fnox';
+    process.env.FNOX_CONFIG_DIR = path.resolve('test/fixtures/app-fnox');
     process.env.WB_ALLOW_MISSING_SECRETS = '1';
     expect(() => readAndApplyEnvironmentVariables({ cascadeEnv: 'staging' }, 'test/fixtures/app-fnox')).toThrow(
       "Profile 'staging' not found"
