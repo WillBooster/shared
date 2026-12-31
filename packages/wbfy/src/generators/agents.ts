@@ -218,14 +218,9 @@ function generateStackInstructions(rootConfig: PackageConfig, packageManager: st
     : fs.existsSync(path.resolve(rootConfig.dirPath, '.railway', 'railway.ts'))
       ? "\n- `.railway/railway.ts` holds the Railway project ID, the service per environment, the service configuration, and the variables Railway supplies (e.g. a linked database's `DATABASE_URL`, which the deployed fnox profile must not export); every other secret and application-read value stays in `fnox.toml`. `wb deploy` applies it and deploys, and `wb deploy --dry-run` only checks the plan."
       : '\n- Railway project information is in the deploy workflows under `.github/workflows`.';
-  // Mirrors the runner policy in workflowRunnerPolicy.ts, which exempts only cheerlings' Windows build.
-  const runnerException =
-    rootConfig.repository?.toLowerCase() === 'github:willbooster/cheerlings'
-      ? ' The sole approved exception is the Windows desktop build.'
-      : '';
   const runnerInstruction =
     rootConfig.isWillBoosterRepo && rootConfig.isRepoVisibilityKnown && !rootConfig.isPublicRepo
-      ? `\n- This repository uses self-hosted CI runners. Keep OS/size constraints in an explicit self-hosted label array; fix missing runner capabilities instead of switching to GitHub-hosted runners.${runnerException}`
+      ? '\n- This repository uses self-hosted CI runners. Keep OS/size constraints in an explicit self-hosted label array; fix missing runner capabilities instead of switching to GitHub-hosted runners.'
       : '';
   return `${miseInstruction}${isolatedInstallInstruction}${fnoxInstruction}${railwayInstruction}${runnerInstruction}`;
 }
