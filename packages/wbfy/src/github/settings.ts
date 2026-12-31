@@ -26,6 +26,8 @@ export async function setupGitHubSettings(config: PackageConfig): Promise<void> 
     const updatedRepository = await updateRepositorySettings(octokit, owner, repo);
 
     if (config.isPublicRepo) await enableSecretProtection(octokit, owner, repo, updatedRepository);
+    // GitHub refuses the settings update of an archived repository, which must stay as it is.
+    if (updatedRepository !== undefined) await enableDependabotAlerts(octokit, owner, repo);
 
     try {
       await withRetry(() => disableDiscussions(octokit, owner, repo), {
@@ -107,9 +109,7 @@ async function enableSecretProtection(
           },
         }),
       {
-        // GitHub answers 422 when a policy or the repository's state forbids the change.
-        shouldRetry: (error) =>
-          !isGitHubPermissionOrVisibilityError(error) && (error as { status?: number }).status !== 422,
+        shouldRetry: (error) => !isGitHubRefusal(error),
       }
     );
     if (!isSecretProtectionEnabled(response.data)) {
@@ -118,6 +118,41 @@ async function enableSecretProtection(
   } catch (error) {
     console.warn(warningPrefix, error instanceof Error ? error.message : error);
   }
+}
+
+/** Free for private repositories too. `automated-security-fixes` stays as it is because Renovate makes the fixes. */
+async function enableDependabotAlerts(octokit: Octokit, owner: string, repo: string): Promise<void> {
+  const requestAlerts = (method: 'GET' | 'PUT'): Promise<unknown> =>
+    withRetry(
+      () =>
+        octokit.request(`${method} /repos/{owner}/{repo}/vulnerability-alerts`, {
+          owner,
+          repo,
+          headers: {
+            'X-GitHub-Api-Version': '2022-11-28',
+          },
+        }),
+      { shouldRetry: (error) => !isGitHubRefusal(error) }
+    );
+  try {
+    try {
+      await requestAlerts('GET');
+    } catch (error) {
+      // GitHub answers 404 when the alerts are disabled.
+      if ((error as { status?: number }).status !== 404) throw error;
+      await requestAlerts('PUT');
+    }
+  } catch (error) {
+    console.warn(
+      `Failed to enable Dependabot alerts of ${owner}/${repo}:`,
+      error instanceof Error ? error.message : error
+    );
+  }
+}
+
+/** GitHub answers 422 when a policy or the repository's state forbids the change. */
+function isGitHubRefusal(error: unknown): boolean {
+  return isGitHubPermissionOrVisibilityError(error) || (error as { status?: number }).status === 422;
 }
 
 async function disableDiscussions(octokit: Octokit, owner: string, repo: string): Promise<void> {

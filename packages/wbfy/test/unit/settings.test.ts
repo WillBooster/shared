@@ -13,6 +13,12 @@ const disabledBoth = {
   secret_scanning_push_protection: { status: 'disabled' },
 };
 
+const alreadyEnabledAlerts: { getStatus: number; isArchived: boolean; putStatus: number } = {
+  getStatus: 204,
+  isArchived: false,
+  putStatus: 204,
+};
+
 let previousToken: string | undefined;
 
 beforeEach(() => {
@@ -78,18 +84,46 @@ test('sends nothing about secret scanning when GitHub reports that the repositor
   expect(warnings).toHaveLength(1);
 });
 
+test.each([
+  ['disabled in a private repository', { isPublicRepo: false }, 404, 204, false, ['GET', 'PUT'], 0],
+  ['already enabled', { isPublicRepo: false }, 204, 204, false, ['GET'], 0],
+  ['refused by a policy', { isPublicRepo: false }, 404, 422, false, ['GET', 'PUT'], 1],
+  ['asked for an archived repository', { isPublicRepo: false }, 404, 204, true, [], 1],
+] as const)(
+  'handles Dependabot alerts that are %s',
+  async (_, overrides, getStatus, putStatus, isArchived, methods, warningCount) => {
+    const { alertMethods, warnings } = await run(overrides, undefined, disabledBoth, true, {
+      getStatus,
+      isArchived,
+      putStatus,
+    });
+
+    expect(alertMethods).toEqual([...methods]);
+    expect(warnings).toHaveLength(warningCount);
+  }
+);
+
 async function run(
   overrides: Partial<PackageConfig>,
   respondToSecurityPatch?: () => Response,
   currentSecurity: object = disabledBoth,
-  isPrivateNow = false
-): Promise<{ patches: Record<string, unknown>[]; warnings: string[] }> {
+  isPrivateNow = false,
+  alerts = alreadyEnabledAlerts
+): Promise<{ alertMethods: string[]; patches: Record<string, unknown>[]; warnings: string[] }> {
+  const alertMethods: string[] = [];
   const patches: Record<string, unknown>[] = [];
   const warnings: string[] = [];
-  const fetchMock = spyOn(globalThis, 'fetch').mockImplementation((async (_url: string, init: RequestInit) => {
+  const fetchMock = spyOn(globalThis, 'fetch').mockImplementation((async (url: string, init: RequestInit) => {
+    if (url.endsWith('/vulnerability-alerts')) {
+      alertMethods.push(init.method ?? '');
+      const status = init.method === 'GET' ? alerts.getStatus : alerts.putStatus;
+      return status === 204 ? new Response(undefined, { status }) : Response.json({ message: 'Refused' }, { status });
+    }
     if (init.method !== 'PATCH') return Response.json({ data: { repository: { id: 'id' } } });
     const body = JSON.parse(init.body as string) as Record<string, unknown>;
     patches.push(body);
+    if (alerts.isArchived)
+      return Response.json({ message: 'Repository was archived so is read-only.' }, { status: 403 });
     return 'security_and_analysis' in body && respondToSecurityPatch
       ? respondToSecurityPatch()
       : Response.json({ private: isPrivateNow, security_and_analysis: currentSecurity });
@@ -103,5 +137,5 @@ async function run(
     fetchMock.mockRestore();
     warnMock.mockRestore();
   }
-  return { patches, warnings };
+  return { alertMethods, patches, warnings };
 }
