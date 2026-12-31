@@ -1,9 +1,18 @@
 import type { Octokit } from '@octokit/core';
 import { withRetry } from '@willbooster/shared-lib/src';
+import { z } from 'zod';
 
 import { logger } from '../logger.js';
 import type { PackageConfig } from '../packageConfig.js';
 import { getOctokit, hasGitHubToken, isGitHubPermissionOrVisibilityError } from '../utils/githubUtil.js';
+
+const enabledSchema = z.object({ status: z.literal('enabled') });
+const secretProtectionEnabledSchema = z.object({
+  security_and_analysis: z.object({
+    secret_scanning: enabledSchema,
+    secret_scanning_push_protection: enabledSchema,
+  }),
+});
 
 export async function setupGitHubSettings(config: PackageConfig): Promise<void> {
   await logger.bestEffortFunction('setupGitHubSettings', async () => {
@@ -13,38 +22,7 @@ export async function setupGitHubSettings(config: PackageConfig): Promise<void> 
     if (!hasGitHubToken()) return;
 
     const octokit = getOctokit();
-
-    try {
-      // Repository settings need administration permission, unlike file generation.
-      await withRetry(
-        () =>
-          octokit.request('PATCH /repos/{owner}/{repo}', {
-            owner,
-            repo,
-            allow_auto_merge: true,
-            allow_merge_commit: false,
-            allow_squash_merge: true,
-            allow_rebase_merge: false,
-            allow_update_branch: true,
-            delete_branch_on_merge: true,
-            has_wiki: false,
-            has_projects: false,
-            squash_merge_commit_title: 'PR_TITLE',
-            squash_merge_commit_message: 'BLANK',
-            headers: {
-              'X-GitHub-Api-Version': '2022-11-28',
-            },
-          }),
-        {
-          shouldRetry: (error) => !isGitHubPermissionOrVisibilityError(error),
-        }
-      );
-    } catch (error) {
-      if (!isGitHubPermissionOrVisibilityError(error)) throw error;
-
-      // Local wbfy runs often have push permission without admin permission.
-      console.warn('Skip setupGitHubSettings due to:', (error as Error | undefined)?.stack ?? error);
-    }
+    const updatedRepository = await updateRepositorySettings(octokit, owner, repo);
 
     try {
       await withRetry(() => disableDiscussions(octokit, owner, repo), {
@@ -54,7 +32,83 @@ export async function setupGitHubSettings(config: PackageConfig): Promise<void> 
       if (!isGitHubSettingsError(error)) throw error;
       console.warn('Skip disabling GitHub Discussions due to:', (error as Error | undefined)?.stack ?? error);
     }
+
+    // GitHub charges for these features on private and internal repositories.
+    if (config.isPublicRepo && !isSecretProtectionEnabled(updatedRepository)) {
+      await enableSecretProtection(octokit, owner, repo);
+    }
   });
+}
+
+/** Returns the repository as GitHub reports it after the update, or undefined when GitHub refused it. */
+async function updateRepositorySettings(octokit: Octokit, owner: string, repo: string): Promise<unknown> {
+  try {
+    // Repository settings need administration permission, unlike file generation.
+    const response = await withRetry(
+      () =>
+        octokit.request('PATCH /repos/{owner}/{repo}', {
+          owner,
+          repo,
+          allow_auto_merge: true,
+          allow_merge_commit: false,
+          allow_squash_merge: true,
+          allow_rebase_merge: false,
+          allow_update_branch: true,
+          delete_branch_on_merge: true,
+          has_wiki: false,
+          has_projects: false,
+          squash_merge_commit_title: 'PR_TITLE',
+          squash_merge_commit_message: 'BLANK',
+          headers: {
+            'X-GitHub-Api-Version': '2022-11-28',
+          },
+        }),
+      {
+        shouldRetry: (error) => !isGitHubPermissionOrVisibilityError(error),
+      }
+    );
+    return response.data;
+  } catch (error) {
+    if (!isGitHubPermissionOrVisibilityError(error)) throw error;
+
+    // Local wbfy runs often have push permission without admin permission.
+    console.warn('Skip setupGitHubSettings due to:', (error as Error | undefined)?.stack ?? error);
+    return undefined;
+  }
+}
+
+function isSecretProtectionEnabled(repository: unknown): boolean {
+  return secretProtectionEnabledSchema.safeParse(repository).success;
+}
+
+async function enableSecretProtection(octokit: Octokit, owner: string, repo: string): Promise<void> {
+  const warningPrefix = `Failed to enable secret scanning and push protection of ${owner}/${repo}:`;
+  try {
+    const response = await withRetry(
+      () =>
+        octokit.request('PATCH /repos/{owner}/{repo}', {
+          owner,
+          repo,
+          security_and_analysis: {
+            secret_scanning: { status: 'enabled' },
+            secret_scanning_push_protection: { status: 'enabled' },
+          },
+          headers: {
+            'X-GitHub-Api-Version': '2022-11-28',
+          },
+        }),
+      {
+        // GitHub answers 422 when a policy or the repository's state forbids the change.
+        shouldRetry: (error) =>
+          !isGitHubPermissionOrVisibilityError(error) && (error as { status?: number }).status !== 422,
+      }
+    );
+    if (!isSecretProtectionEnabled(response.data)) {
+      console.warn(warningPrefix, 'GitHub accepted the request but does not report both as enabled.');
+    }
+  } catch (error) {
+    console.warn(warningPrefix, error instanceof Error ? error.message : error);
+  }
 }
 
 async function disableDiscussions(octokit: Octokit, owner: string, repo: string): Promise<void> {
