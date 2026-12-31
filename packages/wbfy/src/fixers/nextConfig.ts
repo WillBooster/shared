@@ -74,7 +74,7 @@ function planCompilerPlacement(
   // vinext ignores `reactCompiler`; fixers/viteConfig.ts enables the compiler in vite.config.ts instead.
   if (config.depending.vinext) return { edits: removalEdits, propertyTexts: [], removedProperty: topLevelCompiler };
 
-  // Next.js 15 reads the setting only from `experimental`, later versions only from the top level.
+  // Next.js 15 reads the setting only from `experimental`; later versions moved it to the top level.
   if (getBlitzNextMajor(config) === 15) {
     const experimental = getBlitzExperimentalProperty(objectLiteral, source);
     const compilerText = topLevelCompiler?.getText(source) ?? reactCompilerProperty.text;
@@ -103,7 +103,10 @@ function findExperimentalCompiler(
   const experimental = findProperty(objectLiteral, 'experimental', source);
   if (!experimental || !ast.isPropertyAssignment(experimental)) return undefined;
   const value = unwrapExpression(experimental.initializer);
-  return ast.isObjectLiteralExpression(value) ? findProperty(value, reactCompilerProperty.name, source) : undefined;
+  if (!ast.isObjectLiteralExpression(value)) return undefined;
+  // A spread can override the setting, so its effective value is unknown.
+  if ([objectLiteral, value].some((object) => object.properties.some(ast.isSpreadAssignment))) return undefined;
+  return findProperty(value, reactCompilerProperty.name, source);
 }
 
 function getBlitzExperimentalProperty(
