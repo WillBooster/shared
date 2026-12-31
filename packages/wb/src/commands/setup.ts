@@ -6,15 +6,16 @@ import { defineCommand } from '@willbooster/args';
 
 import { findDescendantProjects } from '../project.js';
 import { runWithSpawn, runWithSpawnInParallel } from '../scripts/run.js';
-import { type SharedArgs, sharedOptions } from '../sharedOptions.js';
+import { type SharedArgs, sharedOptionsWithoutEnv } from '../sharedOptions.js';
 import { colorize } from '../utils/colorize.js';
 import { shellEscapeArgument } from '../utils/shell.js';
 import { prepareForRunningCommand } from './commandUtils.js';
 
 export const setupCommand = defineCommand({
   name: 'setup',
-  description: 'Setup development environment. Environment variables are not loaded.',
-  options: sharedOptions,
+  description: 'Setup development environment',
+  epilogue: 'Environment variables are not loaded.',
+  options: sharedOptionsWithoutEnv,
   async run(argv) {
     await setup(argv);
   },

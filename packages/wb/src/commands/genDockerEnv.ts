@@ -22,8 +22,9 @@ export const standardWbEnvModes = new Set(['development', 'test', 'staging', 'pr
 
 export const genDockerEnvCommand = defineCommand({
   name: 'gen-docker-env',
-  description:
-    'Generate a .docker.env file to bake into a Docker image, containing only the non-secret (plaintext default) values of fnox.toml for the selected WB_ENV. Secrets are never written; inject them at runtime from the deployment platform. The file is shell-sourceable dotenv (for a build-time `set -a && . ./.docker.env` and dotenv parsers), not for `docker --env-file`, which keeps quotes literally; runtime entrypoints must apply baked values only to keys the platform did not already set.',
+  description: 'Generate a .docker.env file with plaintext fnox.toml defaults for a Docker image',
+  epilogue:
+    'Contains only the non-secret (plaintext default) values of fnox.toml for the selected WB_ENV. Secrets are never written; inject them at runtime from the deployment platform. The file is shell-sourceable dotenv (for a build-time `set -a && . ./.docker.env` and dotenv parsers), not for `docker --env-file`, which keeps quotes literally; runtime entrypoints must apply baked values only to keys the platform did not already set.',
   options: sharedOptions,
   positionals: {
     path: {

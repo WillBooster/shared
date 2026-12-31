@@ -7,7 +7,7 @@ import { parseDocument } from '@willbooster/jsonc';
 import { findDescendantProjects } from '../project.js';
 import type { Project } from '../project.js';
 import { runWithSpawnInParallel } from '../scripts/run.js';
-import { type SharedArgs, sharedOptions } from '../sharedOptions.js';
+import { type SharedArgs, sharedOptionsWithoutEnv } from '../sharedOptions.js';
 import { isCI } from '../utils/ci.js';
 import { colorize } from '../utils/colorize.js';
 import { buildLintCommand, buildWorkspaceIgnorePatterns } from './lint.js';
@@ -18,8 +18,10 @@ export type TypeCheckCommandArgv = SharedArgs;
 
 export const typeCheckCommand = defineCommand({
   name: 'typecheck',
-  description: 'Run type checking. Environment variables are not loaded.',
-  options: sharedOptions,
+  aliases: ['tc'],
+  description: 'Run type checking',
+  epilogue: 'Environment variables are not loaded.',
+  options: sharedOptionsWithoutEnv,
   async run(argv) {
     process.exit(await typeCheck(argv));
   },
@@ -126,8 +128,3 @@ function compilesItself(project: Project): boolean {
   // TypeScript with a `typecheck` script; a package not yet wbfy-managed may declare `typescript` instead.
   return !!project.packageJson.scripts?.typecheck || project.hasOwnDependency('typescript');
 }
-
-export const tcCommand = defineCommand({
-  ...typeCheckCommand,
-  name: 'tc',
-});

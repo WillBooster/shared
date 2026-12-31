@@ -12,6 +12,6 @@ export default {
   plugins: [
     ...config.plugins,
     fileURLToPath(new URL('unscopedRelease.mjs', import.meta.url)),
-    ['@semantic-release/npm', { pkgRoot: unscopedPackageDir }],
+    ['@willbooster/wb', { pkgRoot: unscopedPackageDir }],
   ],
 };

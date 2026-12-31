@@ -21,8 +21,9 @@ const options = {
 
 export const startCommand = defineCommand({
   name: 'start',
-  description:
-    "Start app. Use '--' to stop wb option parsing and forward the remaining arguments to the underlying app command. Example: wb start -- --host 0.0.0.0",
+  description: 'Start app',
+  epilogue:
+    "Use '--' to stop wb option parsing and forward the remaining arguments to the underlying app command. Example: wb start -- --host 0.0.0.0",
   options: { ...sharedOptions, ...options },
   positionals: {
     args: {
@@ -31,7 +32,8 @@ export const startCommand = defineCommand({
       secret: true,
       named: true,
       alias: 'a',
-      description: 'Arguments for the underlying app command',
+      description:
+        'Arguments for the underlying app command (for flags starting with -, omit -a/--args and pass them after --)',
     },
   },
   async run(args) {

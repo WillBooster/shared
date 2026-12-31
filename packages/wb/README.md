@@ -25,110 +25,45 @@ Commands:
   verify                  Verify project code
   buildIfNeeded           Build code if changes are detected
   check-env               Verify that every fnox-declared environment variable
-                          and secret resolves for the current WB_ENV. Prefix
-                          scripts that write to remote environments with this
-                          command to fail fast on missing secrets.
+                          and secret resolves for the current WB_ENV
   code-gauge              Print code-gauge errors and warnings without failing
   concurrently            Run commands concurrently
-  deploy                  Deploy to the WB_ENV environment. A Cloudflare Workers
-                          app (cloudflare.config.ts): validate secrets, build
-                          for the mode <WB_ENV>, apply remote D1 migrations,
-                          then deploy the build and its secrets atomically;
-                          --build-only stops after the build. A Railway service
-                          (.railway/railway.ts): check the IaC plan, sync fnox
-                          variables, apply the plan, then railway up and wait
-                          until the created deployment succeeds; --dry-run only
-                          checks the plan of every environment.
+  deploy                  Deploy a Cloudflare Workers app or Railway service to
+                          the WB_ENV environment
   dotenv                  Load environment variables from fnox and run a
                           command.
   gc                      Remove stale temporary files, worktrees, and build
-                          artifacts: under the ghq root locally, or stale job
-                          workspaces on a CI runner.
+                          artifacts
   gen-code                Generate code for the current project
-  gen-dev-vars            Generate a .dev.vars file for a locally served Worker:
-                          the secrets cloudflare.config.ts declares with
-                          bindings.secret(), with their values from fnox or the
-                          environment.
-  gen-docker-env          Generate a .docker.env file to bake into a Docker
-                          image, containing only the non-secret (plaintext
-                          default) values of fnox.toml for the selected WB_ENV.
-                          Secrets are never written; inject them at runtime from
-                          the deployment platform. The file is shell-sourceable
-                          dotenv (for a build-time `set -a && . ./.docker.env`
-                          and dotenv parsers), not for `docker --env-file`,
-                          which keeps quotes literally; runtime entrypoints must
-                          apply baked values only to keys the platform did not
-                          already set.
+  gen-dev-vars            Generate a .dev.vars file for a locally served
+                          Cloudflare Worker
+  gen-docker-env          Generate a .docker.env file with plaintext fnox.toml
+                          defaults for a Docker image
   kill-port               Kill the processes listening on the given TCP ports
   kill-port-if-non-ci     Kill the process on the PORT environment variable (or
                           the auto-selection preferred port) if non-CI.
   lint                    Lint code
-  maintenance             Start or stop a lightweight maintenance page server.
-                          Example: wb maintenance start
+  maintenance             Start or stop a lightweight maintenance page server
   open-cli                Open a URL or file in its default application
   optimizeForDockerBuild  Optimize configuration when building a Docker image
-  prisma, db              Run database commands. Any other command and its
-                          options go to the detected ORM as they are. Use '--'
-                          to stop wb option parsing and forward the remaining
-                          arguments to Prisma. Drizzle projects use drizzle-kit,
-                          and deploy/migrate/reset apply cf-native D1 migrations
-                          with cf. Example: wb prisma migrate-dev -- --name init
-  railway-env             Sync the environment variables declared for the
-                          current WB_ENV (resolved from fnox) to the Railway
-                          service, keeping fnox the single source of truth.
-                          Railway-managed keys (RAILWAY_*, NIXPACKS_*, CI) are
-                          never pushed.
-  release                 Run semantic-release (or multi-semantic-release) so
-                          that repositories using Bun isolated installs can
-                          publish to npm: reinstall with the hoisted linker (npm
-                          cannot walk Bun's isolated node_modules layout),
-                          rewrite `workspace:` ranges npm cannot parse, run the
-                          release, then restore the modified files. Extra
-                          arguments (e.g. `--debug`, after `--`) are forwarded
-                          to the release command. Before running
-                          semantic-release (not multi-semantic-release), fail
-                          unless `npm whoami` authenticates against each
-                          registry other than npmjs.org that the npm publish
-                          plugin publishes to, or when those registries cannot
-                          be determined. When semantic-release fails after
-                          pushing the version tag and the run can establish that
-                          nothing was published, delete the tag and its note and
-                          print how to release the version again; otherwise keep
-                          the tag and print the manual recovery. With the
-                          @willbooster/wb/release-plugin semantic-release
-                          plugin, first complete a release that a failed run
-                          left pending.
+  prisma, db              Run database commands for Prisma, Drizzle, or
+                          Cloudflare D1
+  railway-env             Sync fnox environment variables for the current WB_ENV
+                          to the Railway service
+  release                 Run semantic-release (or multi-semantic-release) for
+                          Bun isolated installs
   retry                   Retry the given command until it succeeds
   run                     Load environment variables and run a script with the
                           project runtime.
-  setup                   Setup development environment. Environment variables
-                          are not loaded.
-  setup-private-packages  Materialize private dependencies for Docker builds:
-                          copy git dependencies, reuse installed
-                          @willbooster-private/* registry packages whose
-                          exact-version or semver-range specifier the installed
-                          copy satisfies, and download the rest (auth via .npmrc
-                          / ~/.npmrc locally, or VERDACCIO_TOKEN on CI; dist-tag
-                          specifiers such as `latest` always download). The
-                          Dockerfile must COPY the generated directories (e.g.
-                          `COPY @willbooster/ @willbooster/` and `COPY
-                          @willbooster-private/ @willbooster-private/`) so the
-                          in-image install resolves the rewritten file: paths.
+  setup                   Setup development environment
+  setup-private-packages  Materialize private dependencies for Docker builds
   slidev-check            Check selected Slidev decks, or all *.slidev.md decks
                           when no files are given
-  start                   Start app. Use '--' to stop wb option parsing and
-                          forward the remaining arguments to the underlying app
-                          command. Example: wb start -- --host 0.0.0.0
-  test                    Test project. If you pass no arguments, it will run
-                          all tests. Use '--' to stop wb option parsing and
-                          forward the remaining flags to Playwright. Example: wb
-                          test --grep 'uploaded image asset'
+  start                   Start app
+  test                    Test project
   test-on-ci              Test project on CI.
   tree-kill               Kill the given process and all descendants
-  typecheck               Run type checking. Environment variables are not
-                          loaded.
-  tc                      Run type checking. Environment variables are not
-                          loaded.
+  typecheck, tc           Run type checking
   wait-on                 Wait for an HTTP(S) URL or TCP port
 
 Options:

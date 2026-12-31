@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { type Context, defineCommand } from '@willbooster/args';
+import { type Context, defineCommand, UsageError } from '@willbooster/args';
 import { resolveCascade } from '@willbooster/shared-lib-node/src';
 import type { EnvReaderOptions } from '@willbooster/shared-lib-node/src';
 import { getErrorMessage } from '@willbooster/shared-lib/src';
@@ -37,9 +37,26 @@ import { buildShellCommand } from '../utils/shell.js';
 import { prepareForRunningCommand } from './commandUtils.js';
 import { standardWbEnvModes } from './genDockerEnv.js';
 
+const forwardingSubcommandEpilogue = "Unknown options and arguments after '--' are forwarded to the detected ORM.";
+const migrationForwardingSubcommandEpilogue =
+  "Unknown options and arguments after '--' are forwarded only to an ORM migration step (never to cf) and are rejected when migrations run through cf alone.";
+
+const nonForwardingSubcommand = {
+  doubleDash: 'positional',
+  unknownOptions: 'error',
+  check(_args: unknown, { unknown }: Context) {
+    if (unknown.length > 0) {
+      throw new UsageError(
+        'Unknown options cannot be passed to this subcommand (place subcommand options after the subcommand name).'
+      );
+    }
+  },
+} as const;
+
 const cleanUpLitestreamCommand = defineCommand({
   name: 'cleanup-litestream',
   description: 'Clean up temporal Litestream files',
+  ...nonForwardingSubcommand,
   options: sharedOptions,
   async run(argv) {
     const allProjects = await findDatabaseOrmProjects(argv);
@@ -65,6 +82,7 @@ const createLitestreamConfigOptions = {
 const createLitestreamConfigCommand = defineCommand({
   name: 'create-litestream-config',
   description: 'Create Litestream configuration file',
+  ...nonForwardingSubcommand,
   options: { ...sharedOptions, ...createLitestreamConfigOptions },
   async run(argv) {
     const allProjects = await findDatabaseOrmProjects(argv);
@@ -112,6 +130,7 @@ const createLitestreamConfigCommand = defineCommand({
 const deployCommand = defineCommand({
   name: 'deploy',
   description: 'Apply migration to DB without initializing it',
+  epilogue: migrationForwardingSubcommandEpilogue,
   options: sharedOptions,
   async run(argv, context) {
     const allProjects = await findDatabaseProjects(argv, true);
@@ -129,6 +148,7 @@ const deployCommand = defineCommand({
 const deployForceCommand = defineCommand({
   name: 'deploy-force',
   description: "Force to apply migration to DB utilizing Litestream's backup without initializing it",
+  ...nonForwardingSubcommand,
   options: sharedOptions,
   async run(argv) {
     const allProjects = await findDatabaseOrmProjects(argv);
@@ -141,6 +161,7 @@ const deployForceCommand = defineCommand({
 const generateCommand = defineCommand({
   name: 'generate',
   description: 'Generate ORM client code',
+  epilogue: forwardingSubcommandEpilogue,
   options: sharedOptions,
   async run(argv, context) {
     const allProjects = await findDatabaseOrmProjects(argv);
@@ -166,6 +187,7 @@ const litestreamConfigOptions = {
 const listBackupsCommand = defineCommand({
   name: 'list-backups',
   description: 'List Litestream backups',
+  ...nonForwardingSubcommand,
   options: { ...sharedOptions, ...litestreamConfigOptions },
   async run(argv) {
     const allProjects = await findDatabaseOrmProjects(argv);
@@ -185,6 +207,7 @@ const migrateOptions = {
 const migrateCommand = defineCommand({
   name: 'migrate',
   description: 'Apply migration to DB with initializing it',
+  epilogue: migrationForwardingSubcommandEpilogue,
   options: { ...sharedOptions, ...migrateOptions },
   async run(argv, context) {
     const allProjects = await findDatabaseProjects(argv, true);
@@ -214,6 +237,7 @@ function isProductionEnvironment(project: Project): boolean {
 const migrateDevCommand = defineCommand({
   name: 'migrate-dev',
   description: 'Create a migration file',
+  epilogue: forwardingSubcommandEpilogue,
   options: sharedOptions,
   async run(argv, context) {
     const allProjects = await findDatabaseOrmProjects(argv);
@@ -227,6 +251,7 @@ const migrateDevCommand = defineCommand({
 const resetCommand = defineCommand({
   name: 'reset',
   description: 'Reset DB',
+  epilogue: migrationForwardingSubcommandEpilogue,
   options: sharedOptions,
   async run(argv, context) {
     const allProjects = await findDatabaseProjects(argv, true);
@@ -266,6 +291,7 @@ const restoreOptions = {
 const restoreCommand = defineCommand({
   name: 'restore',
   description: 'Restore DB from a Litestream backup or Turso',
+  ...nonForwardingSubcommand,
   options: { ...sharedOptions, ...restoreOptions },
   async run(argv) {
     const allProjects = await findDatabaseOrmProjects(argv);
@@ -300,6 +326,7 @@ const seedOptions = {
 const seedCommand = defineCommand({
   name: 'seed',
   description: 'Populate DB with seed data',
+  ...nonForwardingSubcommand,
   options: { ...sharedOptions, ...seedOptions },
   async run(argv) {
     const allProjects = await findDatabaseOrmProjects(argv);
@@ -323,6 +350,7 @@ const studioOptions = {
 const studioCommand = defineCommand({
   name: 'studio',
   description: 'Open database studio',
+  epilogue: forwardingSubcommandEpilogue,
   options: { ...sharedOptions, ...studioOptions },
   positionals: {
     // A database URL can contain an authentication token.
@@ -353,8 +381,9 @@ const studioCommand = defineCommand({
 export const prismaCommand = defineCommand({
   name: 'prisma',
   aliases: ['db'],
-  description:
-    "Run database commands. Any other command and its options go to the detected ORM as they are. Use '--' to stop wb option parsing and forward the remaining arguments to Prisma. Drizzle projects use drizzle-kit, and deploy/migrate/reset apply cf-native D1 migrations with cf. Example: wb prisma migrate-dev -- --name init",
+  description: 'Run database commands for Prisma, Drizzle, or Cloudflare D1',
+  epilogue:
+    "Any other command and its options go to the detected ORM as they are. Use '--' to stop wb option parsing and forward the remaining arguments to Prisma. Unknown options and '--' forwarding apply to passthrough commands and deploy, generate, migrate, migrate-dev, reset, and studio (the other subcommands reject them); for deploy/migrate/reset, forwarded arguments go only to an ORM migration step (never to cf) and are rejected when migrations run through cf alone. Drizzle projects use drizzle-kit, and deploy/migrate/reset apply cf-native D1 migrations with cf. Example: wb prisma migrate-dev -- --name init",
   doubleDash: 'separate',
   unknownOptions: 'separate',
   options: sharedOptions,

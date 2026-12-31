@@ -16,6 +16,14 @@ export const sharedOptions = {
   },
 } as const satisfies Options;
 
+export const sharedOptionsWithoutEnv = {
+  ...sharedOptions,
+  cascadeEnv: { ...envOptions.cascadeEnv, hidden: true },
+  cascadeNodeEnv: { ...envOptions.cascadeNodeEnv, hidden: true },
+  autoCascadeEnv: { ...envOptions.autoCascadeEnv, hidden: true },
+  quietEnv: { ...envOptions.quietEnv, hidden: true },
+} as const satisfies Options;
+
 export type SharedArgs = Args<typeof sharedOptions>;
 
 export function buildEnvReaderOptionArgs(argv: EnvReaderOptions): string[] {

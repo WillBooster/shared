@@ -69,7 +69,8 @@ const maintenanceHtml = `<!doctype html>
 
 export const maintenanceCommand = defineCommand({
   name: 'maintenance',
-  description: 'Start or stop a lightweight maintenance page server. Example: wb maintenance start',
+  description: 'Start or stop a lightweight maintenance page server',
+  epilogue: 'Example: wb maintenance start',
   options: { ...sharedOptions, ...options },
   positionals: {
     action: { choices: ['start', 'stop'], description: 'Maintenance server action', required: true, type: 'string' },

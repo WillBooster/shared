@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { defineCommand, runCli } from '@willbooster/args';
+import { defineCommand, runCli, UsageError } from '@willbooster/args';
 import { normalizeBunLockfile } from '@willbooster/shared-lib-node/src';
 import { ignoreError, ignoreErrorAsync } from '@willbooster/shared-lib/src';
 import { lt } from 'semver';
@@ -86,6 +86,11 @@ const callerRustEnvironment = Object.fromEntries(
   ['RUSTUP_TOOLCHAIN', 'RUSTUP_HOME', 'CARGO_HOME'].map((key) => [key, process.env[key]])
 );
 
+const rootOnlyHiddenOptions = {
+  force: { type: 'boolean', alias: 'f', hidden: true },
+  skipDeps: { type: 'boolean', alias: 'd', hidden: true },
+} as const;
+
 /**
  * Applies only the global release-age gate, without touching any repository. The names of the subcommands are spelled
  * out in full rather than shortened (e.g. `gate`) because the first word can also be a project path: a short name would
@@ -95,6 +100,7 @@ const applyReleaseAgeGateCommand = defineCommand({
   name: 'apply-release-age-gate',
   description:
     "Apply only the organization's minimum-release-age policy to this machine's global package-manager configs",
+  options: rootOnlyHiddenOptions,
   // Deliberately without the Bun check in willboosterifyPaths(): the gate must be appliable on a
   // machine whose Bun is outdated, which is exactly a machine that still needs gating.
   run: async () => {
@@ -105,7 +111,10 @@ const applyReleaseAgeGateCommand = defineCommand({
 const generateUserAgentConfigsCommand = defineCommand({
   name: 'generate-user-agent-configs',
   description:
-    "Overwrite this user's agent instruction files (~/.codex/AGENTS.md, ~/.claude/CLAUDE.md, ~/.gemini/GEMINI.md) and status line scripts with the organization's fixed content and merge the organization's settings into ~/.codex/config.toml (or $CODEX_HOME/config.toml when set), ~/.claude/settings.json, ~/.gemini/antigravity-cli/settings.json, ~/.gemini/config/skills.json, and ~/.gemini/settings.json, and append a line to ~/.zshenv that makes non-interactive zsh pass unmatched globs through",
+    "Overwrite this user's agent instruction files and status line scripts, merge settings, and update ~/.zshenv",
+  epilogue:
+    "Overwrites ~/.codex/AGENTS.md, ~/.claude/CLAUDE.md, ~/.gemini/GEMINI.md, and status line scripts with the organization's fixed content, merges the organization's settings into ~/.codex/config.toml (or $CODEX_HOME/config.toml when set), ~/.claude/settings.json, ~/.gemini/antigravity-cli/settings.json, ~/.gemini/config/skills.json, and ~/.gemini/settings.json, and appends a line to ~/.zshenv that makes non-interactive zsh pass unmatched globs through.",
+  options: rootOnlyHiddenOptions,
   run: async () => {
     if (!(await generateUserAgentConfigs())) process.exitCode = 1;
   },
@@ -114,6 +123,7 @@ const generateUserAgentConfigsCommand = defineCommand({
 const cargoUpdateCommand = defineCommand({
   name: 'cargo-update-approved',
   description: 'Update an approved crates.io dependency to an exact version before the minimum publish age',
+  options: rootOnlyHiddenOptions,
   positionals: {
     crate: { type: 'string', required: true, description: 'Approved crates.io crate name' },
     release: {
@@ -127,8 +137,10 @@ const cargoUpdateCommand = defineCommand({
 
 const updateReleaseAgeExcludesCommand = defineCommand({
   name: 'update-release-age-excludes',
-  description:
-    "Refresh only the release-age excludes in the current repository's bunfig.toml, adding the given packages that are in-house, and print the classification as JSON",
+  description: "Refresh only the release-age excludes in the current repository's bunfig.toml",
+  epilogue:
+    'Leaves other bunfig.toml settings unchanged; adds the given packages that are in-house and prints the classification as JSON.',
+  options: rootOnlyHiddenOptions,
   positionals: {
     packages: {
       type: 'string',
@@ -146,14 +158,15 @@ const wbfyCommand = defineCommand({
   detachedBooleans: true,
   options: {
     force: {
-      description: 'Apply wbfy even when the repository already records this wbfy version',
+      description:
+        'Apply wbfy even when the repository already records this wbfy version (root command only; rejected by subcommands)',
       type: 'boolean',
       default: false,
       alias: 'f',
     },
     skipDeps: {
       description:
-        'Skip adding managed dependencies and the linker probe (the final `bun install` refreshing the lockfile still runs)',
+        'Skip adding managed dependencies and the linker probe (the final `bun install` refreshing the lockfile still runs; root command only, rejected by subcommands)',
       type: 'boolean',
       default: false,
       alias: 'd',
@@ -174,7 +187,10 @@ const wbfyCommand = defineCommand({
     cargoUpdateCommand,
     updateReleaseAgeExcludesCommand,
   ],
-  before({ verbose }) {
+  before({ verbose, force, skipDeps }, { path }) {
+    if (path.length > 0 && (force !== undefined || skipDeps !== undefined)) {
+      throw new UsageError('Options --force and --skip-deps are not supported by subcommands.');
+    }
     options.isVerbose = verbose;
   },
   async run({ paths, skipDeps, force }) {
