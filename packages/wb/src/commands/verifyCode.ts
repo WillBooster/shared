@@ -58,7 +58,7 @@ export const verifyCodeCommand = defineCommand({
   name: 'verify',
   description: 'Verify project code',
   epilogue:
-    "Test targets and --grep require --full. Any args separated after '--' are rejected (not forwarded); pass test paths and --grep directly, or use wb test to forward flags to Playwright.",
+    "Test targets and --grep require --full. Any args separated after '--' are rejected (not forwarded); pass test paths and --grep directly, or use wb test to forward flags to the E2E runner.",
   doubleDash: 'separate',
   options: { ...sharedOptions, ...options },
   positionals: testPositionals,

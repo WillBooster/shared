@@ -94,7 +94,7 @@ export const testCommand = defineCommand({
   name: 'test',
   description: 'Test project',
   epilogue:
-    "If you pass no arguments, it will run all tests. Use '--' to stop wb option parsing and forward the remaining flags to Playwright only (args after '--' select E2E tests, skipping unit tests unless unit targets or a target-less --grep are also passed). Example: wb test --grep 'uploaded image asset'",
+    "If you pass no arguments, it will run all tests. Use '--' to stop wb option parsing and forward the remaining arguments to the E2E runner (Playwright when configured; otherwise the unit-test runner for test/e2e/, which accepts only test paths and name filters, so other flags skip E2E on plain apps, drop forwarded args on HTTP servers, or error with --grep). Args after '--' select E2E tests, skipping unit tests unless unit targets or a target-less --grep are also passed. Example: wb test --grep 'uploaded image asset'",
   doubleDash: 'separate',
   options: { ...sharedOptions, ...testOptions },
   positionals: testPositionals,
