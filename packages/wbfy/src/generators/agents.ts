@@ -75,6 +75,9 @@ export async function buildAgentsMd(rootConfig: PackageConfig, allConfigs: Packa
   const coAuthorInstruction = rootConfig.isWillBoosterRepo
     ? ` End the commit message with a blank line followed by \`${getWillBoosterCoAuthorTrailer('AGENT_NAME')}\`, replacing \`AGENT_NAME\` with your agent name (e.g., \`Claude Code\`), the only AI attribution to add.`
     : '';
+  const pushProtectionInstruction = rootConfig.isPublicRepo
+    ? "\n- When GitHub push protection blocks a push, never bypass the block: rewrite the unpushed commits that contain the detected secret, even a fake one, until none does (the one exception to not amending), and report a real secret's type and location, never its value, to the user only, so that a person can revoke it."
+    : '';
   const languageInstruction =
     getDefaultProseLanguage(rootConfig) === 'Japanese'
       ? `\n- Unless instructed otherwise, write issues, PR bodies, review comments, and documentation for people (README, \`docs/\`) in Japanese, and every other artifact (including commit messages, PR titles, identifiers, code comments, JSDoc, and agent instructions) in English, ${LANGUAGE_BOUND_TEXT_EXCEPTION}.`
@@ -99,7 +102,7 @@ export async function buildAgentsMd(rootConfig: PackageConfig, allConfigs: Packa
 - After making changes, run locally only \`${packageManager} run verify\` (type checking and linting; up to 10 minutes) and the relevant tests (e.g., \`${packageManager} wb test test/unit/example.test.ts --grep 'case name'\`${workspaceOption}); leave the full suite (\`${packageManager} run verify-full\`; up to 1 hour) to the PR's CI, or run it locally if PR CI does not. Fix errors your change caused, including CI failures, until they pass; report a failure that also occurs on the base branch or comes from infrastructure, with its evidence, instead of working around it.
   - Wait for a command to finish without restarting it, by completion notification or the longest permitted wait; no output does not mean it has stopped. If its output is not enough, read the log file it names before rerunning. If the environment kills long-running commands, run them detached with a saved log and exit status.
   - \`verify\` prints \`code-gauge\` violations without failing; follow the handling instructions printed after them.
-- Once verified, commit and push to the current branch, and create a PR via \`gh\` if none exists for the branch, unless the user asked only for an investigation, an experiment, or a local change. Use Conventional Commits and create new commits instead of amending.${coAuthorInstruction}
+- Once verified, commit and push to the current branch, and create a PR via \`gh\` if none exists for the branch, unless the user asked only for an investigation, an experiment, or a local change. Use Conventional Commits and create new commits instead of amending.${coAuthorInstruction}${pushProtectionInstruction}
 ${GENERATED_TEMPLATE_PULL_REQUEST_BODY_RULES}
 ${GENERATED_TEMPLATE_ISSUE_RULES}
 - In explanatory text (commit messages, PR bodies, documentation, code comments, etc.) other than the PR body's Requirements section, the front matter of \`README.md\`, and files that record history by design (e.g., a changelog), describe only the current implementation: name only identifiers, features, and concepts you confirm exist in the final diff or the current codebase, and mention a past state only where needed to understand the current design or when explicitly asked. Delete or rewrite such text that no longer matches, even in files you are not otherwise changing.
