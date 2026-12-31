@@ -228,18 +228,24 @@ function updateScripts(config: PackageConfig, jsonObj: WritablePackageJson): voi
 const nextCommandPattern =
   /^(?:\w+=\S* )*(?:(?:bun )?wb dotenv -- |bunx? (?:--bun |run )?)?(?:\S*\/\.bin\/)?next (?:build|dev)(?= |$)/u;
 
-/**
- * Edits only the commands that are certainly Next.js ones, and warns about every other possible Next.js command without
- * a webpack option, so that no shell syntax has to be guessed.
- */
+/** Edits only the commands that are certainly Next.js ones, and asks to check every other text that may start Next.js. */
 function selectWebpack(scripts: PackageJson.Scripts, nextMajor: number): void {
   for (const [name, script = ''] of Object.entries(scripts)) {
-    const segments = splitScriptSegments(script) ?? [];
-    const newSegments = segments.map((segment) => selectWebpackInCommand(segment, nextMajor));
-    if (newSegments.some((segment, index) => segment !== segments[index])) scripts[name] = newSegments.join(' && ');
-    if (nextMajor >= 16 && /\bnext['"]?\s+(?:build|dev)\b(?!\s+--(?:custom-)?webpack\b)/u.test(scripts[name] ?? '')) {
+    const uneditedTexts: string[] = [];
+    const segments = splitScriptSegments(script);
+    if (segments) {
+      const newSegments = segments.map((segment) => {
+        const newSegment = selectWebpackInCommand(segment, nextMajor);
+        if (newSegment === undefined) uneditedTexts.push(segment);
+        return newSegment ?? segment;
+      });
+      if (newSegments.some((segment, index) => segment !== segments[index])) scripts[name] = newSegments.join(' && ');
+    } else {
+      uneditedTexts.push(script);
+    }
+    if (nextMajor >= 16 && uneditedTexts.some((text) => /\bnext\b.*\b(?:build|dev)\b/su.test(text))) {
       console.warn(
-        `Check that each Next.js command in the "${name}" script (${JSON.stringify(script)}) has --webpack right after build or dev, in place of any --turbo or --turbopack: Blitz needs webpack, and wbfy could not select it.`
+        `wbfy could not edit all of the "${name}" script (${JSON.stringify(script)}). If it starts Next.js, check that the command selects webpack (--webpack instead of --turbo, --turbopack or no option), which Blitz needs.`
       );
     }
   }
@@ -248,11 +254,12 @@ function selectWebpack(scripts: PackageJson.Scripts, nextMajor: number): void {
 /**
  * Blitz's RPC transform is a webpack loader. Next.js 16 uses Turbopack unless `--webpack` is given, while Next.js 15
  * uses webpack by default and rejects `--webpack` as an unknown option. Both reject a second bundler option.
+ * Returns `undefined` for a command that is not certainly a Next.js one.
  */
-function selectWebpackInCommand(command: string, nextMajor: number): string {
+function selectWebpackInCommand(command: string, nextMajor: number): string | undefined {
   const normalizedCommand = command.replaceAll(/\s+/gu, ' ');
   const nextCommand = nextCommandPattern.exec(normalizedCommand)?.[0];
-  if (!nextCommand) return command;
+  if (!nextCommand) return undefined;
 
   const options = normalizedCommand.slice(nextCommand.length).split(' ').filter(Boolean);
   if (options.includes('--custom-webpack')) return command;
