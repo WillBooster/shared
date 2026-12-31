@@ -100,7 +100,7 @@ function readAndApplyEnvironmentVariables(cwd) {
   // forced profile (see applyIsolatedInstancePort in src/utils/cloudflare.ts).
   const keptKeys = new Set(process.env.WB_ISOLATED_INSTANCE_PORT ? ['PORT', 'NEXT_PUBLIC_BASE_URL'] : []);
   for (const [key, value] of Object.entries(envVars)) {
-    if (!(key in process.env)) {
+    if (!isExported(key)) {
       process.env[key] = value;
       continue;
     }
@@ -170,7 +170,7 @@ function readFnoxEnvironmentVariables(cwd, cascade, modeFileOverridesProcessEnv)
   const envVars = {};
   for (const [key, value] of Object.entries(secrets)) {
     if (typeof value !== 'string') continue;
-    if (key in process.env && !(modeFileOverridesProcessEnv && cascade && overridesProcessEnv(key, value))) continue;
+    if (isExported(key) && !(modeFileOverridesProcessEnv && cascade && overridesProcessEnv(key, value))) continue;
     envVars[key] = value;
   }
   return envVars;
@@ -231,6 +231,11 @@ function runFnoxExport(cwd, cascade, options) {
   const secrets = parsed?.secrets;
   if (!secrets || typeof secrets !== 'object' || Array.isArray(secrets)) return;
   return secrets;
+}
+
+// Mirrors isExported in @willbooster/shared-lib-node for this startup fast path.
+function isExported(name) {
+  return Object.keys(process.env).includes(name);
 }
 
 // Mirrors src/utils/ci.ts for this startup fast path.

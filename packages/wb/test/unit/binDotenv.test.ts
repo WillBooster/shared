@@ -201,6 +201,34 @@ describe.each(['node', 'bun'])('%s: bin/index.js dotenv fast path', (runtime) =>
     expect(result.status).toBe(0);
   });
 
+  it.if(isFnoxAvailable)('loads TZ from fnox unless the environment sets it', async () => {
+    await fs.mkdir(path.join(projectDirPath, '.git'), { recursive: true });
+    await fs.writeFile(path.join(projectDirPath, 'package.json'), '{}');
+    await fs.writeFile(
+      path.join(projectDirPath, 'fnox.toml'),
+      '[secrets]\nTZ = { default = "Asia/Tokyo" }\n\n[profiles.development]\n'
+    );
+    await fs.writeFile(path.join(projectDirPath, 'probe.js'), "console.log('TZ:' + process.env.TZ);\n");
+
+    for (const args of [
+      ['dotenv', '--', 'node', 'probe.js'],
+      // An option before the command leaves the startup fast path.
+      ['dotenv', '--verbose', '--', 'node', 'probe.js'],
+      ['run', 'probe.js'],
+    ]) {
+      for (const [env, expected] of [
+        [{}, 'Asia/Tokyo'],
+        [{ TZ: 'America/New_York' }, 'America/New_York'],
+      ] as const) {
+        const result = await spawnAsync(runtimePath, [binIndexPath, ...args], {
+          cwd: projectDirPath,
+          env: { PATH: process.env.PATH, HOME: process.env.HOME, WB_GC_CHECKED: '1', ...env },
+        });
+        expect(result.stdout, result.stderr).toContain(`TZ:${expected}\n`);
+      }
+    }
+  });
+
   it.if(isFnoxAvailable)('exits without running the command when the selected profile is not declared', async () => {
     await fs.mkdir(path.join(projectDirPath, '.git'), { recursive: true });
     await fs.writeFile(path.join(projectDirPath, 'package.json'), '{}');
