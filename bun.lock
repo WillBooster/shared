@@ -133,7 +133,6 @@
       },
       "dependencies": {
         "code-gauge": "15.0.2",
-        "debug": "4.4.3",
       },
       "devDependencies": {
         "@slidev/parser": "53.5.1",
