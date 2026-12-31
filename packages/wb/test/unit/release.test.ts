@@ -37,6 +37,7 @@ publicHoistPattern = ["tsx"]
 describe('buildCredentialFreeEnv', () => {
   it('empties credential variables and keeps the rest', () => {
     const env = {
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'identity',
       GH_TOKEN: 'gh',
       GITHUB_TOKEN: 'github',
       NPM_TOKEN: 'npm',
@@ -47,6 +48,7 @@ describe('buildCredentialFreeEnv', () => {
     const scrubbedEnv = buildCredentialFreeEnv(env);
     // Emptied (not deleted) so `${VERDACCIO_TOKEN}` references in .npmrc expand to ''.
     expect(scrubbedEnv).toEqual({
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN: '',
       GH_TOKEN: '',
       GITHUB_TOKEN: '',
       NPM_TOKEN: '',

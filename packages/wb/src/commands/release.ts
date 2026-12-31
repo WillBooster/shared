@@ -477,6 +477,9 @@ const credentialEnvVarNames = [
   'GH_PACKAGES_TOKEN',
   'GH_PKG_READ_TOKEN',
   'FNOX_AGE_KEY',
+  // With these, a script could request the identity token that npm accepts for publishing.
+  'ACTIONS_ID_TOKEN_REQUEST_TOKEN',
+  'ACTIONS_ID_TOKEN_REQUEST_URL',
 ];
 
 /**

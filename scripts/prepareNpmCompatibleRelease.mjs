@@ -34,7 +34,17 @@ if (hoistedBunfig !== bunfig) {
       fs.rmSync(path.join('packages', entry.name, 'node_modules'), { force: true, recursive: true });
     }
   }
-  execSync('bun install', { stdio: 'inherit' });
+  // Install scripts must not read the credentials of the release. The first install of the job has filled the cache, and
+  // empty values keep the references in .npmrc valid.
+  const noCredentials = {
+    ACTIONS_ID_TOKEN_REQUEST_TOKEN: '',
+    ACTIONS_ID_TOKEN_REQUEST_URL: '',
+    GITHUB_TOKEN: '',
+    NPM_TOKEN: '',
+    TAKUMI_GUARD_TOKEN: '',
+    VERDACCIO_TOKEN: '',
+  };
+  execSync('bun install', { env: { ...process.env, ...noCredentials }, stdio: 'inherit' });
 }
 
 const packageJsonPaths = [
