@@ -122,9 +122,11 @@ async function run(
     if (init.method !== 'PATCH') return Response.json({ data: { repository: { id: 'id' } } });
     const body = JSON.parse(init.body as string) as Record<string, unknown>;
     patches.push(body);
+    if (alerts.isArchived)
+      return Response.json({ message: 'Repository was archived so is read-only.' }, { status: 403 });
     return 'security_and_analysis' in body && respondToSecurityPatch
       ? respondToSecurityPatch()
-      : Response.json({ archived: alerts.isArchived, private: isPrivateNow, security_and_analysis: currentSecurity });
+      : Response.json({ private: isPrivateNow, security_and_analysis: currentSecurity });
   }) as unknown as typeof fetch);
   const warnMock = spyOn(console, 'warn').mockImplementation((...args: unknown[]) => {
     warnings.push(args.join(' '));
