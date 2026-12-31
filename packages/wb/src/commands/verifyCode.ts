@@ -7,7 +7,7 @@ import { findDescendantProjects, findRootAndSelfProjects, findSelfProject } from
 import { sharedOptions } from '../sharedOptions.js';
 import { normalizeBunLockfile } from '../utils/bunLockfile.js';
 import { colorize } from '../utils/colorize.js';
-import { PackageCommandError, printCommand, runPackageCommand } from '../utils/packageCommand.js';
+import { PackageCommandError, printCommand, reportCommandError, runPackageCommand } from '../utils/packageCommand.js';
 import { buildShellCommand } from '../utils/shell.js';
 import { startVerificationOutput } from '../utils/verificationOutput.js';
 import { buildWordingCheckCommand, checkWording, findChangedMarkdownFiles } from '../utils/wordingCheck.js';
@@ -92,8 +92,7 @@ export const verifyCodeCommand = defineCommand({
       printVerifySummary(steps, Boolean(argv.dryRun));
       printCodeGaugeReport(progress);
     } catch (error) {
-      if (!(error instanceof PackageCommandError)) console.error(error);
-      exitCode = error instanceof PackageCommandError ? error.exitCode : 1;
+      exitCode = reportCommandError(error);
       process.exitCode = exitCode;
     } finally {
       await reporter?.finish(exitCode);
