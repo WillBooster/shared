@@ -7,7 +7,6 @@ import readline from 'node:readline';
 import { pathToFileURL } from 'node:url';
 
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
-import type { EnvReaderOptions } from '@willbooster/shared-lib-node/src';
 import { z } from 'zod';
 
 import type { Project } from '../project.js';
@@ -100,7 +99,7 @@ interface RailwayContext {
  * plan, sync fnox values, apply the re-checked plan when it has changes or claims ownership (re-planning
  * and re-checking when Railway rejects the plan as stale) and wait up to 60 seconds for a deployment of the
  * service it triggers (an apply that changes only other services or ownership metadata may trigger none),
- * then `railway up --json`, printing its build logs live, and judge the deploy by the status line it ends
+ * then set WB_VERSION and run `railway up --json`, printing its build logs live, and judge the deploy by the status line it ends
  * with. With `--dry-run`, only check the plan of every environment in `railwayTarget.services`, never
  * changing Railway.
  */
@@ -135,9 +134,13 @@ export async function deployRailway(argv: CheckEnvArgv & { dryRun?: boolean }, p
   // etag, which invalidates the first plan file.
   const firstPlan = await planAndCheck(context, envName);
   if (firstPlan.rejection) exitWithError(firstPlan.rejection);
-  await syncVariables(context, argv, envName, serviceName);
   const targetArgs = [`--project=${context.projectId}`, `--environment=${envName}`, `--service=${serviceName}`];
+  await pushVariables(context, envName, targetArgs, resolveRailwayVariables(argv, project));
   await applyRecheckedPlan(context, envName, serviceName, targetArgs);
+  // Not before the apply, which deploys the previous image: it would report the version of the code still to come.
+  if (project.env.WB_VERSION) {
+    await pushVariables(context, envName, targetArgs, [['WB_VERSION', project.env.WB_VERSION]]);
+  }
   const deadline = Date.now() + timeoutSeconds * 1000;
   const up = await runRailwayUp(context, envName, targetArgs, deadline);
   if (up.status === 'success' && up.exitCode === 0) {
@@ -524,22 +527,17 @@ function createPlanPath(envName: string): string {
   return path.join(planDirPath, `${envName}-${planCount}.json`);
 }
 
-async function syncVariables(
+async function pushVariables(
   context: RailwayContext,
-  argv: EnvReaderOptions,
   envName: string,
-  serviceName: string
+  targetArgs: string[],
+  variables: [string, string][]
 ): Promise<void> {
-  const variables = new Map(resolveRailwayVariables(argv, context.project));
-  if (context.project.env.WB_VERSION) variables.set('WB_VERSION', context.project.env.WB_VERSION);
-  if (variables.size === 0) return;
-  await pushRailwayVariables(
-    context.binaryPath,
-    [`--project=${context.projectId}`, `--environment=${envName}`, `--service=${serviceName}`],
-    [...variables],
-    envName,
-    { cwd: context.project.dirPath, env: await buildRailwayEnv(context, envName) }
-  );
+  if (variables.length === 0) return;
+  await pushRailwayVariables(context.binaryPath, targetArgs, variables, envName, {
+    cwd: context.project.dirPath,
+    env: await buildRailwayEnv(context, envName),
+  });
 }
 
 async function runRailway(context: RailwayContext, args: string[], envName: string): Promise<string> {
