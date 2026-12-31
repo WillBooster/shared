@@ -208,8 +208,13 @@ describe('wb deploy for .railway/railway.ts', () => {
     ]);
     const setValues = variables?.args.filter((_, index) => variables.args[index - 1] === '--set');
     expect(variables?.args).toEqual(expect.arrayContaining(['--service=app', '--environment=production']));
-    expect(setValues?.toSorted()).toEqual(['APP_URL=http://localhost', 'PRODUCTION_ONLY=value', 'WB_ENV=production']);
-    // The deployment that the apply triggers runs the previous code, which must keep reporting its own version.
+    expect(setValues?.toSorted()).toEqual([
+      'APP_URL=http://localhost',
+      'PRODUCTION_ONLY=value',
+      'WB_ENV=production',
+      // The deployment that the apply triggers runs the previous code.
+      'WB_VERSION=unknown',
+    ]);
     expect(version?.args.slice(-2)).toEqual(['--set', 'WB_VERSION=v1.2.3']);
     // The first plan is invalidated by the variable sync, so only the re-checked plan may be applied.
     expect(readPlanPath(secondPlan)).not.toBe(readPlanPath(firstPlan));

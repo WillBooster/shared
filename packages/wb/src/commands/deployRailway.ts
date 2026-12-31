@@ -139,9 +139,10 @@ export async function deployRailway(argv: CheckEnvArgv & { dryRun?: boolean }, p
   if (firstPlan.rejection) exitWithError(firstPlan.rejection);
   const targetArgs = [`--project=${context.projectId}`, `--environment=${envName}`, `--service=${serviceName}`];
   const variables = resolveRailwayVariables(argv, project).filter(([key]) => key !== 'WB_VERSION');
-  await pushVariables(context, envName, targetArgs, variables);
+  // The apply deploys the previous image, which would report the version of the code still to come, or one that an
+  // interrupted deploy left.
+  await pushVariables(context, envName, targetArgs, [...variables, ['WB_VERSION', UNKNOWN_VERSION]]);
   await applyRecheckedPlan(context, envName, serviceName, targetArgs);
-  // Not before the apply, which deploys the previous image: it would report the version of the code still to come.
   await pushVariables(context, envName, targetArgs, [['WB_VERSION', project.env.WB_VERSION || UNKNOWN_VERSION]]);
   const deadline = Date.now() + timeoutSeconds * 1000;
   const up = await runRailwayUp(context, envName, targetArgs, deadline);
