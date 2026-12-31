@@ -37,7 +37,7 @@ const defaultManagedFileName = 'renovate.jsonc';
 const forkManagedFileName = 'renovate.json';
 const forkDescription =
   'Where the Renovate app is installed for all repositories, it skips a fork unless a file with exactly this name (not renovate.jsonc) enables forkProcessing';
-const blitzNextRuleDescriptionPrefix = 'Keep Blitz apps on Next.js ';
+const blitzNextRuleDescriptionPattern = /^Keep Blitz apps on Next\.js \d+$/u;
 
 // wbfy supports one canonical Renovate location per repository. Non-canonical configs are fixed in the target
 // repository instead of being parsed, merged, or deleted here.
@@ -159,7 +159,7 @@ function buildSettings(
     blitzManifestPathsByNextMajor.set(major, [...(blitzManifestPathsByNextMajor.get(major) ?? []), manifestPath]);
   }
   const managedRules = [...blitzManifestPathsByNextMajor].map(([major, matchFileNames]): PackageRule => ({
-    description: `${blitzNextRuleDescriptionPrefix}${major}`,
+    description: `Keep Blitz apps on Next.js ${major}`,
     matchPackageNames: ['next'],
     matchFileNames,
     allowedVersions: `${major}.x`,
@@ -198,7 +198,7 @@ function isSelector(key: string): boolean {
 }
 
 function isManagedRule(rule: PackageRule): boolean {
-  return !!rule.description?.startsWith(blitzNextRuleDescriptionPrefix);
+  return blitzNextRuleDescriptionPattern.test(rule.description ?? '');
 }
 
 function haveSameElements(left: string[], right: string[]): boolean {
