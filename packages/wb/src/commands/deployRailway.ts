@@ -149,9 +149,8 @@ export async function deployRailway(argv: CheckEnvArgv & { dryRun?: boolean }, p
     return;
   }
   if (up.status) {
-    // The previous image stays live, and the next deployment may start it again with this variable.
-    await pushVariables(context, envName, targetArgs, [['WB_VERSION', 'unknown']]);
-    exitWithError(`railway up reported the Railway deployment as ${up.status} (${up.exitDescription}).`);
+    const message = `railway up reported the Railway deployment as ${up.status} (${up.exitDescription}).`;
+    return await exitWithFailedDeployment(context, envName, targetArgs, message);
   }
   console.warn(
     colorize(
@@ -359,8 +358,9 @@ async function waitForDeployment(
       }
       if (status && (SUCCEEDED_STATUSES.has(status) || FAILED_STATUSES.has(status))) {
         await printBuildLogs(context, envName, targetArgs, deploymentId);
-        if (FAILED_STATUSES.has(status)) exitWithError(`Railway deployment ${deploymentId} ended with ${status}.`);
-        return deploymentId;
+        if (SUCCEEDED_STATUSES.has(status)) return deploymentId;
+        const message = `Railway deployment ${deploymentId} ended with ${status}.`;
+        return await exitWithFailedDeployment(context, envName, targetArgs, message);
       }
     }
     const lastCheckStart = deadline - SHORT_CALL_TIMEOUT_MS;
@@ -380,6 +380,17 @@ async function waitForDeployment(
     }
     await sleep(Math.min(intervalMs, lastCheckStart - Date.now()));
   }
+}
+
+async function exitWithFailedDeployment(
+  context: RailwayContext,
+  envName: string,
+  targetArgs: string[],
+  message: string
+): Promise<never> {
+  // The previous image stays live, and the next deployment may start it again with this variable.
+  await pushVariables(context, envName, targetArgs, [['WB_VERSION', 'unknown']]);
+  exitWithError(message);
 }
 
 function identifyCreatedDeployment(deployments: z.infer<typeof deploymentListSchema>, upStartedAt: number): string {
