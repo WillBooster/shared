@@ -90,7 +90,6 @@ test('grants aries fnox access only to the selected repositories', () => {
   const selectedRepositories = [
     'WillBooster/agent-challenges',
     'WillBooster/agentic-workflows-dashboard',
-    'WillBooster/cheerlings',
     'WillBooster/prompt-study',
     'WillBooster/exercode',
     'WillBooster/judge',
