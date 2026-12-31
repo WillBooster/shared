@@ -95,6 +95,13 @@ describe('readAndApplyEnvironmentVariables()', () => {
     });
   });
 
+  it.if(isFnoxAvailable())('should throw when the selected fnox profile is not declared', () => {
+    process.env.WB_ALLOW_MISSING_SECRETS = '1';
+    expect(() => readAndApplyEnvironmentVariables({ cascadeEnv: 'staging' }, 'test/fixtures/app-fnox')).toThrow(
+      'The fnox profile "staging" does not exist'
+    );
+  });
+
   it.if(isFnoxAvailable())('should not overwrite existing process.env values with fnox base values', () => {
     process.env.PORT = '9999';
     const envVars = readAndApplyEnvironmentVariables({ autoCascadeEnv: true }, 'test/fixtures/app-fnox');
