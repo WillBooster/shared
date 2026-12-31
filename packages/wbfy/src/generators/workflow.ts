@@ -503,6 +503,10 @@ function normalizeJob(config: PackageConfig, job: Job, kind: KnownKind): void {
   }
   const requiredPermissions = calledReusableWorkflow ? reusableWorkflowPermissions[calledReusableWorkflow] : undefined;
   if (requiredPermissions) job.permissions = { ...requiredPermissions };
+  // The check of the changed workflow files reads them, which a private repository allows only with this permission.
+  if (calledReusableWorkflow === 'semantic-pr' && !config.isPublicRepo) {
+    job.permissions = { contents: 'read', ...job.permissions };
+  }
   if (secrets) {
     setCalleeSecrets(config, secrets, calledReusableWorkflow);
   }

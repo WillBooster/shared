@@ -66,6 +66,17 @@ test('generated callers scope permissions without changing preserved sibling job
   });
 });
 
+test('lets the semantic PR check of a private repository read its files', async () => {
+  await withTempWorkflowsRepo('wbfy-private-semantic-pr-', async (dirPath, workflowsPath) => {
+    await generateWorkflows(createConfig({ dirPath, isPublicRepo: false, isRoot: true }));
+
+    expect(readWorkflow(workflowsPath, 'semantic-pr.yml').jobs['semantic-pr']?.permissions).toEqual({
+      contents: 'read',
+      'pull-requests': 'read',
+    });
+  });
+});
+
 function readPermissions(workflowsPath: string, fileName: string): Record<string, string> | undefined {
   const workflow = readWorkflow(workflowsPath, fileName);
   expect(workflow.permissions).toBeUndefined();
