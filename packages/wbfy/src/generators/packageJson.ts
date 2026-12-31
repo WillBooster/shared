@@ -427,6 +427,7 @@ async function replaceNpmReleasePlugin(
     logger.failedSteps.add(`replace ${npmReleasePluginDependency} in ${config.dirPath}`);
     return;
   }
+  delete jsonObj.dependencies[npmReleasePluginDependency];
   delete jsonObj.devDependencies[npmReleasePluginDependency];
   jsonObj.overrides = { ...jsonObj.overrides, [npmReleasePluginDependency]: `npm:${wbDependency}@${wbVersion}` };
   removeEmptyDependencySections(jsonObj);

@@ -677,6 +677,7 @@ test('keeps the npm CLI out of the lockfile of a semantic-release repository', a
       packageJsonPath,
       JSON.stringify({
         name: 'released-lib',
+        dependencies: { '@semantic-release/npm': '14.0.1' },
         devDependencies: {
           '@semantic-release/npm': '14.0.1',
           '@willbooster/wb': '25.0.0',
@@ -694,13 +695,15 @@ test('keeps the npm CLI out of the lockfile of a semantic-release repository', a
 
     await generatePackageJson(config, config, false);
 
-    const { devDependencies, overrides } = JSON.parse(await fs.readFile(packageJsonPath, 'utf8')) as PackageJson;
+    const { dependencies, devDependencies, overrides } = JSON.parse(
+      await fs.readFile(packageJsonPath, 'utf8')
+    ) as PackageJson;
     expect(overrides).toEqual({
       '@semantic-release/npm': `npm:@willbooster/wb@${devDependencies?.['@willbooster/wb']}`,
       undici: '8.14.1',
     });
     // Its `wb` command would take the place of the repository's own.
-    expect(devDependencies).not.toHaveProperty(['@semantic-release/npm']);
+    expect({ ...dependencies, ...devDependencies }).not.toHaveProperty(['@semantic-release/npm']);
     await $`bun install`.cwd(dirPath).quiet();
     expect(await fs.readFile(path.join(dirPath, 'bun.lock'), 'utf8')).not.toContain('"npm@');
   } finally {
