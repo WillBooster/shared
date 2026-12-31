@@ -135,7 +135,8 @@ export async function deployRailway(argv: CheckEnvArgv & { dryRun?: boolean }, p
   const firstPlan = await planAndCheck(context, envName);
   if (firstPlan.rejection) exitWithError(firstPlan.rejection);
   const targetArgs = [`--project=${context.projectId}`, `--environment=${envName}`, `--service=${serviceName}`];
-  await pushVariables(context, envName, targetArgs, resolveRailwayVariables(argv, project));
+  const variables = resolveRailwayVariables(argv, project).filter(([key]) => key !== 'WB_VERSION');
+  await pushVariables(context, envName, targetArgs, variables);
   await applyRecheckedPlan(context, envName, serviceName, targetArgs);
   // Not before the apply, which deploys the previous image: it would report the version of the code still to come.
   if (project.env.WB_VERSION) {

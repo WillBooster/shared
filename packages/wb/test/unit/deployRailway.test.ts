@@ -169,6 +169,12 @@ describe('wb deploy for .railway/railway.ts', () => {
   });
 
   it('syncs fnox values, applies the re-checked plan, and deploys the mapped service', async () => {
+    const fnoxPath = path.join(projectDirPath, 'fnox.toml');
+    const fnoxToml = await fs.readFile(fnoxPath, 'utf8');
+    await fs.writeFile(
+      fnoxPath,
+      fnoxToml.replace('[secrets]\n', '[secrets]\nWB_VERSION = { default = "development" }\n')
+    );
     const result = await runWb(projectDirPath, ['deploy'], [safeUpdate, safeVariableSet], {
       WB_ENV: 'production',
       WB_VERSION: 'v1.2.3',
