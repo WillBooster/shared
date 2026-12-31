@@ -60,7 +60,7 @@
     "@willbooster/oxlint-config": "1.4.9",
     "@willbooster/toml": "1.1.2",
     "@willbooster/yaml": "1.0.2",
-    "build-ts": "21.0.51",
+    "build-ts": "22.0.1",
     "cf": "1.2.0",
     "fast-glob": "3.3.3",
     "globby": "17.0.0",
