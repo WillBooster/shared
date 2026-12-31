@@ -421,6 +421,8 @@ function normalizeReleaseWorkflow(config: PackageConfig, settings: Workflow): bo
   } else {
     return false;
   }
+  // The only way to release commits whose push does not, such as `chore(deps):`, where the default branch releases.
+  settings.on.workflow_dispatch ??= null;
   if (config.isPublicRepo) {
     settings.permissions ??= {};
     settings.permissions['id-token'] = 'write';
