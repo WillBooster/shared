@@ -95,7 +95,7 @@ export const testCommand = defineCommand({
   name: 'test',
   description: 'Test project',
   epilogue:
-    "If you pass no arguments, it will run all tests. Use '--' to stop wb option parsing and forward the remaining arguments to the E2E runner in test-running modes (--e2e generate and trace do not pass them to Playwright): Playwright when configured (plain projects need webServer in playwright.config, otherwise the E2E phase is a no-op and you should run Playwright directly for E2E); without a Playwright config, the unit-test runner runs test/e2e/ and accepts only test paths and name filters (other flags skip E2E on plain apps, drop forwarded args on HTTP servers, or error with --grep). Any args after '--' (including with generate/trace) select the E2E phase, skipping test/post and skipping default unit tests unless explicit unit targets are passed (or, in test-running modes, a target-less --grep; --grep is rejected with --e2e generate/trace). Example: wb test --grep 'uploaded image asset'",
+    "If you pass no arguments, it will run all tests. Pass test paths and --grep directly. Use '--' to stop wb option parsing only for extra Playwright flags when wb runs Playwright tests (plain projects need webServer in playwright.config; omit '--' args for --e2e generate/trace or projects without Playwright). Any args after '--' select the E2E phase, skip test/post, and can skip default unit tests, so pass unit test paths to keep them. Example: wb test --grep 'uploaded image asset'",
   doubleDash: 'separate',
   options: { ...sharedOptions, ...testOptions },
   positionals: testPositionals,
