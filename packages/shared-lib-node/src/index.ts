@@ -22,7 +22,6 @@ export {
   resolveCascade,
   resolveFallbackWbEnv,
   shouldSuppressEnvironmentOutput,
-  yargsOptionsBuilderForEnv,
 } from './env.js';
 export type { EnvReaderOptions } from './env.js';
 export { sha256Hex, timingSafeEqualString } from './crypto.js';

@@ -46,7 +46,6 @@
     "verify-full": "bun wb verify --full"
   },
   "dependencies": {
-    "@types/yargs": "17.0.35",
     "fast-glob": "3.3.3"
   },
   "devDependencies": {
