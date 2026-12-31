@@ -40,7 +40,8 @@ export const POST_TEST_SCRIPT_NAME = 'test/post';
 const testOptions = {
   ...testSelectionOptions,
   e2e: {
-    description: 'How to run E2E tests',
+    description:
+      'How to run E2E tests (headed, headed-dev, debug, generate, and trace apply only to Next.js/Vite packages and exit 0 without running E2E otherwise; use headless)',
     type: 'string',
     choices: [
       'headless',
