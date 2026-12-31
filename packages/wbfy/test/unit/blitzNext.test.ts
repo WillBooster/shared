@@ -98,7 +98,11 @@ test('pins a stable Next.js release of the major that a Blitz manifest declares 
         JSON.stringify({
           name: 'app',
           private: true,
-          scripts: { build: 'prisma generate && next build', start: 'wb dotenv -- next dev -p 3000' },
+          scripts: {
+            build: 'prisma generate && next build',
+            start: `wb dotenv -- next dev${major === 15 ? ' --webpack' : ' --turbopack'} -p 3000`,
+            clean: 'rm -rf .next build',
+          },
           ...manifest,
         })
       );
@@ -131,7 +135,8 @@ test('pins a stable Next.js release of the major that a Blitz manifest declares 
       const webpackFlag = manifest.dependencies.blitz && major === 16 ? ' --webpack' : '';
       const scripts = {
         build: `prisma generate && next build${webpackFlag}`,
-        start: `wb dotenv -- next dev${webpackFlag} -p 3000`,
+        start: `wb dotenv -- next dev${manifest.dependencies.blitz ? webpackFlag : ' --turbopack'} -p 3000`,
+        clean: 'rm -rf .next build',
       };
       expect(generated.scripts).toMatchObject(scripts);
       const firstRenovate = await fs.readFile(renovatePath, 'utf8');

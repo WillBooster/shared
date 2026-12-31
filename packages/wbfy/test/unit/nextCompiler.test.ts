@@ -17,7 +17,7 @@ test('moves the compiler setting of a Blitz app to the top level on Next.js 16 a
     );
     await fs.writeFile(
       filePath,
-      "export default { experimental: { optimizeCss: true, reactCompiler: { compilationMode: 'annotation' } } };\n"
+      "export default { reactCompiler: true, experimental: { optimizeCss: true, reactCompiler: { compilationMode: 'annotation' } } };\n"
     );
     const config = await getPackageConfig(dirPath, { isRoot: false });
     assert.ok(config);

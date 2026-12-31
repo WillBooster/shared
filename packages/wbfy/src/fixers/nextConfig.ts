@@ -87,9 +87,12 @@ function planCompilerPlacement(
   }
 
   const experimentalCompiler = findExperimentalCompiler(objectLiteral, source);
+  if (!experimentalCompiler) return { edits: [], propertyTexts: topLevelCompiler ? [] : [reactCompilerProperty.text] };
+  // Next.js 16 lets the experimental value override the top-level one, so it is the value to keep.
   return {
-    edits: experimentalCompiler ? [removePropertyEdit(source, experimentalCompiler)] : [],
-    propertyTexts: topLevelCompiler ? [] : [experimentalCompiler?.getText(source) ?? reactCompilerProperty.text],
+    edits: [...removalEdits, removePropertyEdit(source, experimentalCompiler)],
+    propertyTexts: [experimentalCompiler.getText(source)],
+    removedProperty: topLevelCompiler,
   };
 }
 
@@ -98,11 +101,9 @@ function findExperimentalCompiler(
   source: ast.SourceFile
 ): ast.ObjectLiteralElementLike | undefined {
   const experimental = findProperty(objectLiteral, 'experimental', source);
-  return experimental &&
-    ast.isPropertyAssignment(experimental) &&
-    ast.isObjectLiteralExpression(experimental.initializer)
-    ? findProperty(experimental.initializer, reactCompilerProperty.name, source)
-    : undefined;
+  if (!experimental || !ast.isPropertyAssignment(experimental)) return undefined;
+  const value = unwrapExpression(experimental.initializer);
+  return ast.isObjectLiteralExpression(value) ? findProperty(value, reactCompilerProperty.name, source) : undefined;
 }
 
 function getBlitzExperimentalProperty(

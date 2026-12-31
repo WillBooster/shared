@@ -221,13 +221,21 @@ function isNextFamily(config: PackageConfig): boolean {
 
 function updateScripts(config: PackageConfig, jsonObj: WritablePackageJson): void {
   jsonObj.scripts = { ...jsonObj.scripts, ...generateScripts(config, jsonObj.scripts) };
-  if ((getBlitzNextMajor(config) ?? 0) >= 16) selectWebpack(jsonObj.scripts);
+  const blitzNextMajor = getBlitzNextMajor(config);
+  if (blitzNextMajor !== undefined) selectWebpack(jsonObj.scripts, blitzNextMajor);
 }
 
-/** Blitz's RPC transform is a webpack loader, but Next.js 16 uses Turbopack unless `--webpack` is given. */
-function selectWebpack(scripts: PackageJson.Scripts): void {
+/**
+ * Blitz's RPC transform is a webpack loader. Next.js 16 uses Turbopack unless `--webpack` is given, while Next.js 15
+ * uses webpack by default and rejects `--webpack` as an unknown option.
+ */
+function selectWebpack(scripts: PackageJson.Scripts, nextMajor: number): void {
   for (const [name, script] of Object.entries(scripts)) {
-    scripts[name] = script?.replaceAll(/(?<![\w-])next (?:build|dev)(?![\w-])(?! --webpack)/gu, '$& --webpack');
+    scripts[name] = script?.replaceAll(/(?<![\w.-])next\s+(?:build|dev)(?![\w-])[^&|;]*/gu, (command) => {
+      if (nextMajor < 16) return command.replace(/\s+--webpack\b/u, '');
+      if (/\s--(?:custom-)?webpack\b/u.test(command)) return command;
+      return command.replace(/\s+--turbo(?:pack)?\b/u, '').replace(/^next\s+\w+/u, '$& --webpack');
+    });
   }
 }
 
