@@ -34,7 +34,7 @@ import { CONTAINER_IMAGE_ENV_PREFIX, planContainerImages } from '../utils/contai
 import { exitWithError } from '../utils/exit.js';
 import { createSecretFreeBuildEnv } from '../utils/secretFreeEnv.js';
 import { resolveDeclaredSecrets } from '../utils/workerSecrets.js';
-import { deployRailway, RAILWAY_IAC_FILE_PATH } from './deployRailway.js';
+import { deployRailway, RAILWAY_IAC_FILE_PATH, UNKNOWN_VERSION } from './deployRailway.js';
 
 const CLOUDFLARE_ENV_FILE_NAME = '.env.cloudflare';
 
@@ -307,8 +307,8 @@ function selectSecretsOrExit({ argv, project, envName, resolvedConfig }: WorkerD
   }
   // The deployed Worker must be able to report its version even when the config declares no
   // WB_VERSION entry of its own (e.g. `bindings.text(process.env.WB_VERSION ?? '')`).
-  if (project.env.WB_VERSION && !resolvedConfig.envKeys.includes('WB_VERSION')) {
-    secrets.WB_VERSION = project.env.WB_VERSION;
+  if (!resolvedConfig.envKeys.includes('WB_VERSION')) {
+    secrets.WB_VERSION = project.env.WB_VERSION || UNKNOWN_VERSION;
   }
   const unpushedKeys = undeclaredFnoxKeys.filter(
     (key) => !resolvedConfig.envKeys.includes(key) && !DEPLOY_CONTROL_KEYS.has(key)

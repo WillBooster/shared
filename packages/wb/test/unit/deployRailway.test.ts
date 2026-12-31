@@ -237,8 +237,16 @@ describe('wb deploy for .railway/railway.ts', () => {
       'config plan',
       'variables --skip-deploys',
       'config plan',
+      'variables --skip-deploys',
       'up --json',
     ]);
+  });
+
+  it('replaces the version of the previous code when the deploy has none', async () => {
+    const result = await runWb(projectDirPath, ['deploy'], [safeUpdate], { WB_ENV: 'production' });
+
+    expect(result.status).toBe(0);
+    expect(readCalls(projectDirPath).at(-2)?.args.slice(-2)).toEqual(['--set', 'WB_VERSION=unknown']);
   });
 
   it('re-plans, re-checks, and applies a fresh plan when Railway rejects the plan as stale', async () => {
@@ -262,6 +270,7 @@ describe('wb deploy for .railway/railway.ts', () => {
       'deployment list',
       'config apply',
       'deployment list',
+      'variables --skip-deploys',
       'up --json',
     ]);
     const [rejectedApply, freshPlan, , apply] = calls.slice(5);
@@ -302,6 +311,7 @@ describe('wb deploy for .railway/railway.ts', () => {
       'deployment list',
       'deployment list',
       'deployment list',
+      'variables --skip-deploys',
       'up --json',
     ]);
   }, 60_000);

@@ -78,6 +78,9 @@ const SHORT_CALL_TIMEOUT_MS = 15_000;
 const STALE_PLAN_MESSAGE = 'The environment changed since this plan was computed';
 const MAX_APPLY_ATTEMPTS = 3;
 const STALE_PLAN_RETRY_DELAY_MS = 5000;
+/** Replaces the earlier version, which the host would otherwise keep and the new code would report. */
+export const UNKNOWN_VERSION = 'unknown';
+
 const deployTimeoutSecondsSchema = z.coerce.number().positive().default(1800);
 
 interface RailwayUpResult {
@@ -139,9 +142,7 @@ export async function deployRailway(argv: CheckEnvArgv & { dryRun?: boolean }, p
   await pushVariables(context, envName, targetArgs, variables);
   await applyRecheckedPlan(context, envName, serviceName, targetArgs);
   // Not before the apply, which deploys the previous image: it would report the version of the code still to come.
-  if (project.env.WB_VERSION) {
-    await pushVariables(context, envName, targetArgs, [['WB_VERSION', project.env.WB_VERSION]]);
-  }
+  await pushVariables(context, envName, targetArgs, [['WB_VERSION', project.env.WB_VERSION || UNKNOWN_VERSION]]);
   const deadline = Date.now() + timeoutSeconds * 1000;
   const up = await runRailwayUp(context, envName, targetArgs, deadline);
   if (up.status === 'success' && up.exitCode === 0) {
@@ -391,7 +392,7 @@ async function exitWithFailedDeployment(
   // Printed first, since a failing push exits by itself.
   console.error(colorize('red', message));
   // The previous image stays live, and the next deployment may start it again with this variable.
-  await pushVariables(context, envName, targetArgs, [['WB_VERSION', 'unknown']]);
+  await pushVariables(context, envName, targetArgs, [['WB_VERSION', UNKNOWN_VERSION]]);
   process.exit(1);
 }
 
