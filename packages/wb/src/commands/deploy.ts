@@ -89,8 +89,9 @@ interface WorkerDeployContext {
 
 export const deployCommand = defineCommand({
   name: 'deploy',
-  description:
-    'Deploy to the WB_ENV environment. A Cloudflare Workers app (cloudflare.config.ts): validate secrets, build for the mode <WB_ENV>, apply remote D1 migrations, then deploy the build and its secrets atomically; --build-only stops after the build. A Railway service (.railway/railway.ts): check the IaC plan, sync fnox variables, apply the plan, then railway up and wait until the created deployment succeeds; --dry-run only checks the plan of every environment.',
+  description: 'Deploy a Cloudflare Workers app or Railway service to the WB_ENV environment',
+  epilogue:
+    'A Cloudflare Workers app (cloudflare.config.ts): validate secrets, build for the mode <WB_ENV>, apply remote D1 migrations, then deploy the build and its secrets atomically; --build-only stops after the build. A Railway service (.railway/railway.ts): check the IaC plan, sync fnox variables, apply the plan, then railway up and wait until the created deployment succeeds; --dry-run only checks the plan of every environment.',
   options: { ...sharedOptions, ...options },
   async run(argv) {
     const project = findSelfProjectOrExit(argv);

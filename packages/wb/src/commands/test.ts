@@ -92,8 +92,9 @@ interface TestRunOptions {
 
 export const testCommand = defineCommand({
   name: 'test',
-  description:
-    "Test project. If you pass no arguments, it will run all tests. Use '--' to stop wb option parsing and forward the remaining flags to Playwright. Example: wb test --grep 'uploaded image asset'",
+  description: 'Test project',
+  epilogue:
+    "If you pass no arguments, it will run all tests. Use '--' to stop wb option parsing and forward the remaining flags to Playwright. Example: wb test --grep 'uploaded image asset'",
   doubleDash: 'separate',
   options: { ...sharedOptions, ...testOptions },
   positionals: testPositionals,

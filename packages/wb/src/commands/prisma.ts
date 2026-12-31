@@ -353,8 +353,9 @@ const studioCommand = defineCommand({
 export const prismaCommand = defineCommand({
   name: 'prisma',
   aliases: ['db'],
-  description:
-    "Run database commands. Any other command and its options go to the detected ORM as they are. Use '--' to stop wb option parsing and forward the remaining arguments to Prisma. Drizzle projects use drizzle-kit, and deploy/migrate/reset apply cf-native D1 migrations with cf. Example: wb prisma migrate-dev -- --name init",
+  description: 'Run database commands for Prisma, Drizzle, or Cloudflare D1',
+  epilogue:
+    "Any other command and its options go to the detected ORM as they are. Use '--' to stop wb option parsing and forward the remaining arguments to Prisma. Drizzle projects use drizzle-kit, and deploy/migrate/reset apply cf-native D1 migrations with cf. Example: wb prisma migrate-dev -- --name init",
   doubleDash: 'separate',
   unknownOptions: 'separate',
   options: sharedOptions,

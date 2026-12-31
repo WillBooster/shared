@@ -13,7 +13,8 @@ import { prepareForRunningCommand } from './commandUtils.js';
 
 export const setupCommand = defineCommand({
   name: 'setup',
-  description: 'Setup development environment. Environment variables are not loaded.',
+  description: 'Setup development environment',
+  epilogue: 'Environment variables are not loaded.',
   options: sharedOptions,
   async run(argv) {
     await setup(argv);

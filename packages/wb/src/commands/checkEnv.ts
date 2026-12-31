@@ -10,8 +10,8 @@ import { colorize } from '../utils/colorize.js';
 
 export const checkEnvCommand = defineCommand({
   name: 'check-env',
-  description:
-    'Verify that every fnox-declared environment variable and secret resolves for the current WB_ENV. Prefix scripts that write to remote environments with this command to fail fast on missing secrets.',
+  description: 'Verify that every fnox-declared environment variable and secret resolves for the current WB_ENV',
+  epilogue: 'Prefix scripts that write to remote environments with this command to fail fast on missing secrets.',
   options: sharedOptions,
   async run(argv) {
     await checkEnv(argv);
