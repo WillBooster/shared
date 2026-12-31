@@ -39,6 +39,12 @@ interface PublishTarget {
 
 const officialRegistryHost = 'registry.npmjs.org';
 
+/**
+ * npm's signing client resends a transparency log entry whose response it lost, then fails on the conflict with its own
+ * entry. npm signs before it uploads the package, and signs with a new key in each run, so running it again is safe.
+ */
+const transparencyLogErrorCode = 'TLOG_CREATE_ENTRY_ERROR';
+
 const configSchema = z.object({
   npmPublish: z.boolean().optional(),
   pkgRoot: z.string().trim().min(1).optional(),
@@ -87,9 +93,12 @@ export async function publish(pluginConfig: unknown, context: ReleaseContext): P
   if (!target) return false;
 
   const distTag = getDistTag(context);
+  const publishArgs = ['publish', resolvePackageDir(pluginConfig, context), '--tag', distTag];
+  // A configured `silent` log level would hide the error code.
   await runNpm(
-    ['publish', resolvePackageDir(pluginConfig, context), '--tag', distTag, '--registry', target.registry],
-    context
+    [...publishArgs, '--loglevel', 'notice', '--registry', target.registry],
+    context,
+    transparencyLogErrorCode
   );
   return describeRelease(target, distTag, context);
 }
@@ -147,8 +156,9 @@ function isOfficialRegistry(registry: string): boolean {
   return new URL(registry).host === officialRegistryHost;
 }
 
-/** Returns what npm printed. npm reads its credentials itself. */
-async function runNpm(args: string[], { cwd, env, stderr, stdout }: Context): Promise<string> {
+/** Returns what npm printed. npm reads its credentials itself. Runs npm once more if it fails with `retriedErrorCode`. */
+async function runNpm(args: string[], context: Context, retriedErrorCode?: string): Promise<string> {
+  const { cwd, env, logger, stderr, stdout } = context;
   let output = '';
   const code = await new Promise<number | null>((resolve, reject) => {
     const child = spawn('npm', args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -164,6 +174,10 @@ async function runNpm(args: string[], { cwd, env, stderr, stdout }: Context): Pr
     }
     child.on('error', reject).on('close', resolve);
   });
+  if (code !== 0 && retriedErrorCode && output.includes(retriedErrorCode)) {
+    logger.log(`Run npm ${args[0]} again after ${retriedErrorCode}`);
+    return runNpm(args, context);
+  }
   if (code !== 0) throw new Error(`npm ${args.join(' ')} exited with ${code}.`);
   return output;
 }

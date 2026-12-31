@@ -61,6 +61,44 @@ test(
 );
 
 test.each([
+  ['publishes after one transparency log conflict', 'TLOG_CREATE_ENTRY_ERROR', 0, 2, ['@example/package']],
+  ['does not repeat a publish that failed for another reason', 'E403', 1, 1, []],
+])(
+  '%s',
+  async (_case, errorCode, expectedStatus, expectedAttempts, expectedNames) => {
+    const binDirPath = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-npm-release-plugin-bin-'));
+    try {
+      const attemptsPath = path.join(binDirPath, 'attempts');
+      fs.writeFileSync(
+        path.join(binDirPath, 'npm'),
+        `#!/bin/sh
+if [ "$1" = publish ]; then
+  echo x >> '${attemptsPath}'
+  if [ "$(wc -l < '${attemptsPath}')" -eq 1 ]; then
+    echo 'npm error code ${errorCode}' >&2
+    exit 1
+  fi
+fi
+exec '${Bun.which('npm')}' "$@"
+`,
+        { mode: 0o755 }
+      );
+      const { output, status } = await release({
+        env: { PATH: `${binDirPath}:${process.env.PATH}`, REGISTRY_TOKEN: 'valid' },
+        manifest: { name: '@example/package', publishConfig: { registry: registryUrl } },
+      });
+
+      expect(status, output).toBe(expectedStatus);
+      expect(fs.readFileSync(attemptsPath, 'utf8').trim().split('\n')).toHaveLength(expectedAttempts);
+      expect(published.map((pkg) => pkg.name)).toEqual(expectedNames);
+    } finally {
+      fs.rmSync(binDirPath, { force: true, recursive: true });
+    }
+  },
+  timeout
+);
+
+test.each([
   ['the registry rejects the token', { REGISTRY_TOKEN: 'expired' }, registryUrl, 'npm whoami'],
   [
     'npmjs.org trusts no publisher and no token exists',
