@@ -5,6 +5,7 @@ import merge from 'deepmerge';
 
 import { logger } from '../logger.js';
 import type { PackageConfig } from '../packageConfig.js';
+import { getBlitzNextMajor } from '../utils/blitzNext.js';
 import { fsUtil } from '../utils/fsUtil.js';
 import { jsoncUtil } from '../utils/jsoncUtil.js';
 import { overwriteMerge } from '../utils/mergeUtil.js';
@@ -36,8 +37,7 @@ const defaultManagedFileName = 'renovate.jsonc';
 const forkManagedFileName = 'renovate.json';
 const forkDescription =
   'Where the Renovate app is installed for all repositories, it skips a fork unless a file with exactly this name (not renovate.jsonc) enables forkProcessing';
-const blitzNextRuleDescription = 'Keep Blitz apps on Next.js 15';
-const managedRuleDescriptions = new Set([blitzNextRuleDescription]);
+const blitzNextRuleDescriptionPrefix = 'Keep Blitz apps on Next.js ';
 
 // wbfy supports one canonical Renovate location per repository. Non-canonical configs are fixed in the target
 // repository instead of being parsed, merged, or deleted here.
@@ -151,18 +151,19 @@ function buildSettings(
     : existingExtends.some((preset) => sharedPresets.has(preset))
       ? existingExtends
       : [config.repository && !config.isWillBoosterRepo ? baseSharedPreset : sharedPreset, ...existingExtends];
-  const managedRules: PackageRule[] = [];
-  const blitzManifestPaths = allPackageConfigs
-    .filter((packageConfig) => packageConfig.depending.blitz)
-    .map((packageConfig) => path.relative(config.dirPath, path.join(packageConfig.dirPath, 'package.json')));
-  if (blitzManifestPaths.length > 0) {
-    managedRules.push({
-      description: blitzNextRuleDescription,
-      matchPackageNames: ['next'],
-      matchFileNames: blitzManifestPaths,
-      allowedVersions: '15.x',
-    });
+  const blitzManifestPathsByNextMajor = new Map<number, string[]>();
+  for (const packageConfig of allPackageConfigs) {
+    const major = getBlitzNextMajor(packageConfig);
+    if (major === undefined) continue;
+    const manifestPath = path.relative(config.dirPath, path.join(packageConfig.dirPath, 'package.json'));
+    blitzManifestPathsByNextMajor.set(major, [...(blitzManifestPathsByNextMajor.get(major) ?? []), manifestPath]);
   }
+  const managedRules = [...blitzManifestPathsByNextMajor].map(([major, matchFileNames]): PackageRule => ({
+    description: `${blitzNextRuleDescriptionPrefix}${major}`,
+    matchPackageNames: ['next'],
+    matchFileNames,
+    allowedVersions: `${major}.x`,
+  }));
   const packageRules = replaceDuplicatePackageRules(settings.packageRules ?? [], managedRules);
   // jsoncUtil.stringifyPreservingTrivia deletes a property only when its key is set to `undefined`.
   settings.packageRules = packageRules.length > 0 ? packageRules : undefined;
@@ -197,7 +198,7 @@ function isSelector(key: string): boolean {
 }
 
 function isManagedRule(rule: PackageRule): boolean {
-  return rule.description !== undefined && managedRuleDescriptions.has(rule.description);
+  return !!rule.description?.startsWith(blitzNextRuleDescriptionPrefix);
 }
 
 function haveSameElements(left: string[], right: string[]): boolean {

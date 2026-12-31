@@ -15,6 +15,7 @@ setDefaultTimeout(120_000);
 const manifestSchema = z.object({
   dependencies: z.record(z.string(), z.string()),
   devDependencies: z.record(z.string(), z.string()).optional(),
+  scripts: z.record(z.string(), z.string()),
 });
 const renovateSchema = z.object({
   packageRules: z
@@ -28,13 +29,17 @@ const renovateSchema = z.object({
     .optional(),
 });
 
-test('restricts Renovate to Blitz manifests in a mixed workspace repository', async () => {
+test('restricts Renovate to the Next.js major of each Blitz manifest in a mixed workspace repository', async () => {
   await fs.mkdir('.tmp', { recursive: true });
   const root = await fs.mkdtemp(path.resolve('.tmp/blitz-workspaces-'));
   try {
     const manifests = {
       'package.json': { name: 'root', private: true, workspaces: ['packages/*'] },
       'packages/blitz-app/package.json': { name: 'blitz-app', dependencies: { blitz: '2.2.4', next: '16.3.6' } },
+      'packages/older-blitz-app/package.json': {
+        name: 'older-blitz-app',
+        dependencies: { blitz: '2.2.4', next: '15.5.4' },
+      },
       'packages/next-app/package.json': { name: 'next-app', dependencies: { next: '16.3.6' } },
     };
     const configs = [];
@@ -52,16 +57,17 @@ test('restricts Renovate to Blitz manifests in a mixed workspace repository', as
     await generateRenovateJsonc(rootConfig, configs);
     const renovatePath = path.join(root, 'renovate.jsonc');
     const renovate = renovateSchema.parse(await Bun.file(renovatePath).json());
-    const rule = renovate.packageRules?.find((entry) => entry.matchPackageNames.includes('next'));
-    assert.ok(rule?.allowedVersions);
     for (const config of configs.slice(1)) {
       const manifestPath = path.join(config.dirPath, 'package.json');
       const generated = manifestSchema.parse(await Bun.file(manifestPath).json());
       const version = generated.dependencies.next;
       assert.ok(version);
-      const constrained = rule.matchFileNames?.includes(path.relative(root, manifestPath));
-      expect(constrained).toBe(config.depending.blitz);
-      expect(semver.satisfies(version, rule.allowedVersions)).toBe(config.depending.blitz);
+      const rules = renovate.packageRules?.filter((entry) =>
+        entry.matchFileNames?.includes(path.relative(root, manifestPath))
+      );
+      expect(rules?.map((rule) => rule.allowedVersions)).toEqual(
+        config.depending.blitz ? [`${semver.major(version)}.x`] : []
+      );
     }
     const firstRenovate = await fs.readFile(renovatePath, 'utf8');
     await generateRenovateJsonc(rootConfig, configs);
@@ -71,22 +77,31 @@ test('restricts Renovate to Blitz manifests in a mixed workspace repository', as
   }
 });
 
-test('converges incompatible Blitz manifests on a stable Next.js 15 pin without changing plain Next.js apps', async () => {
+test('pins a stable Next.js release of the major that a Blitz manifest declares and leaves plain Next.js apps alone', async () => {
   await fs.mkdir('.tmp', { recursive: true });
   const root = await fs.mkdtemp(path.resolve('.tmp/blitz-next-'));
   try {
     const manifests = [
-      { dependencies: { blitz: '2.2.4', next: '16.3.6' } },
-      { dependencies: { blitz: '2.2.4', next: '^15.0.0' } },
-      { dependencies: { blitz: '2.2.4' }, devDependencies: { next: '16.3.6' } },
-      { dependencies: { blitz: '2.2.4' } },
-      { dependencies: { next: '16.3.6' } },
+      { major: 16, dependencies: { blitz: '2.2.4', next: '16.3.6' } },
+      { major: 15, dependencies: { blitz: '2.2.4', next: '^15.0.0' } },
+      { major: 16, dependencies: { blitz: '2.2.4' }, devDependencies: { next: '16.3.6' } },
+      { major: 15, dependencies: { blitz: '2.2.4', next: '14.2.0' } },
+      { major: 15, dependencies: { blitz: '2.2.4' } },
+      { major: 16, dependencies: { next: '16.3.6' } },
     ];
-    for (const [index, manifest] of manifests.entries()) {
+    for (const [index, { major, ...manifest }] of manifests.entries()) {
       const dirPath = path.join(root, String(index));
       await fs.mkdir(dirPath);
       const packageJsonPath = path.join(dirPath, 'package.json');
-      await fs.writeFile(packageJsonPath, JSON.stringify({ name: 'app', private: true, ...manifest }));
+      await fs.writeFile(
+        packageJsonPath,
+        JSON.stringify({
+          name: 'app',
+          private: true,
+          scripts: { build: 'prisma generate && next build', start: 'wb dotenv -- next dev -p 3000' },
+          ...manifest,
+        })
+      );
       const config = await getPackageConfig(dirPath, { isRoot: true });
       assert.ok(config);
       await generatePackageJson(config, config, true);
@@ -96,7 +111,7 @@ test('converges incompatible Blitz manifests on a stable Next.js 15 pin without 
       assert.ok(nextVersion);
       if (manifest.dependencies.blitz) {
         expect(semver.valid(nextVersion)).toBe(nextVersion);
-        expect(semver.major(nextVersion)).toBe(15);
+        expect(semver.major(nextVersion)).toBe(major);
         expect(semver.prerelease(nextVersion)).toBeNull();
         expect(generated.devDependencies?.next).toBeUndefined();
       } else {
@@ -109,15 +124,22 @@ test('converges incompatible Blitz manifests on a stable Next.js 15 pin without 
       if (manifest.dependencies.blitz) {
         assert.ok(rule?.allowedVersions);
         expect(semver.satisfies(nextVersion, rule.allowedVersions)).toBe(true);
-        expect(semver.satisfies('16.3.6', rule.allowedVersions)).toBe(false);
+        expect(rule.allowedVersions).toBe(`${major}.x`);
       } else {
         expect(rule).toBeUndefined();
       }
+      const webpackFlag = manifest.dependencies.blitz && major === 16 ? ' --webpack' : '';
+      const scripts = {
+        build: `prisma generate && next build${webpackFlag}`,
+        start: `wb dotenv -- next dev${webpackFlag} -p 3000`,
+      };
+      expect(generated.scripts).toMatchObject(scripts);
       const firstRenovate = await fs.readFile(renovatePath, 'utf8');
       await generatePackageJson(config, config, true);
       await generateRenovateJsonc(config);
       const repeated = manifestSchema.parse(await Bun.file(packageJsonPath).json());
       expect(repeated.dependencies.next).toBe(nextVersion);
+      expect(repeated.scripts).toMatchObject(scripts);
       expect(repeated.devDependencies?.next).toBeUndefined();
       expect(await fs.readFile(renovatePath, 'utf8')).toBe(firstRenovate);
     }
@@ -138,13 +160,19 @@ test('replaces an existing Renovate rule that duplicates the Blitz Next.js rule'
     };
     await fs.writeFile(
       path.join(root, 'package.json'),
-      JSON.stringify({ name: 'app', private: true, dependencies: { blitz: '2.2.4', next: '15.5.4' } })
+      JSON.stringify({ name: 'app', private: true, dependencies: { blitz: '2.2.4', next: '16.3.6' } })
     );
     await fs.writeFile(
       path.join(root, 'renovate.jsonc'),
       JSON.stringify({
         packageRules: [
-          { matchPackageNames: ['next'], matchFileNames: ['package.json'], allowedVersions: '16.x' },
+          { matchPackageNames: ['next'], matchFileNames: ['package.json'], allowedVersions: '14.x' },
+          {
+            description: 'Keep Blitz apps on Next.js 15',
+            matchPackageNames: ['next'],
+            matchFileNames: ['apps/former/package.json'],
+            allowedVersions: '15.x',
+          },
           variantRule,
         ],
       })
@@ -159,10 +187,10 @@ test('replaces an existing Renovate rule that duplicates the Blitz Next.js rule'
     expect(renovate.packageRules).toEqual([
       variantRule,
       {
-        description: 'Keep Blitz apps on Next.js 15',
+        description: 'Keep Blitz apps on Next.js 16',
         matchPackageNames: ['next'],
         matchFileNames: ['package.json'],
-        allowedVersions: '15.x',
+        allowedVersions: '16.x',
       },
     ]);
   } finally {

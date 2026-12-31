@@ -1,3 +1,5 @@
+import semver from 'semver';
+
 import type { Project } from '../../project.js';
 import type { ScriptArgv } from '../scriptOptions.js';
 import { BaseScripts } from './baseScripts.js';
@@ -11,16 +13,27 @@ class NextScripts extends BaseScripts {
     super(true);
   }
 
-  protected override startDevProtected(_: Project, argv: ScriptArgv): string {
-    // No bundler flag is needed for either project kind: plain Next.js apps run Next.js >= 16.3,
-    // which defaults to Turbopack, while Blitz apps pin Next.js 15, which defaults to the webpack
-    // dev server that Blitz's withBlitz RPC loader requires (Turbopack ignores webpack loaders).
-    return `YARN next dev ${argv.normalizedArgsText ?? ''}`.trim();
+  protected override startDevProtected(project: Project, argv: ScriptArgv): string {
+    return `YARN next dev${needsWebpackFlag(project) ? ' --webpack' : ''} ${argv.normalizedArgsText ?? ''}`.trim();
   }
 
   protected override buildDefaultProductionStartCommands(project: Project, argv: ScriptArgv): string[] {
     return [project.buildCommand, `YARN next start ${argv.normalizedArgsText ?? ''}`.trim()];
   }
+}
+
+/**
+ * Blitz's withBlitz RPC loader requires webpack. Next.js 16 defaults to Turbopack, which ignores webpack loaders,
+ * while Next.js 15 defaults to webpack and rejects `--webpack` as an unknown option.
+ */
+function needsWebpackFlag(project: Project): boolean {
+  const nextVersion = project.packageJson.dependencies?.next;
+  return (
+    project.hasOwnDependency('blitz') &&
+    !!nextVersion &&
+    !!semver.validRange(nextVersion) &&
+    semver.gte(semver.minVersion(nextVersion) ?? '0.0.0', '16.0.0')
+  );
 }
 
 export const nextScripts = new NextScripts();
