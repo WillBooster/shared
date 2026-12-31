@@ -68,19 +68,8 @@ function assertJobRunners(config: PackageConfig, fileName: string, workflow: z.i
     }
     if (!job?.['runs-on']) continue;
     const runner = job['runs-on'];
-    if (isSelfHosted(runner)) continue;
     const candidates = listRunnerCandidates(runner, job.strategy?.matrix);
-    const allowed =
-      candidates.length > 0 &&
-      candidates.every(
-        (candidate) =>
-          isSelfHosted(candidate) ||
-          (config.repository?.toLowerCase() === 'github:willbooster/cheerlings' &&
-            fileName === 'build-desktop-apps.yml' &&
-            jobName === 'build' &&
-            candidate === 'windows-latest')
-      );
-    if (!allowed) {
+    if (candidates.length === 0 || !candidates.every((candidate) => isSelfHosted(candidate))) {
       throw new Error(
         `${fileName}: jobs.${jobName}.runs-on must select self-hosted runners in a private repository. Fix the workflow before running wbfy.`
       );
