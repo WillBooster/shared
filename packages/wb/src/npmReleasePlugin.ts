@@ -93,8 +93,10 @@ export async function publish(pluginConfig: unknown, context: ReleaseContext): P
   if (!target) return false;
 
   const distTag = getDistTag(context);
+  const publishArgs = ['publish', resolvePackageDir(pluginConfig, context), '--tag', distTag];
+  // A configured `silent` log level would hide the error code.
   await runNpm(
-    ['publish', resolvePackageDir(pluginConfig, context), '--tag', distTag, '--registry', target.registry],
+    [...publishArgs, '--loglevel', 'notice', '--registry', target.registry],
     context,
     transparencyLogErrorCode
   );
