@@ -13,7 +13,6 @@ import semver from 'semver';
 import { z } from 'zod';
 
 import type { Logger } from './release/draftRelease.js';
-import { fetchWithRetry } from './release/http.js';
 
 interface Context {
   cwd: string;
@@ -56,10 +55,21 @@ export async function verifyConditions(pluginConfig: unknown, context: Context):
   const target = readPublishTarget(pluginConfig, context);
   if (!target) return;
 
-  const { name, registry } = target;
-  if (isOfficialRegistry(registry) && (await canExchangeOidcToken(name, context))) return;
-  // semantic-release pushes the version tag before publishing, so a rejected token must fail here.
-  await runNpm(['whoami', '--registry', registry], registry, context);
+  // semantic-release pushes the version tag before publishing, so a missing permission must fail here.
+  if (!isOfficialRegistry(target.registry)) {
+    await runNpm(['whoami', '--registry', target.registry], context);
+    return;
+  }
+  // `npm whoami` knows no trusted publishing. A dry run exchanges the OIDC token as the publish does, but only warns
+  // when that leaves it without credentials.
+  const packageDirPath = resolvePackageDir(pluginConfig, context);
+  const output = await runNpm(
+    ['publish', packageDirPath, '--dry-run', '--ignore-scripts', '--tag', 'latest', '--registry', target.registry],
+    context
+  );
+  if (output.includes('requires you to be logged in')) {
+    throw new Error(`npm trusts no publisher of ${target.name} here, and the npm configuration holds no token.`);
+  }
 }
 
 export function prepare(pluginConfig: unknown, context: ReleaseContext): void {
@@ -79,7 +89,6 @@ export async function publish(pluginConfig: unknown, context: ReleaseContext): P
   const distTag = getDistTag(context);
   await runNpm(
     ['publish', resolvePackageDir(pluginConfig, context), '--tag', distTag, '--registry', target.registry],
-    target.registry,
     context
   );
   return describeRelease(target, distTag, context);
@@ -93,7 +102,6 @@ export async function addChannel(pluginConfig: unknown, context: ReleaseContext)
   const distTag = getDistTag(context);
   await runNpm(
     ['dist-tag', 'add', `${target.name}@${context.nextRelease.version}`, distTag, '--registry', target.registry],
-    target.registry,
     context
   );
   return describeRelease(target, distTag, context);
@@ -139,52 +147,23 @@ function isOfficialRegistry(registry: string): boolean {
   return new URL(registry).host === officialRegistryHost;
 }
 
-/**
- * Checks that npm trusts this workflow to publish the package. npm repeats the exchange when it publishes, but falls
- * back silently, so without this check a missing trusted publisher would fail only after the tag push.
- */
-async function canExchangeOidcToken(packageName: string, { env, logger }: Context): Promise<boolean> {
-  const { ACTIONS_ID_TOKEN_REQUEST_TOKEN: requestToken, ACTIONS_ID_TOKEN_REQUEST_URL: requestUrl } = env;
-  if (!requestToken || !requestUrl) return false;
-
-  const url = new URL(requestUrl);
-  url.searchParams.set('audience', `npm:${officialRegistryHost}`);
-  const idTokenResponse = await fetchWithRetry(url.href, { headers: { Authorization: `Bearer ${requestToken}` } });
-  if (!idTokenResponse.ok) {
-    logger.log(`GitHub issued no OIDC token: ${idTokenResponse.status} ${await idTokenResponse.text()}`);
-    return false;
-  }
-  const { value: idToken } = z.object({ value: z.string() }).parse(await idTokenResponse.json());
-  const exchangeResponse = await fetchWithRetry(
-    `https://${officialRegistryHost}/-/npm/v1/oidc/token/exchange/package/${encodeURIComponent(packageName)}`,
-    { method: 'POST', headers: { Authorization: `Bearer ${idToken}` } },
-    { repeatable: true }
-  );
-  if (!exchangeResponse.ok) {
-    logger.log(`npm trusts no publisher of ${packageName} here: ${exchangeResponse.status}`);
-    return false;
-  }
-  logger.log(`npm trusts this workflow to publish ${packageName}`);
-  return true;
-}
-
-async function runNpm(args: string[], registry: string, { cwd, env, stderr, stdout }: Context): Promise<void> {
+/** Returns what npm printed. npm reads its credentials itself. */
+async function runNpm(args: string[], { cwd, env, stderr, stdout }: Context): Promise<string> {
+  let output = '';
   const code = await new Promise<number | null>((resolve, reject) => {
-    const child = spawn('npm', args, {
-      cwd,
-      env: {
-        ...env,
-        // NPM_TOKEN is the npmjs.org token, which npm reads only from its configuration. The npm configuration
-        // authenticates any other registry, and the token of npm's own OIDC exchange outranks this one.
-        ...(env.NPM_TOKEN &&
-          isOfficialRegistry(registry) && { [`npm_config_//${officialRegistryHost}/:_authToken`]: env.NPM_TOKEN }),
-      },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    // Not inherited: semantic-release masks secrets in its own streams.
-    child.stdout.pipe(stdout, { end: false });
-    child.stderr.pipe(stderr, { end: false });
+    const child = spawn('npm', args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    for (const [source, destination] of [
+      [child.stdout, stdout],
+      [child.stderr, stderr],
+    ] as const) {
+      source.setEncoding('utf8').on('data', (chunk: string) => {
+        output += chunk;
+      });
+      // Not inherited: semantic-release masks secrets in its own streams.
+      source.pipe(destination, { end: false });
+    }
     child.on('error', reject).on('close', resolve);
   });
   if (code !== 0) throw new Error(`npm ${args.join(' ')} exited with ${code}.`);
+  return output;
 }
