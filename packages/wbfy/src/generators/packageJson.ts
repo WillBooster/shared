@@ -1317,9 +1317,9 @@ async function getInstallDependencySpecifier(
   return dependency;
 }
 
-/** Whether the current package or the workspace root is a Blitz app on Next.js 15, whose build cannot use TypeScript 7. */
+/** Whether the package, or for a package that is no Blitz app the workspace root, is on Next.js 15, whose build cannot use TypeScript 7. */
 function needsClassicTypeScript(config: PackageConfig, rootConfig: PackageConfig): boolean {
-  return getBlitzNextMajor(config) === 15 || getBlitzNextMajor(rootConfig) === 15;
+  return (getBlitzNextMajor(config) ?? getBlitzNextMajor(rootConfig)) === 15;
 }
 
 const workspacePackageDirsCache = new Map<string, Map<string, string>>();
