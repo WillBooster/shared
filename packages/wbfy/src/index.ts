@@ -86,16 +86,16 @@ const callerRustEnvironment = Object.fromEntries(
   ['RUSTUP_TOOLCHAIN', 'RUSTUP_HOME', 'CARGO_HOME'].map((key) => [key, process.env[key]])
 );
 
-/**
- * Applies only the global release-age gate, without touching any repository. The names of the subcommands are spelled
- * out in full rather than shortened (e.g. `gate`) because the first word can also be a project path: a short name would
- * swallow a directory that happens to share it.
- */
 const rootOnlyHiddenOptions = {
   force: { type: 'boolean', alias: 'f', hidden: true },
   skipDeps: { type: 'boolean', alias: 'd', hidden: true },
 } as const;
 
+/**
+ * Applies only the global release-age gate, without touching any repository. The names of the subcommands are spelled
+ * out in full rather than shortened (e.g. `gate`) because the first word can also be a project path: a short name would
+ * swallow a directory that happens to share it.
+ */
 const applyReleaseAgeGateCommand = defineCommand({
   name: 'apply-release-age-gate',
   description:
