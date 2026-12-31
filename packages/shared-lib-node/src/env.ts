@@ -31,14 +31,6 @@ export const envOptions = {
   },
 } as const;
 
-export const yargsOptionsBuilderForEnv = {
-  'cascade-env': envOptions.cascadeEnv,
-  'cascade-node-env': envOptions.cascadeNodeEnv,
-  'auto-cascade-env': envOptions.autoCascadeEnv,
-  'quiet-env': envOptions.quietEnv,
-  verbose: envOptions.verbose,
-} as const;
-
 export type EnvReaderOptions = {
   [Key in keyof typeof envOptions]?:
     | ((typeof envOptions)[Key]['type'] extends 'boolean' ? boolean : string)
