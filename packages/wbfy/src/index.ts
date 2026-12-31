@@ -128,8 +128,9 @@ const cargoUpdateCommand = defineCommand({
 
 const updateReleaseAgeExcludesCommand = defineCommand({
   name: 'update-release-age-excludes',
-  description: "Refresh release-age excludes in the current repository's bunfig.toml",
-  epilogue: 'Adds the given packages that are in-house and prints the classification as JSON.',
+  description: "Refresh only the release-age excludes in the current repository's bunfig.toml",
+  epilogue:
+    'Leaves other bunfig.toml settings unchanged; adds the given packages that are in-house and prints the classification as JSON.',
   positionals: {
     packages: {
       type: 'string',
