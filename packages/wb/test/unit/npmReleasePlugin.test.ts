@@ -89,6 +89,25 @@ test.each([
   timeout
 );
 
+test(
+  'accepts credentials for npmjs.org',
+  async () => {
+    const { output, status } = await release({
+      // Publishing would reach npmjs.org.
+      args: ['--dry-run'],
+      env: { NPMJS_TOKEN: 'fake' },
+      manifest: {
+        name: '@willbooster/wb',
+        version: '25.2.0',
+        publishConfig: { registry: 'https://registry.npmjs.org/' },
+      },
+    });
+
+    expect(status, output).toBe(0);
+  },
+  timeout
+);
+
 test.each([
   ['a private package', {}, { private: true }],
   ['npmPublish: false', { npmPublish: false }, {}],
@@ -110,11 +129,13 @@ test.each([
 
 /** Runs semantic-release in a new repository whose first release is due and which publishes the package in pkg/. */
 async function release({
+  args = [],
   branches = ['main'],
   env = {},
   manifest,
   options = {},
 }: {
+  args?: string[];
   branches?: unknown[];
   env?: Record<string, string>;
   manifest: Record<string, unknown>;
@@ -148,7 +169,7 @@ async function release({
     fs.writeFileSync(path.join(repoDirPath, '.gitignore'), 'node_modules\n');
     fs.writeFileSync(
       path.join(repoDirPath, '.npmrc'),
-      `${registryUrl.replace('http:', '')}:_authToken=\${REGISTRY_TOKEN}\n`
+      `${registryUrl.replace('http:', '')}:_authToken=\${REGISTRY_TOKEN}\n//registry.npmjs.org/:_authToken=\${NPMJS_TOKEN?}\n`
     );
     fs.writeFileSync(
       path.join(repoDirPath, '.releaserc.json'),
@@ -167,7 +188,7 @@ async function release({
     await git(repoDirPath, 'commit', '--quiet', '-m', 'fix: test');
     await git(repoDirPath, 'push', '--quiet', 'origin', 'main');
 
-    const result = await spawnAsync(nodePath as string, [semanticReleaseBinPath, '--no-ci'], {
+    const result = await spawnAsync(nodePath as string, [semanticReleaseBinPath, '--no-ci', ...args], {
       cwd: repoDirPath,
       env: { ...cleanEnv, ...env },
     });
