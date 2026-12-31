@@ -225,18 +225,34 @@ function updateScripts(config: PackageConfig, jsonObj: WritablePackageJson): voi
   if (blitzNextMajor !== undefined) selectWebpack(jsonObj.scripts, blitzNextMajor);
 }
 
-/**
- * Blitz's RPC transform is a webpack loader. Next.js 16 uses Turbopack unless `--webpack` is given, while Next.js 15
- * uses webpack by default and rejects `--webpack` as an unknown option.
- */
+/** Scripts that `splitScriptSegments` does not model stay as they are. */
 function selectWebpack(scripts: PackageJson.Scripts, nextMajor: number): void {
   for (const [name, script] of Object.entries(scripts)) {
-    scripts[name] = script?.replaceAll(/(?<![\w.-])next\s+(?:build|dev)(?![\w-])[^&|;]*/gu, (command) => {
-      if (nextMajor < 16) return command.replace(/\s+--webpack\b/u, '');
-      if (/\s--(?:custom-)?webpack\b/u.test(command)) return command;
-      return command.replace(/\s+--turbo(?:pack)?\b/u, '').replace(/^next\s+\w+/u, '$& --webpack');
-    });
+    const segments = script && splitScriptSegments(script);
+    if (!segments) continue;
+    const newSegments = segments.map((segment) => selectWebpackInCommand(segment, nextMajor));
+    if (newSegments.some((segment, index) => segment !== segments[index])) scripts[name] = newSegments.join(' && ');
   }
+}
+
+/**
+ * Blitz's RPC transform is a webpack loader. Next.js 16 uses Turbopack unless `--webpack` is given, while Next.js 15
+ * uses webpack by default and rejects `--webpack` as an unknown option. Both reject a second bundler option.
+ */
+function selectWebpackInCommand(command: string, nextMajor: number): string {
+  const words = command.split(/\s+/u);
+  const nextIndex = words.findIndex(
+    (word, index) => word === 'next' && /^(?:build|dev)$/u.test(words[index + 1] ?? '')
+  );
+  if (nextIndex === -1 || words.includes('--custom-webpack')) return command;
+
+  const removedOptions = nextMajor < 16 ? ['--webpack'] : ['--turbo', '--turbopack', '--webpack'];
+  const optionsStart = nextIndex + 2;
+  return [
+    ...words.slice(0, optionsStart),
+    ...(nextMajor < 16 ? [] : ['--webpack']),
+    ...words.slice(optionsStart).filter((word) => !removedOptions.includes(word)),
+  ].join(' ');
 }
 
 /**

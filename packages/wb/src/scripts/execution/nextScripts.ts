@@ -22,6 +22,8 @@ class NextScripts extends BaseScripts {
   }
 }
 
+const bundlerOptions = new Set(['--custom-webpack', '--turbo', '--turbopack', '--webpack']);
+
 /**
  * Blitz's withBlitz RPC loader requires webpack. Next.js 16 defaults to Turbopack, which ignores webpack loaders,
  * while Next.js 15 defaults to webpack and rejects `--webpack` as an unknown option. Next.js also rejects a second
@@ -34,7 +36,7 @@ function needsWebpackFlag(project: Project, argv: ScriptArgv): boolean {
     !!nextVersion &&
     !!semver.validRange(nextVersion) &&
     semver.gte(semver.minVersion(nextVersion) ?? '0.0.0', '16.0.0') &&
-    !/--(?:(?:custom-)?webpack|turbo(?:pack)?)\b/u.test(argv.normalizedArgsText ?? '')
+    !argv.args?.some((arg) => bundlerOptions.has(arg))
   );
 }
 
