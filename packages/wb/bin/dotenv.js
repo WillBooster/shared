@@ -208,7 +208,7 @@ function runFnoxExport(cwd, cascade, options) {
     if (reason.includes('fnox::profile::not_found')) {
       const profile = cascade || env.FNOX_PROFILE;
       console.error(
-        `The fnox profile "${profile}" does not exist. Declare [profiles.${profile}] in fnox.toml, empty if it overrides nothing, or select another environment.`
+        `Failed to select the fnox profile "${profile}". Declare the missing profile in fnox.toml (its table may be empty) or select another environment.\n${reason}`
       );
       process.exit(1);
     }

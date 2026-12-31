@@ -217,7 +217,7 @@ describe.each(['node', 'bun'])('%s: bin/index.js dotenv fast path', (runtime) =>
         cwd: projectDirPath,
         env: { PATH: process.env.PATH, HOME: process.env.HOME, WB_GC_CHECKED: '1' },
       });
-      expect(result.stderr).toContain('The fnox profile "development" does not exist');
+      expect(result.stderr).toContain("Profile 'development' not found");
       expect(result.stderr).not.toContain('    at ');
       expect(result.stdout).not.toContain('executed');
       expect(result.status).toBe(1);
