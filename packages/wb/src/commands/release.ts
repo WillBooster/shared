@@ -470,6 +470,7 @@ async function rewriteWorkspaceRangesInManifests(
 // `bun install`, which this replay does not widen.
 const credentialEnvVarNames = [
   'VERDACCIO_TOKEN',
+  'TAKUMI_GUARD_TOKEN',
   'NPM_TOKEN',
   'NODE_AUTH_TOKEN',
   'GITHUB_TOKEN',
