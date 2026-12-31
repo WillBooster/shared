@@ -1,38 +1,32 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import chalk from 'chalk';
-import type { ArgumentsCamelCase, CommandModule, InferredOptionTypes } from 'yargs';
+import { type Args, defineCommand } from '@willbooster/args';
 
 import type { Project } from '../project.js';
 import { findDescendantProjects } from '../project.js';
 import { dockerScripts } from '../scripts/dockerScripts.js';
 import { selectScripts } from '../scripts/execution/selectScripts.js';
 import { normalizeScript, runWithSpawn } from '../scripts/run.js';
-import { buildEnvReaderOptionArgs, type sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { buildEnvReaderOptionArgs, sharedOptions } from '../sharedOptions.js';
+import { colorize } from '../utils/colorize.js';
 import { PackageCommandError } from '../utils/packageCommand.js';
 import { buildShellCommand, buildShellEnvironmentAssignment } from '../utils/shell.js';
 import { findTestStructureViolations, printTestStructureViolations } from '../utils/testStructure.js';
 import { getDefaultUnitTargets, POST_TEST_SCRIPT_NAME } from './test.js';
 
-const testOnCiBuilder = {
-  'max-minutes': {
+const options = {
+  maxMinutes: {
     description: 'Fail when the unit, e2e, and post phases take longer than this many minutes in total',
     type: 'number',
-    requiresArg: true,
-    coerce(value: unknown): number {
-      if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
-        throw new Error('--max-minutes takes exactly one positive number.');
-      }
-      return value;
-    },
+    once: true,
   },
   silent: {
     description: 'Accepted for compatibility; CI always streams complete output',
     type: 'boolean',
   },
 } as const;
-type CiArgv = ArgumentsCamelCase<InferredOptionTypes<typeof testOnCiBuilder & typeof sharedOptionsBuilder>>;
+type CiArgv = Args<typeof options & typeof sharedOptions>;
 
 interface CiStep {
   project: Project;
@@ -42,21 +36,19 @@ interface CiStep {
   rerunCommand: string;
 }
 
-export const testOnCiCommand: CommandModule<
-  unknown,
-  InferredOptionTypes<typeof testOnCiBuilder & typeof sharedOptionsBuilder>
-> = {
-  command: 'test-on-ci',
-  describe: 'Test project on CI.',
-  builder: testOnCiBuilder,
-  async handler(argv) {
+export const testOnCiCommand = defineCommand({
+  name: 'test-on-ci',
+  description: 'Test project on CI.',
+  options: { ...sharedOptions, ...options },
+  check({ maxMinutes }) {
+    if (maxMinutes !== undefined && maxMinutes <= 0) throw new Error('--max-minutes takes a positive number.');
+  },
+  async run(argv) {
     await testOnCi(argv);
   },
-};
+});
 
-export async function testOnCi(
-  argv: ArgumentsCamelCase<InferredOptionTypes<typeof testOnCiBuilder & typeof sharedOptionsBuilder>>
-): Promise<void> {
+export async function testOnCi(argv: CiArgv): Promise<void> {
   // Spawned commands re-derive their env cascade from the exported WB_ENV, so an unexported
   // WB_ENV would let a configured WB_ENV default (e.g. development) select the development
   // environment — running the destructive e2e suite against the developer's own database.
@@ -64,7 +56,7 @@ export async function testOnCi(
 
   const projects = await findDescendantProjects(argv);
   if (!projects) {
-    console.error(chalk.red('No project found.'));
+    console.error(colorize('red', 'No project found.'));
     process.exit(1);
   }
 

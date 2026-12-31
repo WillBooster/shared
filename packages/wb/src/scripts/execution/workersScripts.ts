@@ -1,5 +1,5 @@
 import type { Project } from '../../project.js';
-import type { ScriptArgv } from '../builder.js';
+import type { ScriptArgv } from '../scriptOptions.js';
 import { buildCloudflareBuiltStartCommands, buildCloudflareDevCommands } from './cloudflareCommands.js';
 import { HttpServerScripts } from './httpServerScripts.js';
 

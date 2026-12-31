@@ -1,20 +1,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import chalk from 'chalk';
-import { distance } from 'fastest-levenshtein';
-import type { ArgumentsCamelCase, Argv, CommandModule, InferredOptionTypes } from 'yargs';
+import { type Args, defineCommand } from '@willbooster/args';
 
 import type { Project } from '../project.js';
 import { findDescendantProjects } from '../project.js';
-import type { scriptOptionsBuilder } from '../scripts/builder.js';
-import { toDevNull } from '../scripts/builder.js';
 import { dockerScripts } from '../scripts/dockerScripts.js';
 import type { BaseScripts } from '../scripts/execution/baseScripts.js';
 import { findExplicitPlaywrightTargetIndexes } from '../scripts/execution/baseScripts.js';
 import { selectScripts } from '../scripts/execution/selectScripts.js';
 import { runWithSpawn } from '../scripts/run.js';
-import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import type { scriptOptions } from '../scripts/scriptOptions.js';
+import { toDevNull } from '../scripts/scriptOptions.js';
+import { sharedOptions } from '../sharedOptions.js';
+import { colorize } from '../utils/colorize.js';
+import { isWithinEditDistance } from '../utils/editDistance.js';
 import { ensurePort } from '../utils/port.js';
 import { findTestStructureViolations, printTestStructureViolations } from '../utils/testStructure.js';
 
@@ -26,9 +26,8 @@ export const testSelectionOptions = {
   grep: {
     description: 'Run only tests whose names match this regular expression',
     type: 'string',
-    requiresArg: true,
-    coerce(value: unknown): string {
-      if (typeof value !== 'string') throw new TypeError('--grep takes exactly one regular expression.');
+    once: true,
+    parse(value: string): string {
       if (!value.trim()) throw new Error('--grep must not be empty.');
       new RegExp(value);
       return value;
@@ -38,10 +37,11 @@ export const testSelectionOptions = {
 
 export const POST_TEST_SCRIPT_NAME = 'test/post';
 
-const builder = {
+const testOptions = {
   ...testSelectionOptions,
   e2e: {
-    description: 'How to run E2E tests',
+    description:
+      'How to run E2E tests (headed, headed-dev, debug, generate, and trace apply only to Next.js/Vite packages and skip the E2E phase otherwise; use headless)',
     type: 'string',
     choices: [
       'headless',
@@ -64,55 +64,51 @@ const builder = {
     description: 'Stop tests after the first failure',
     type: 'boolean',
   },
-  'unit-timeout': {
+  unitTimeout: {
     description: 'Timeout in milliseconds for the whole unit-test run of a package',
     type: 'number',
   },
 } as const;
 
-export const testArgumentsBuilder = {
+export const testPositionals = {
   targets: {
-    array: true,
+    variadic: true,
     description: 'Unit or E2E test target paths',
     type: 'string',
   },
 } as const;
 
-type TestCommandOptions = InferredOptionTypes<
-  typeof builder & typeof sharedOptionsBuilder & typeof testArgumentsBuilder
->;
+export type TestArgv = Partial<Args<typeof testOptions & typeof scriptOptions, typeof testPositionals>> & {
+  allowNoTests?: boolean;
+};
 
-export type TestArgv = Partial<
-  ArgumentsCamelCase<InferredOptionTypes<typeof builder & typeof scriptOptionsBuilder & typeof testArgumentsBuilder>>
-> & { allowNoTests?: boolean };
-
-export type TestCommandArgv = ArgumentsCamelCase<TestCommandOptions> & { '--'?: string[] };
+export type TestCommandArgv = Args<typeof testOptions & typeof sharedOptions, typeof testPositionals> & {
+  commandDefaultWbEnv?: string;
+  forwardedPlaywrightArgs?: string[];
+};
 
 interface TestRunOptions {
   exitIfFailed?: boolean;
 }
 
-export const testCommand: CommandModule<unknown, TestCommandOptions> = {
-  command: 'test [targets...]',
-  describe:
-    "Test project. If you pass no arguments, it will run all tests. Use '--' to stop wb option parsing and forward the remaining flags to Playwright. Example: wb test --grep 'uploaded image asset'",
-  builder: (yargs: Argv<unknown>): Argv<TestCommandOptions> =>
-    yargs
-      // Without `parse-positional-numbers: false`, yargs turns forwarded Playwright values such as
-      // `--grep 1e3` into numbers, losing their spelling.
-      .parserConfiguration({ 'populate--': true, 'parse-positional-numbers': false })
-      .options(builder)
-      .positional('targets', testArgumentsBuilder.targets) as Argv<TestCommandOptions>,
-  async handler(argv) {
-    process.exit(await test(argv as TestCommandArgv));
+export const testCommand = defineCommand({
+  name: 'test',
+  description: 'Test project',
+  epilogue:
+    "Run 'wb test' with no arguments to run all suites. Pass test paths and --grep directly. Use '--' to stop wb option parsing only for extra Playwright flags when wb runs Playwright tests (plain projects need webServer in playwright.config; omit '--' args for --e2e generate/trace or projects without Playwright); args after '--' select E2E and skip test/post (a name-only --grep without test paths can also select unit tests). Examples: wb test --grep 'uploaded image asset'; wb test test/e2e/ -- --workers=1 (E2E only, in a package with test/e2e/).",
+  doubleDash: 'separate',
+  options: { ...sharedOptions, ...testOptions },
+  positionals: testPositionals,
+  async run(argv, { rest }) {
+    process.exit(await test({ ...argv, forwardedPlaywrightArgs: [...rest] }));
   },
-};
+});
 
 export async function test(argv: TestCommandArgv, options: TestRunOptions = {}): Promise<number> {
   if (argv.grep !== undefined && (argv.e2e === 'generate' || argv.e2e === 'trace')) {
     throw new Error('--grep cannot be used with --e2e generate or trace; these modes do not run E2E tests.');
   }
-  const forwardedPlaywrightArgs = argv['--'] ?? [];
+  const forwardedPlaywrightArgs = argv.forwardedPlaywrightArgs ?? [];
   if (
     argv.grep !== undefined &&
     forwardedPlaywrightArgs.some((arg) => /^(?:-[gt]|--(?:grep|test-name-pattern)(?:=|$))/.test(arg))
@@ -129,7 +125,7 @@ export async function test(argv: TestCommandArgv, options: TestRunOptions = {}):
   };
   const projects = await findDescendantProjects(testArgv);
   if (!projects) {
-    console.error(chalk.red('No project found.'));
+    console.error(colorize('red', 'No project found.'));
     return 1;
   }
 
@@ -300,7 +296,7 @@ export function getDefaultUnitTargets(project: Pick<Project, 'dirPath'>): string
 
 async function testOnDocker(
   project: Project,
-  argv: ArgumentsCamelCase<InferredOptionTypes<typeof builder & typeof testArgumentsBuilder>>,
+  argv: TestArgv,
   scripts: BaseScripts,
   runE2eTestCommand: (script: string, options?: TestRunOptions) => Promise<number>,
   playwrightArgs?: string[],
@@ -420,7 +416,7 @@ function areLinesSimilar(a: string, b: string): boolean {
   if (maxLength === 0) return true;
   if (Math.abs(a.length - b.length) > maxLength * SIMILAR_TEST_OUTPUT_DISTANCE_RATIO) return false;
 
-  return distance(a, b) / maxLength <= SIMILAR_TEST_OUTPUT_DISTANCE_RATIO;
+  return isWithinEditDistance(a, b, Math.floor(maxLength * SIMILAR_TEST_OUTPUT_DISTANCE_RATIO));
 }
 
 export function buildPlaywrightArgsForE2E(

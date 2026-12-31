@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { spawn } from 'node:child_process';
 
-import type { ArgumentsCamelCase } from 'yargs';
+import { runCli } from '@willbooster/args';
 
 import { isProcessRunning, waitForProcessStopped } from '../../../../test/helpers/processUtils.js';
 import { treeKillCommand } from '../../src/commands/treeKill.js';
@@ -41,11 +41,5 @@ describe('tree-kill command', () => {
 });
 
 function runTreeKillHandler(pid: number, signal: NodeJS.Signals): void {
-  const argv = {
-    _: [],
-    $0: 'wb',
-    pid,
-    signal,
-  } as ArgumentsCamelCase<{ pid: number; signal: string }>;
-  void treeKillCommand.handler(argv);
+  void runCli(treeKillCommand, [String(pid), signal]);
 }

@@ -24,7 +24,7 @@
     "registry": "https://registry.npmjs.org/"
   },
   "scripts": {
-    "build": "build-ts app",
+    "build": "bun ../../scripts/buildAppWithNotices.ts",
     "cleanup": "bun wb lint --fix --format",
     "format": "bun wb lint --format",
     "lint": "bun wb lint",
@@ -45,7 +45,6 @@
     "npm-package-arg": "14.0.0",
     "semver": "7.8.6",
     "typescript": "7.1.2",
-    "yargs": "18.2.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -58,7 +57,7 @@
     "@types/node": "26.6.12",
     "@types/npm-package-arg": "6.1.4",
     "@types/semver": "7.8.0",
-    "@types/yargs": "17.0.35",
+    "@willbooster/args": "1.2.1",
     "@willbooster/jsonc": "1.1.1",
     "@willbooster/oxlint-config": "1.4.9",
     "@willbooster/shared-lib": "workspace:*",
@@ -66,7 +65,7 @@
     "@willbooster/wb": "workspace:*",
     "@willbooster/xml": "1.0.2",
     "@willbooster/yaml": "1.0.2",
-    "build-ts": "21.0.49",
+    "build-ts": "21.0.51",
     "lefthook": "2.3.3",
     "oxlint": "1.99.0",
     "oxlint-tsgolint": "7.1.2000",

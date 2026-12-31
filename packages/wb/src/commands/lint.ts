@@ -1,14 +1,14 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import chalk from 'chalk';
-import type { ArgumentsCamelCase, CommandModule, InferredOptionTypes } from 'yargs';
+import { type Args, defineCommand } from '@willbooster/args';
 
 import type { FoundProjects, Project } from '../project.js';
 import { findDescendantProjects } from '../project.js';
 import type { BufferedRunResult } from '../scripts/run.js';
 import { normalizeScript, runWithSpawnInParallel, runWithSpawnInParallelBuffered } from '../scripts/run.js';
-import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { sharedOptions } from '../sharedOptions.js';
+import { colorize } from '../utils/colorize.js';
 import { fixJapaneseSpacing, isInTestFixtures } from '../utils/japaneseSpacing.js';
 import { printBufferedOutput, shouldPrintBufferedOutput } from '../utils/output.js';
 import { buildShellCommand } from '../utils/shell.js';
@@ -16,7 +16,7 @@ import { reportSkillFrontmatterErrors } from '../utils/skillFrontmatter.js';
 import { reportTestStructureViolations } from '../utils/testStructure.js';
 import { isCapturingVerificationOutput } from '../utils/verificationOutput.js';
 
-const builder = {
+const options = {
   fix: {
     description: 'Fix the linting errors',
     type: 'boolean',
@@ -35,17 +35,15 @@ const builder = {
   },
 } as const;
 
-const _argumentsBuilder = {
+const positionals = {
   files: {
     description: 'File and directory paths to lint',
-    type: 'array',
+    type: 'string',
+    variadic: true,
   },
 } as const;
 
-type LintCommandOptions = InferredOptionTypes<typeof builder & typeof sharedOptionsBuilder & typeof _argumentsBuilder>;
-export type LintCommandArgv = ArgumentsCamelCase<LintCommandOptions> & {
-  '--'?: unknown[];
-  _: unknown[];
+export type LintCommandArgv = Args<typeof options & typeof sharedOptions, typeof positionals> & {
   printAllOutput?: boolean;
 };
 
@@ -90,25 +88,26 @@ interface LintRunCommand {
   project: Project;
 }
 
-export const lintCommand: CommandModule<unknown, LintCommandOptions> = {
-  command: 'lint [files...]',
-  describe: 'Lint code',
-  builder,
-  async handler(argv) {
-    const exitCode = await lint(argv as LintCommandArgv);
+export const lintCommand = defineCommand({
+  name: 'lint',
+  description: 'Lint code',
+  options: { ...sharedOptions, ...options },
+  positionals,
+  async run(argv) {
+    const exitCode = await lint(argv);
     if (exitCode) process.exit(exitCode);
   },
-};
+});
 
 export async function lint(argv: LintCommandArgv): Promise<number> {
   if (process.platform === 'win32') {
-    console.error(chalk.red('This command is not supported on Windows.'));
+    console.error(colorize('red', 'This command is not supported on Windows.'));
     return 1;
   }
 
   const projects = await findDescendantProjects(argv, false);
   if (!projects) {
-    console.error(chalk.red('No project found.'));
+    console.error(colorize('red', 'No project found.'));
     return 1;
   }
 
@@ -279,7 +278,7 @@ function classifyExplicitLintTarget(
   } else if (argv.format && extension === prettierOnlyExtension) {
     targets.prettierFilePaths.push(lintPath);
   } else if (isPotentialLintTarget(extension) && !project.preferredLinter) {
-    console.error(chalk.red(`No linter found for ${project.name}. Install Oxlint.`));
+    console.error(colorize('red', `No linter found for ${project.name}. Install Oxlint.`));
     targets.missingLintTool = true;
   }
 }
@@ -437,7 +436,7 @@ function printCommandOutput(result: BufferedLintRunResult): void {
   printCommandHeader(result.command, result.cwd);
 
   if (result.exitCode === 0 && shouldSuppressSuccessfulVerifyOutput(result.command)) {
-    console.info(chalk.green('Succeeded.'));
+    console.info(colorize('green', 'Succeeded.'));
     return;
   }
 
@@ -449,7 +448,7 @@ function printCommandOutput(result: BufferedLintRunResult): void {
 }
 
 function printCommandHeader(command: string, cwd: string): void {
-  console.info('\n' + chalk.cyan(chalk.bold('Command:'), command) + chalk.gray(` at ${cwd}`));
+  console.info('\n' + colorize('cyan', `${colorize('bold', 'Command:')} ${command}`) + colorize('gray', ` at ${cwd}`));
 }
 
 function shouldSuppressSuccessfulVerifyOutput(command: string): boolean {
@@ -458,8 +457,7 @@ function shouldSuppressSuccessfulVerifyOutput(command: string): boolean {
 
 export function buildLintCommand(
   project: Pick<Project, 'preferredLinter'>,
-  argv: Pick<LintCommandOptions, 'fix' | 'format'> &
-    Partial<Pick<LintCommandOptions, 'quiet'>> & { allowAllRules?: boolean },
+  argv: Pick<LintCommandArgv, 'fix' | 'format'> & Partial<Pick<LintCommandArgv, 'quiet'>> & { allowAllRules?: boolean },
   files?: string[],
   ignorePatterns: string[] = []
 ): string | undefined {
@@ -523,7 +521,7 @@ export function buildPoetryFormatCommand(files?: string[]): string {
   ].join(' && ');
 }
 
-export function buildPoetryLintCommand(argv: Partial<Pick<LintCommandOptions, 'quiet'>>, files?: string[]): string {
+export function buildPoetryLintCommand(argv: Partial<Pick<LintCommandArgv, 'quiet'>>, files?: string[]): string {
   return buildShellCommand(['poetry', 'run', 'flake8', ...(argv.quiet ? ['-q'] : []), ...toLintTargets(files)]);
 }
 
@@ -559,12 +557,8 @@ function findOwningProject(projects: Project[], filePath: string): Project | und
   return owningProject;
 }
 
-export function getLintTargetFiles(argv: Pick<LintCommandArgv, '--' | '_' | 'files'>): string[] {
-  const lintTargets = new Set<string>();
-  for (const value of [...(argv.files ?? []), ...argv._.slice(1), ...(argv['--'] ?? [])]) {
-    lintTargets.add(String(value));
-  }
-  return [...lintTargets];
+export function getLintTargetFiles(argv: Pick<LintCommandArgv, 'files'>): string[] {
+  return [...new Set(argv.files)];
 }
 
 export async function getLintTargetFileKind(filePath: string): Promise<'directory' | 'other'> {

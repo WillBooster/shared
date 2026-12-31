@@ -12,7 +12,6 @@ import {
   shouldSuppressEnvironmentOutput,
 } from '@willbooster/shared-lib-node/src';
 import { cached } from '@willbooster/shared-lib/src';
-import chalk from 'chalk';
 import { globby } from 'globby';
 import type { PackageJson } from 'type-fest';
 
@@ -20,6 +19,7 @@ import { prependNodeModulesBinToPath } from './utils/binPath.js';
 import { isCI } from './utils/ci.js';
 import { applyIsolatedInstancePort } from './utils/cloudflare.js';
 import { findCloudflareConfigPath } from './utils/cloudflareConfig.js';
+import { colorize } from './utils/colorize.js';
 import { selectFnoxSourcedKeys } from './utils/envSources.js';
 import { hasBunDirectoryMarker, isBunPackageManager, isExplicitNonBunPackageManager } from './utils/runtime.js';
 import { clearTestStructureCache } from './utils/testStructure.js';
@@ -170,7 +170,8 @@ export class Project {
     // otherwise satisfy the check and silently run CI in development mode.
     if (isCI(env.CI) && !process.env.WB_ENV && hasEnvironmentSources) {
       console.error(
-        chalk.red(
+        colorize(
+          'red',
           'WB_ENV is not exported on CI. Export WB_ENV explicitly (the reusable workflows pass it via the "environment" input).'
         )
       );
@@ -190,7 +191,8 @@ export class Project {
     }
     if (!Project.standardWbEnvModes.has(env.WB_ENV)) {
       console.error(
-        chalk.red(
+        colorize(
+          'red',
           `WB_ENV must be one of development, test, staging, or production, but is "${env.WB_ENV}". ` +
             'Fix the value in the env source or the exported variable.'
         )
@@ -224,7 +226,8 @@ export class Project {
       env.WB_ENV !== this.argv.commandDefaultWbEnv
     ) {
       console.error(
-        chalk.red(
+        colorize(
+          'red',
           `WB_ENV resolves to "${env.WB_ENV}" although the "${expectedMode}" environment was selected. ` +
             `Fix the WB_ENV defined in the mode's env source (e.g. the fnox "${expectedMode}" profile).`
         )
@@ -558,7 +561,7 @@ function buildProjectCacheKey(argv: EnvReaderOptions, loadEnv: boolean, dirPath:
 export function findSelfProjectOrExit(argv: EnvReaderOptions, loadEnv = true): Project {
   const project = findSelfProject(argv, loadEnv);
   if (!project) {
-    console.error(chalk.red('No project found.'));
+    console.error(colorize('red', 'No project found.'));
     process.exit(1);
   }
   return project;

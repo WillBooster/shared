@@ -1,29 +1,22 @@
-import chalk from 'chalk';
-import type { ArgumentsCamelCase, CommandModule, InferredOptionTypes } from 'yargs';
+import { defineCommand } from '@willbooster/args';
 
 import { findSelfProjectOrExit } from '../project.js';
-import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { type SharedArgs, sharedOptions } from '../sharedOptions.js';
 import { isCI } from '../utils/ci.js';
+import { colorize } from '../utils/colorize.js';
 import { computePreferredPort } from '../utils/port.js';
 import { killListeningProcessesByPort } from '../utils/process.js';
 
-const killPortIfNonCiBuilder = {} as const;
-
-export const killPortIfNonCiCommand: CommandModule<
-  unknown,
-  InferredOptionTypes<typeof killPortIfNonCiBuilder & typeof sharedOptionsBuilder>
-> = {
-  command: 'kill-port-if-non-ci',
-  describe: 'Kill the process on the PORT environment variable (or the auto-selection preferred port) if non-CI.',
-  builder: killPortIfNonCiBuilder,
-  async handler(argv) {
+export const killPortIfNonCiCommand = defineCommand({
+  name: 'kill-port-if-non-ci',
+  description: 'Kill the process on the PORT environment variable (or the auto-selection preferred port) if non-CI.',
+  options: sharedOptions,
+  async run(argv) {
     await killPortIfNonCi(argv);
   },
-};
+});
 
-export async function killPortIfNonCi(
-  argv: ArgumentsCamelCase<InferredOptionTypes<typeof killPortIfNonCiBuilder & typeof sharedOptionsBuilder>>
-): Promise<void> {
+export async function killPortIfNonCi(argv: SharedArgs): Promise<void> {
   const project = findSelfProjectOrExit(argv);
 
   if (isCI(project.env.CI)) {
@@ -37,7 +30,7 @@ export async function killPortIfNonCi(
   // server (e.g. after SIGKILL) cannot shift the auto-selected URL.
   const port = portEnv ? Number(portEnv) : computePreferredPort(project);
   if (!Number.isInteger(port) || port <= 0) {
-    console.error(chalk.red(`PORT environment variable is invalid: ${portEnv}`));
+    console.error(colorize('red', `PORT environment variable is invalid: ${portEnv}`));
     process.exit(1);
   }
 

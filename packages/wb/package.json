@@ -28,7 +28,7 @@
     "registry": "https://registry.npmjs.org/"
   },
   "scripts": {
-    "build": "bun run start buildIfNeeded --command 'bun build-ts app --input src/index.ts src/npmReleasePlugin.ts src/releasePlugin.ts src/gc.ts src/expandEnv.ts'",
+    "build": "bun run start buildIfNeeded --command 'bun ../../scripts/buildAppWithNotices.ts --input src/index.ts --input src/npmReleasePlugin.ts --input src/releasePlugin.ts --input src/gc.ts --input src/expandEnv.ts' --output dist dist/THIRD-PARTY-NOTICES.txt",
     "cleanup": "bun wb lint --fix --format",
     "format": "bun wb lint --format",
     "lint": "bun wb lint",
@@ -48,16 +48,13 @@
     "@willbooster/jsonc": "1.1.1",
     "@willbooster/toml": "1.1.2",
     "@willbooster/yaml": "1.0.2",
-    "chalk": "6.0.1",
-    "code-gauge": "14.0.0",
+    "code-gauge": "15.0.2",
     "fast-glob": "3.3.3",
-    "fastest-levenshtein": "1.0.16",
     "globby": "17.0.0",
     "semver": "7.8.6",
     "textlint-filter-rule-node-types": "1.1.0",
     "textlint-rule-ja-space-between-half-and-full-width": "3.1.0",
     "textlint-rule-no-zero-width-spaces": "1.0.2",
-    "yargs": "18.2.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -68,9 +65,9 @@
     "@types/bun": "1.5.0",
     "@types/node": "26.6.12",
     "@types/semver": "7.8.0",
-    "@types/yargs": "17.0.35",
+    "@willbooster/args": "1.2.1",
     "@willbooster/oxlint-config": "1.4.9",
-    "build-ts": "21.0.49",
+    "build-ts": "21.0.51",
     "cf": "1.2.0",
     "oxlint": "1.99.0",
     "oxlint-tsgolint": "7.1.2000",

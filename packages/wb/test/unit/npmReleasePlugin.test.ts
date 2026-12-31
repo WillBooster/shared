@@ -35,15 +35,6 @@ const registry = Bun.serve({
 });
 const registryUrl = `http://localhost:${registry.port}/npm/`;
 
-// Issues a GitHub OIDC token that npmjs.org accepts only for the package trusted-package.
-const fakeOidc = `
-globalThis.fetch = async (url) => {
-  if (url.startsWith('https://oidc.example.com/')) return Response.json({ value: 'id-token' });
-  if (url.endsWith('/-/npm/v1/oidc/token/exchange/package/trusted-package')) return Response.json({ token: 'x' }, { status: 201 });
-  return Response.json({ message: 'not found' }, { status: 404 });
-};
-`;
-
 beforeAll(buildWb, 120_000);
 beforeEach(() => {
   published = [];
@@ -55,8 +46,7 @@ test(
   async () => {
     const { manifest, output, status, tags } = await release({
       branches: [{ name: 'main', channel: 'next' }],
-      // The release workflow also passes the npmjs.org token.
-      env: { NPM_TOKEN: 'of-npmjs', REGISTRY_TOKEN: 'valid' },
+      env: { REGISTRY_TOKEN: 'valid' },
       manifest: { name: '@example/package', publishConfig: { registry: registryUrl } },
     });
 
@@ -71,24 +61,28 @@ test(
 );
 
 test.each([
-  ['the registry rejects the token', { REGISTRY_TOKEN: 'expired' }, registryUrl],
+  ['the registry rejects the token', { REGISTRY_TOKEN: 'expired' }, registryUrl, 'npm whoami'],
   [
-    'npmjs.org trusts no publisher of the package',
-    {
-      ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'fake',
-      ACTIONS_ID_TOKEN_REQUEST_URL: 'https://oidc.example.com/?v=1',
-    },
+    'npmjs.org trusts no publisher and no token exists',
+    { npm_config_loglevel: 'error' },
     'https://registry.npmjs.org/',
+    'npm trusts no publisher of @willbooster/wb',
   ],
 ])(
   'pushes no tag when %s',
-  async (_case, env, publishRegistry) => {
+  async (_case, env, publishRegistry, reason) => {
     const { output, status, tags } = await release({
       env,
-      manifest: { name: 'untrusted-package', publishConfig: { registry: publishRegistry } },
+      manifest: {
+        name: '@willbooster/wb',
+        // Published, as in a repository that commits the released version.
+        version: '25.2.0',
+        publishConfig: { registry: publishRegistry },
+      },
     });
 
     expect(status, output).not.toBe(0);
+    expect(output).toContain(reason);
     expect(tags).toEqual([]);
     expect(published).toEqual([]);
   },
@@ -96,16 +90,17 @@ test.each([
 );
 
 test(
-  'accepts trusted publishing without a token',
+  'accepts credentials for npmjs.org',
   async () => {
     const { output, status } = await release({
       // Publishing would reach npmjs.org.
       args: ['--dry-run'],
-      env: {
-        ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'fake',
-        ACTIONS_ID_TOKEN_REQUEST_URL: 'https://oidc.example.com/?v=1',
+      env: { NPMJS_TOKEN: 'fake' },
+      manifest: {
+        name: '@willbooster/wb',
+        version: '25.2.0',
+        publishConfig: { registry: 'https://registry.npmjs.org/' },
       },
-      manifest: { name: 'trusted-package', publishConfig: { registry: 'https://registry.npmjs.org/' } },
     });
 
     expect(status, output).toBe(0);
@@ -174,7 +169,7 @@ async function release({
     fs.writeFileSync(path.join(repoDirPath, '.gitignore'), 'node_modules\n');
     fs.writeFileSync(
       path.join(repoDirPath, '.npmrc'),
-      `${registryUrl.replace('http:', '')}:_authToken=\${REGISTRY_TOKEN}\n`
+      `${registryUrl.replace('http:', '')}:_authToken=\${REGISTRY_TOKEN}\n//registry.npmjs.org/:_authToken=\${NPMJS_TOKEN?}\n`
     );
     fs.writeFileSync(
       path.join(repoDirPath, '.releaserc.json'),
@@ -186,8 +181,6 @@ async function release({
     // Not under the alias @semantic-release/npm, which semantic-release would resolve to its own dependency first.
     fs.mkdirSync(path.join(repoDirPath, 'node_modules', '@willbooster'), { recursive: true });
     fs.symlinkSync(wbDirPath, path.join(repoDirPath, 'node_modules', '@willbooster', 'wb'));
-    const fakeOidcPath = path.join(dirPath, 'fakeOidc.mjs');
-    fs.writeFileSync(fakeOidcPath, fakeOidc);
     await git(dirPath, 'init', '--quiet', '--bare', '--initial-branch=main', remoteDirPath);
     await git(repoDirPath, 'init', '--quiet', '--initial-branch=main');
     await git(repoDirPath, 'remote', 'add', 'origin', `file://${remoteDirPath}`);
@@ -197,7 +190,7 @@ async function release({
 
     const result = await spawnAsync(nodePath as string, [semanticReleaseBinPath, '--no-ci', ...args], {
       cwd: repoDirPath,
-      env: { ...cleanEnv, NODE_OPTIONS: `--import=${fakeOidcPath}`, ...env },
+      env: { ...cleanEnv, ...env },
     });
     const tags = await git(remoteDirPath, 'tag', '--list');
     return {

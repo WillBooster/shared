@@ -4,53 +4,57 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { type Args, defineCommand } from '@willbooster/args';
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
 import { ignoreEnoentAsync } from '@willbooster/shared-lib/src';
-import chalk from 'chalk';
-import type { ArgumentsCamelCase, CommandModule, InferredOptionTypes } from 'yargs';
 
 import type { Project } from '../project.js';
 import { findSelfProject } from '../project.js';
-import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { sharedOptions } from '../sharedOptions.js';
+import { colorize } from '../utils/colorize.js';
 
-const builder = {
+const options = {
   command: {
     description: 'A build command (default: yarn|bun build)',
     type: 'string',
     alias: 'c',
+    secret: true,
   },
   output: {
     description:
       'Build output paths (relative to the project directory) that must exist for the cache to be valid (default: auto-detected common output directories)',
-    type: 'array',
+    type: 'string',
+    multiple: 'greedy',
     alias: 'o',
   },
 } as const;
 
-export const buildIfNeededCommand: CommandModule<unknown, InferredOptionTypes<typeof builder>> = {
-  command: 'buildIfNeeded',
-  describe: 'Build code if changes are detected',
-  builder,
-  async handler(argv) {
+type BuildIfNeededArgv = Args<typeof options & typeof sharedOptions>;
+
+export const buildIfNeededCommand = defineCommand({
+  name: 'buildIfNeeded',
+  description: 'Build code if changes are detected',
+  options: { ...sharedOptions, ...options },
+  async run(argv) {
     await buildIfNeeded(argv);
   },
-};
+});
 
 export async function buildIfNeeded(
   // Test code requires Partial<...>
-  argv: Partial<ArgumentsCamelCase<InferredOptionTypes<typeof builder & typeof sharedOptionsBuilder>>>,
+  argv: Partial<BuildIfNeededArgv>,
   projectPathForTesting?: string
 ): Promise<boolean | undefined> {
   const project = findSelfProject(argv, true, projectPathForTesting);
   if (!project) {
-    console.error(chalk.red('No project found.'));
+    console.error(colorize('red', 'No project found.'));
     return true;
   }
 
   const buildCommand =
     argv.command ?? (project.packageJson.scripts?.build ? `${project.packageManagerRunCommand} build` : undefined);
   if (!buildCommand) {
-    console.info(chalk.green('Skip to build because no build command is defined.'));
+    console.info(colorize('green', 'Skip to build because no build command is defined.'));
     return false;
   }
   argv = { ...argv, command: buildCommand };
@@ -70,7 +74,7 @@ export async function buildIfNeeded(
 
   const [canSkip, cacheFilePath, contentHash] = await canSkipBuild(project, argv, commitHash);
   if (canSkip) {
-    console.info(chalk.green(`Skip to run '${argv.command}' 💫`));
+    console.info(colorize('green', `Skip to run '${argv.command}' 💫`));
     return false;
   }
 
@@ -82,7 +86,10 @@ export async function buildIfNeeded(
       // With no recorded outputs, a deleted build directory can never invalidate the cache; make
       // the inactive protection visible instead of failing silently (cf. issue #981).
       console.info(
-        chalk.yellow('No build output directory detected; pass --output to enable missing-output cache invalidation.')
+        colorize(
+          'yellow',
+          'No build output directory detected; pass --output to enable missing-output cache invalidation.'
+        )
       );
     }
     await fs.promises.writeFile(cacheFilePath, JSON.stringify({ hash: contentHash, outputPaths }), 'utf8');
@@ -94,10 +101,8 @@ export async function buildIfNeeded(
 // Next.js emits .next, CRA-style apps emit build, Next.js `output: 'export'` emits out).
 const defaultOutputCandidates = ['dist', 'build', '.next', 'out'];
 
-function getExplicitOutputPaths(
-  argv: Partial<ArgumentsCamelCase<InferredOptionTypes<typeof builder>>>
-): string[] | undefined {
-  return argv.output?.length ? argv.output.map(String) : undefined;
+function getExplicitOutputPaths(argv: Partial<BuildIfNeededArgv>): string[] | undefined {
+  return argv.output?.length ? argv.output : undefined;
 }
 
 function detectExistingDefaultOutputPaths(project: Project): string[] {
@@ -115,11 +120,8 @@ async function getGitCommitHash(project: Project): Promise<string | undefined> {
   return ret.status === 0 ? ret.stdout.trim() : undefined;
 }
 
-async function build(
-  project: Project,
-  argv: Partial<ArgumentsCamelCase<InferredOptionTypes<typeof builder>>>
-): Promise<boolean> {
-  console.info(chalk.green(`Run '${argv.command}'`));
+async function build(project: Project, argv: Partial<BuildIfNeededArgv>): Promise<boolean> {
+  console.info(colorize('green', `Run '${argv.command}'`));
   if (!argv.dryRun) {
     const ret = await spawnAsync(argv.command ?? '', [], {
       cwd: project.dirPath,
@@ -139,7 +141,7 @@ const ignoringEnvVarNames = new Set(['CI', 'PWDEBUG', 'TMPDIR']);
 
 async function canSkipBuild(
   project: Project,
-  argv: Partial<ArgumentsCamelCase<InferredOptionTypes<typeof builder>>>,
+  argv: Partial<BuildIfNeededArgv>,
   commitHash: string
 ): Promise<[boolean, string, string]> {
   const cacheDirectoryPath = path.resolve(project.dirPath, 'node_modules', '.cache', 'build');
@@ -175,7 +177,7 @@ async function canSkipBuild(
     (outputPath) => !fs.existsSync(path.resolve(project.dirPath, outputPath))
   );
   if (missingOutputPaths.length > 0) {
-    console.info(chalk.yellow(`Rebuilding because build outputs are missing: ${missingOutputPaths.join(', ')}`));
+    console.info(colorize('yellow', `Rebuilding because build outputs are missing: ${missingOutputPaths.join(', ')}`));
     return [false, cacheFilePath, contentHash];
   }
   return [true, cacheFilePath, contentHash];
@@ -220,11 +222,7 @@ const includeSuffix = [
 ];
 const excludeDirNames = new Set(['test', 'tests', '__tests__', 'test-fixtures']);
 
-async function updateHashWithDiffResult(
-  project: Project,
-  argv: Partial<ArgumentsCamelCase<InferredOptionTypes<typeof builder>>>,
-  hash: Hash
-): Promise<void> {
+async function updateHashWithDiffResult(project: Project, argv: Partial<BuildIfNeededArgv>, hash: Hash): Promise<void> {
   // `-uall` lists untracked files individually (not just their directory), so new files in a
   // brand-new source directory participate in the hash below. `-z` yields NUL-delimited,
   // UNQUOTED records: without it git C-quotes non-ASCII paths, which would silently drop those

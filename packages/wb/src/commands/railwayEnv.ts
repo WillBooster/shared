@@ -2,14 +2,14 @@ import childProcess from 'node:child_process';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
+import { defineCommand } from '@willbooster/args';
 import { readEnvironmentVariables, spawnAsync } from '@willbooster/shared-lib-node/src';
 import type { EnvReaderOptions } from '@willbooster/shared-lib-node/src';
-import chalk from 'chalk';
-import type { ArgumentsCamelCase, Argv, CommandModule, InferredOptionTypes } from 'yargs';
 
 import type { Project } from '../project.js';
 import { findSelfProjectOrExit } from '../project.js';
-import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { sharedOptions } from '../sharedOptions.js';
+import { colorize } from '../utils/colorize.js';
 import { selectFnoxSourcedKeys } from '../utils/envSources.js';
 import { exitWithError } from '../utils/exit.js';
 
@@ -38,35 +38,31 @@ export function selectRailwayVariables(envVars: Record<string, string | undefine
     .toSorted(([a], [b]) => a.localeCompare(b));
 }
 
-const builder = {} as const;
-
-type RailwayEnvCommandOptions = InferredOptionTypes<typeof builder & typeof sharedOptionsBuilder>;
-type RailwayEnvCommandArgv = ArgumentsCamelCase<RailwayEnvCommandOptions>;
-
-export const railwayEnvCommand: CommandModule<unknown, RailwayEnvCommandOptions> = {
-  command: 'railway-env',
-  describe:
-    'Sync the environment variables declared for the current WB_ENV (resolved from fnox) to the Railway service, keeping fnox the single source of truth. Railway-managed keys (RAILWAY_*, NIXPACKS_*, CI) are never pushed.',
-  builder: (yargs) => yargs as unknown as Argv<RailwayEnvCommandOptions>,
-  async handler(argv: RailwayEnvCommandArgv) {
+export const railwayEnvCommand = defineCommand({
+  name: 'railway-env',
+  description: 'Sync fnox environment variables for the current WB_ENV to the Railway service',
+  epilogue: 'Keeps fnox the single source of truth. Railway-managed keys (RAILWAY_*, NIXPACKS_*, CI) are never pushed.',
+  options: sharedOptions,
+  async run(argv) {
     const project = findSelfProjectOrExit(argv);
     const envName = project.env.WB_ENV;
     if (!envName || envName === 'development' || envName === 'test') {
       console.error(
-        chalk.red(`WB_ENV must name a deploy environment (e.g. staging or production), but is ${envName}.`)
+        colorize('red', `WB_ENV must name a deploy environment (e.g. staging or production), but is ${envName}.`)
       );
       process.exit(1);
     }
 
     const entries = resolveRailwayVariables(argv, project);
     if (entries.length === 0) {
-      console.info(chalk.yellow('No environment variables to sync to Railway.'));
+      console.info(colorize('yellow', 'No environment variables to sync to Railway.'));
       return;
     }
 
     if (argv.dryRun) {
       console.info(
-        chalk.cyan(
+        colorize(
+          'cyan',
           `Would sync ${entries.length} variable(s) to Railway (${envName}): ${entries.map(([key]) => key).join(', ')}`
         )
       );
@@ -84,7 +80,7 @@ export const railwayEnvCommand: CommandModule<unknown, RailwayEnvCommandOptions>
       env: project.env,
     });
   },
-};
+});
 
 /** Set `entries` on a Railway service without redeploying it; exits on failure. */
 export async function pushRailwayVariables(
@@ -105,10 +101,12 @@ export async function pushRailwayVariables(
   if (ret.status !== 0) {
     const detail = ret.stderr.trim();
     if (detail) console.error(detail);
-    console.error(chalk.red(`Failed to sync environment variables to Railway (exit ${ret.status}). Keys: ${keyNames}`));
+    console.error(
+      colorize('red', `Failed to sync environment variables to Railway (exit ${ret.status}). Keys: ${keyNames}`)
+    );
     process.exit(ret.status ?? 1);
   }
-  console.info(chalk.green(`Synced ${entries.length} variable(s) to Railway (${envName}): ${keyNames}`));
+  console.info(colorize('green', `Synced ${entries.length} variable(s) to Railway (${envName}): ${keyNames}`));
 }
 
 /** The fnox-declared variables of the current WB_ENV to push to Railway, with their effective values. */

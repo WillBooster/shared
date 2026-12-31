@@ -2,26 +2,25 @@ import childProcess from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import type { ArgumentsCamelCase, InferredOptionTypes } from 'yargs';
-
 import { expandEnv } from './expandEnv.js';
 
-export const yargsOptionsBuilderForEnv = {
-  'cascade-env': {
+/** Options for `@willbooster/args`, which this package does not depend on. */
+export const envOptions = {
+  cascadeEnv: {
     description:
       'Environment (fnox profile / mise env) to load environment variables for. Preferred over `cascade-node-env` and `auto-cascade-env`.',
     type: 'string',
   },
-  'cascade-node-env': {
+  cascadeNodeEnv: {
     description: 'Same with --cascade-env=<NODE_ENV || "development">. Preferred over `auto-cascade-env`.',
     type: 'boolean',
   },
-  'auto-cascade-env': {
+  autoCascadeEnv: {
     description: 'Same with --cascade-env=<WB_ENV || NODE_ENV || "development">.',
     type: 'boolean',
     default: true,
   },
-  'quiet-env': {
+  quietEnv: {
     description: 'Suppress environment variable loading information.',
     type: 'boolean',
   },
@@ -32,12 +31,27 @@ export const yargsOptionsBuilderForEnv = {
   },
 } as const;
 
-export type EnvReaderOptions = Partial<ArgumentsCamelCase<InferredOptionTypes<typeof yargsOptionsBuilderForEnv>>> & {
+export const yargsOptionsBuilderForEnv = {
+  'cascade-env': envOptions.cascadeEnv,
+  'cascade-node-env': envOptions.cascadeNodeEnv,
+  'auto-cascade-env': envOptions.autoCascadeEnv,
+  'quiet-env': envOptions.quietEnv,
+  verbose: envOptions.verbose,
+} as const;
+
+export type EnvReaderOptions = {
+  [Key in keyof typeof envOptions]?:
+    | ((typeof envOptions)[Key]['type'] extends 'boolean' ? boolean : string)
+    | undefined;
+} & {
+  /** Suppresses the loading information too, unless `quietEnv` is `false`. */
+  silent?: boolean | undefined;
   /**
    * Command-level fallback for an unset WB_ENV (e.g. `wb test` supplies 'test' when explicit env
    * flags suppress its default test cascade). Not a CLI flag.
    */
   commandDefaultWbEnv?: string;
+  [otherArgument: string]: unknown;
 };
 
 const standardWbEnvModes = new Set(['development', 'test', 'staging', 'production']);
@@ -408,8 +422,7 @@ function isCIEnvironment(ciEnv: string | undefined): boolean {
 }
 
 export function shouldSuppressEnvironmentOutput(argv: EnvReaderOptions): boolean {
-  const outputOptions = argv as EnvReaderOptions & { quietEnv?: boolean; silent?: boolean };
-  return outputOptions.quietEnv === true || (outputOptions.quietEnv !== false && outputOptions.silent === true);
+  return argv.quietEnv === true || (argv.quietEnv !== false && argv.silent === true);
 }
 
 /**

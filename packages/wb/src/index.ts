@@ -2,12 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { defineCommand, runCli } from '@willbooster/args';
 import { removeNpmAndYarnEnvironmentVariables, treeKill } from '@willbooster/shared-lib-node/src';
-import yargs from 'yargs';
-import { hideBin } from 'yargs/helpers';
 import { z } from 'zod';
 
-import { protectRunScriptArgs } from '../bin/runArgs.js';
 import { buildIfNeededCommand } from './commands/buildIfNeeded.js';
 import { checkEnvCommand } from './commands/checkEnv.js';
 import { codeGaugeCommand } from './commands/codeGauge.js';
@@ -36,20 +34,52 @@ import { startCommand } from './commands/start.js';
 import { testCommand } from './commands/test.js';
 import { testOnCiCommand } from './commands/testOnCi.js';
 import { treeKillCommand } from './commands/treeKill.js';
-import { tcCommand, typeCheckCommand } from './commands/typecheck.js';
+import { typeCheckCommand } from './commands/typecheck.js';
 import { verifyCodeCommand } from './commands/verifyCode.js';
 import { waitOnCommand } from './commands/waitOn.js';
 import { startAutoGcIfDue } from './gc.js';
-import { sharedOptionsBuilder } from './sharedOptionsBuilder.js';
+import { sharedOptions } from './sharedOptions.js';
 import { readNearestPackageJson } from './utils/nearestPackageJson.js';
 
-protectRunScriptArgs(process.argv);
-
-await yargs(hideBin(process.argv))
-  .scriptName('wb')
-  .options(sharedOptionsBuilder)
-  .middleware((argv) => {
-    const workingDir = argv['working-dir'];
+const wbCommand = defineCommand({
+  name: 'wb',
+  version: getVersion(),
+  options: sharedOptions,
+  detachedBooleans: true,
+  commands: [
+    verifyCodeCommand,
+    buildIfNeededCommand,
+    checkEnvCommand,
+    codeGaugeCommand,
+    concurrentlyCommand,
+    deployCommand,
+    dotenvCommand,
+    gcCommand,
+    genCodeCommand,
+    genDevVarsCommand,
+    genDockerEnvCommand,
+    killPortCommand,
+    killPortIfNonCiCommand,
+    lintCommand,
+    maintenanceCommand,
+    openCliCommand,
+    optimizeForDockerBuildCommand,
+    prismaCommand,
+    railwayEnvCommand,
+    releaseCommand,
+    retryCommand,
+    runCommand,
+    setupCommand,
+    setupPrivatePackagesCommand,
+    slidevCheckCommand,
+    startCommand,
+    testCommand,
+    testOnCiCommand,
+    treeKillCommand,
+    typeCheckCommand,
+    waitOnCommand,
+  ],
+  before({ workingDir }, context) {
     if (workingDir) {
       const dirPath = path.resolve(workingDir);
       process.chdir(dirPath);
@@ -68,45 +98,13 @@ await yargs(hideBin(process.argv))
       );
     }
 
-    if (argv._[0] !== 'run') removeNpmAndYarnEnvironmentVariables(process.env);
-    startAutoGcIfDue(argv._[0]);
-  })
-  .command(verifyCodeCommand)
-  .command(buildIfNeededCommand)
-  .command(checkEnvCommand)
-  .command(codeGaugeCommand)
-  .command(concurrentlyCommand)
-  .command(deployCommand)
-  .command(dotenvCommand)
-  .command(gcCommand)
-  .command(genCodeCommand)
-  .command(genDevVarsCommand)
-  .command(genDockerEnvCommand)
-  .command(killPortCommand)
-  .command(killPortIfNonCiCommand)
-  .command(lintCommand)
-  .command(maintenanceCommand)
-  .command(openCliCommand)
-  .command(optimizeForDockerBuildCommand)
-  .command(prismaCommand)
-  .command(railwayEnvCommand)
-  .command(releaseCommand)
-  .command(retryCommand)
-  .command(runCommand)
-  .command(setupCommand)
-  .command(setupPrivatePackagesCommand)
-  .command(slidevCheckCommand)
-  .command(startCommand)
-  .command(testCommand)
-  .command(testOnCiCommand)
-  .command(treeKillCommand)
-  .command(typeCheckCommand)
-  .command(tcCommand)
-  .command(waitOnCommand)
-  .demandCommand()
-  .strict()
-  .version(getVersion())
-  .help().argv;
+    const command = context.path[0];
+    // `dotenv` and `run` read BERRY_BIN_FOLDER before they remove these variables themselves.
+    if (command !== 'run' && command !== 'dotenv') removeNpmAndYarnEnvironmentVariables(process.env);
+    startAutoGcIfDue(command);
+  },
+});
+await runCli(wbCommand);
 
 /** The first executable `node` on PATH, i.e. the one child processes will run. */
 function findFirstNodeOnPath(): string | undefined {

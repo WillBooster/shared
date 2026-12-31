@@ -1,17 +1,17 @@
-import chalk from 'chalk';
-import type { Argv, CommandModule, InferredOptionTypes } from 'yargs';
+import { defineCommand } from '@willbooster/args';
 
 import { findDescendantProjects } from '../project.js';
-import { normalizeArgs, scriptOptionsBuilder } from '../scripts/builder.js';
 import type { BaseScripts } from '../scripts/execution/baseScripts.js';
 import { httpServerScripts } from '../scripts/execution/httpServerScripts.js';
 import { plainAppScripts } from '../scripts/execution/plainAppScripts.js';
 import { dependsOnHttpServerPackage, selectFrameworkScripts } from '../scripts/execution/selectScripts.js';
 import { runWithSpawn } from '../scripts/run.js';
-import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { normalizeArgs, type ScriptArgv, scriptOptions } from '../scripts/scriptOptions.js';
+import { sharedOptions } from '../sharedOptions.js';
+import { colorize } from '../utils/colorize.js';
 
-const builder = {
-  ...scriptOptionsBuilder,
+const options = {
+  ...scriptOptions,
   mode: {
     description: 'Start mode: dev[elopment] (default) | staging | docker | docker-debug | test',
     type: 'string',
@@ -19,20 +19,30 @@ const builder = {
   },
 } as const;
 
-export const startCommand: CommandModule<unknown, InferredOptionTypes<typeof builder & typeof sharedOptionsBuilder>> = {
-  command: 'start [args..]',
-  describe:
-    "Start app. Use '--' to stop wb option parsing and forward the remaining arguments to the underlying app command. Example: wb start -- --host 0.0.0.0",
-  builder: (yargs: Argv<unknown>) =>
-    yargs.parserConfiguration({ 'populate--': true }).options(builder) as Argv<
-      InferredOptionTypes<typeof builder & typeof sharedOptionsBuilder>
-    >,
-  async handler(argv) {
+export const startCommand = defineCommand({
+  name: 'start',
+  description: 'Start app',
+  epilogue:
+    "Use '--' to stop wb option parsing and forward the remaining arguments to the underlying app command. Example: wb start -- --host 0.0.0.0",
+  options: { ...sharedOptions, ...options },
+  positionals: {
+    args: {
+      type: 'string',
+      variadic: true,
+      secret: true,
+      named: true,
+      alias: 'a',
+      description:
+        'Arguments for the underlying app command (for flags starting with -, omit -a/--args and pass them after --)',
+    },
+  },
+  async run(args) {
+    const argv: typeof args & ScriptArgv = args;
     normalizeArgs(argv);
 
     const projects = await findDescendantProjects(argv);
     if (!projects) {
-      console.error(chalk.red('No project found.'));
+      console.error(colorize('red', 'No project found.'));
       process.exit(1);
     }
 
@@ -89,4 +99,4 @@ export const startCommand: CommandModule<unknown, InferredOptionTypes<typeof bui
       }
     }
   },
-};
+});

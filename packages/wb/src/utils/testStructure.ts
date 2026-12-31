@@ -1,9 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import chalk from 'chalk';
-
 import type { Project } from '../project.js';
+import { colorize } from './colorize.js';
 
 const ALLOWED_TEST_DIRECTORY_NAMES = new Set(['unit', 'e2e', 'debug', 'helpers', 'fixtures']);
 const RUNNABLE_TEST_DIRECTORY_NAMES = new Set(['unit', 'e2e', 'debug']);
@@ -97,7 +96,8 @@ function collectStrayTestFiles(projectDirPath: string, relativeDirPath: string, 
 
 export function printTestStructureViolations(projectName: string, violations: string[]): void {
   console.error(
-    chalk.red(
+    colorize(
+      'red',
       `Invalid test layout in ${projectName}. test/ may contain only the unit, e2e, debug, helpers, and fixtures directories (plus corpus for Tree-sitter grammars), test files may exist only under test/unit/, test/e2e/, and test/debug/, and a Playwright config requires test/e2e/:\n` +
         violations.map((violation) => `  ${violation}`).join('\n')
     )

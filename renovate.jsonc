@@ -22,12 +22,20 @@
       "groupSlug": "litestream",
     },
     {
-      "description": "Release wbfy when a bundled format library changes, even though it is a development dependency",
+      "description": "Release wbfy when a bundled package changes, even though it is a development dependency",
       "matchFileNames": ["packages/wbfy/package.json"],
       "matchPackageNames": ["@willbooster/jsonc", "@willbooster/toml", "@willbooster/xml", "@willbooster/yaml"],
       "semanticCommitType": "fix",
-      "groupName": "wbfy format libraries",
-      "groupSlug": "wbfy-format-libraries",
+      "groupName": "packages bundled into wbfy",
+      "groupSlug": "wbfy-bundled-packages",
+    },
+    {
+      "description": "Release wb and wbfy together when the argument parser they bundle changes",
+      "matchFileNames": ["package.json", "packages/wb/package.json", "packages/wbfy/package.json"],
+      "matchPackageNames": ["@willbooster/args"],
+      "semanticCommitType": "fix",
+      "groupName": "@willbooster/args",
+      "groupSlug": "willbooster-args",
     },
   ],
 }

@@ -1,37 +1,36 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { defineCommand } from '@willbooster/args';
 import { parseDocument } from '@willbooster/jsonc';
-import chalk from 'chalk';
-import type { ArgumentsCamelCase, CommandModule, InferredOptionTypes } from 'yargs';
 
 import { findDescendantProjects } from '../project.js';
 import type { Project } from '../project.js';
 import { runWithSpawnInParallel } from '../scripts/run.js';
-import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { type SharedArgs, sharedOptionsWithoutEnv } from '../sharedOptions.js';
 import { isCI } from '../utils/ci.js';
+import { colorize } from '../utils/colorize.js';
 import { buildLintCommand, buildWorkspaceIgnorePatterns } from './lint.js';
-
-const builder = {} as const;
 
 const bunCheckCommand = 'bun check --no-script';
 
-type TypeCheckCommandOptions = InferredOptionTypes<typeof builder & typeof sharedOptionsBuilder>;
-export type TypeCheckCommandArgv = ArgumentsCamelCase<TypeCheckCommandOptions>;
+export type TypeCheckCommandArgv = SharedArgs;
 
-export const typeCheckCommand: CommandModule<unknown, TypeCheckCommandOptions> = {
-  command: 'typecheck',
-  describe: 'Run type checking. Environment variables are not loaded.',
-  builder,
-  async handler(argv) {
+export const typeCheckCommand = defineCommand({
+  name: 'typecheck',
+  aliases: ['tc'],
+  description: 'Run type checking',
+  epilogue: 'Environment variables are not loaded.',
+  options: sharedOptionsWithoutEnv,
+  async run(argv) {
     process.exit(await typeCheck(argv));
   },
-};
+});
 
 export async function typeCheck(argv: TypeCheckCommandArgv): Promise<number> {
   const projects = await findDescendantProjects(argv, false);
   if (!projects) {
-    console.error(chalk.red('No project found.'));
+    console.error(colorize('red', 'No project found.'));
     return 1;
   }
 
@@ -49,7 +48,7 @@ export async function typeCheck(argv: TypeCheckCommandArgv): Promise<number> {
       // Only the compiler reads Next.js's generated types; deleting the cache cannot fix a lint error.
       if (exitCode && commands.some((command) => command.startsWith(bunCheckCommand)) && fs.existsSync(nextDirPath)) {
         fs.rmSync(nextDirPath, { force: true, recursive: true });
-        console.info(chalk.yellow('Removed `.next` directory. We will re-try type checking.'));
+        console.info(colorize('yellow', 'Removed `.next` directory. We will re-try type checking.'));
         removedNextDir = true;
         continue;
       }
@@ -64,7 +63,8 @@ export async function typeCheck(argv: TypeCheckCommandArgv): Promise<number> {
   }
   if (!finalExitCode)
     console.info(
-      chalk.green(
+      colorize(
+        'green',
         removedNextDir
           ? '-----\nNo type errors found. Please ignore the previous type errors, as they were caused by outdated Next.js cache files.'
           : 'No type errors found.'
@@ -128,8 +128,3 @@ function compilesItself(project: Project): boolean {
   // TypeScript with a `typecheck` script; a package not yet wbfy-managed may declare `typescript` instead.
   return !!project.packageJson.scripts?.typecheck || project.hasOwnDependency('typescript');
 }
-
-export const tcCommand: CommandModule<unknown, TypeCheckCommandOptions> = {
-  ...typeCheckCommand,
-  command: 'tc',
-};

@@ -2,18 +2,19 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, mock, spyOn } fr
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import yargs from 'yargs';
+import { parse } from '@willbooster/args';
 
+import { startCommand } from '../../../../src/commands/start.js';
 import type { TestArgv } from '../../../../src/commands/test.js';
 import type { Project } from '../../../../src/project.js';
-import type { ScriptArgv } from '../../../../src/scripts/builder.js';
-import { normalizeArgs } from '../../../../src/scripts/builder.js';
 import {
   BaseScripts,
   buildE2EReadinessCommand,
   buildWaitOnLoopbackCommand,
 } from '../../../../src/scripts/execution/baseScripts.js';
-import { buildEnvReaderOptionArgs, sharedOptionsBuilder } from '../../../../src/sharedOptionsBuilder.js';
+import type { ScriptArgv } from '../../../../src/scripts/scriptOptions.js';
+import { normalizeArgs } from '../../../../src/scripts/scriptOptions.js';
+import { buildEnvReaderOptionArgs } from '../../../../src/sharedOptions.js';
 import * as portUtils from '../../../../src/utils/port.js';
 import * as processUtils from '../../../../src/utils/process.js';
 import { buildShellCommand } from '../../../../src/utils/shell.js';
@@ -267,9 +268,7 @@ describe('BaseScripts.testE2E', () => {
   it('escapes start commands passed to wb concurrently', async () => {
     process.stdout.isTTY = true;
     const scriptsWithWait = new TestScriptsWithWait();
-    const argv = yargs()
-      .options(sharedOptionsBuilder)
-      .parseSync(['--cascade-env=staging', '--verbose', 'start', `semi;colon`, `quo'te`]) as unknown as ScriptArgv;
+    const argv: ScriptArgv = parse(startCommand, ['--cascade-env=staging', '--verbose', `semi;colon`, `quo'te`]).args;
     normalizeArgs(argv);
 
     const command = await scriptsWithWait.startDev(project, argv);
@@ -290,9 +289,7 @@ describe('BaseScripts.testE2E', () => {
   it('preserves explicit env-loading overrides when building nested concurrently commands', async () => {
     process.stdout.isTTY = true;
     const scriptsWithWait = new TestScriptsWithWait();
-    const argv = yargs()
-      .options(sharedOptionsBuilder)
-      .parseSync(['--cascade-env=staging', '--auto-cascade-env=false', 'start']) as unknown as ScriptArgv;
+    const argv: ScriptArgv = parse(startCommand, ['--cascade-env=staging', '--auto-cascade-env=false']).args;
     normalizeArgs(argv);
 
     expect(buildEnvReaderOptionArgs(argv)).toEqual(['--cascade-env=staging', '--auto-cascade-env=false']);

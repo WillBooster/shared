@@ -33,7 +33,6 @@
     "@anolilab/multi-semantic-release": "4.6.7",
     "@semantic-release/commit-analyzer": "14.0.0",
     "@semantic-release/github": "13.0.2",
-    "@semantic-release/npm": "14.0.1",
     "@semantic-release/release-notes-generator": "15.0.1",
     "@tsconfig/bun": "1.0.12",
     "@tsconfig/node-lts": "26.0.1",
@@ -41,6 +40,7 @@
     "@types/bun": "1.5.0",
     "@types/node": "26.6.12",
     "@visulima/yaml": "2.0.0",
+    "@willbooster/args": "1.2.1",
     "@willbooster/oxlint-config": "1.4.9",
     "@willbooster/shared-lib": "workspace:*",
     "@willbooster/shared-lib-node": "workspace:*",
@@ -48,7 +48,11 @@
     "lefthook": "2.3.3",
     "oxlint": "1.99.0",
     "oxlint-tsgolint": "7.1.2000",
-    "semantic-release": "26.0.3"
+    "semantic-release": "26.0.3",
+    "zod": "4.6.7"
+  },
+  "overrides": {
+    "@semantic-release/npm": "npm:@willbooster/wb@26.0.2"
   },
   "engines": {
     "bun": ">=1.5.0",

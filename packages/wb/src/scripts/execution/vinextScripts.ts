@@ -1,7 +1,7 @@
 import type { Project } from '../../project.js';
 import { findCloudflareConfigPath } from '../../utils/cloudflareConfig.js';
 import { getEnsuredPort } from '../../utils/port.js';
-import type { ScriptArgv } from '../builder.js';
+import type { ScriptArgv } from '../scriptOptions.js';
 import { BaseScripts } from './baseScripts.js';
 import {
   buildCloudflareBuiltStartCommands,

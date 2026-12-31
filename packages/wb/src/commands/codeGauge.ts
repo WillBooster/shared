@@ -1,35 +1,31 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
+import { defineCommand } from '@willbooster/args';
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
 import { TEST_WRITING_RULES } from '@willbooster/shared-lib/src';
-import chalk from 'chalk';
-import type { Argv, CommandModule, InferredOptionTypes } from 'yargs';
 import { z } from 'zod';
 
 import { findSelfProjectOrExit, type Project } from '../project.js';
-import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { sharedOptions } from '../sharedOptions.js';
+import { colorize } from '../utils/colorize.js';
 import { readNearestPackageJson } from '../utils/nearestPackageJson.js';
 import { printCommand } from '../utils/packageCommand.js';
 import { buildShellCommand } from '../utils/shell.js';
 
-const builder = {
+const options = {
   base: {
     type: 'string',
-    describe: 'Report only violations in what the working tree changed since the merge-base with this ref',
+    description: 'Report only violations in what the working tree changed since the merge-base with this ref',
   },
 } as const;
 
-const argumentsBuilder = {
+const positionals = {
   target: {
     type: 'string',
-    describe: 'File or directory to check instead of the whole project',
+    description: 'File or directory to check instead of the whole project',
   },
 } as const;
-
-type CodeGaugeCommandOptions = InferredOptionTypes<
-  typeof builder & typeof sharedOptionsBuilder & typeof argumentsBuilder
->;
 
 const locationSchema = z.object({ file: z.string(), startLine: z.number(), endLine: z.number() });
 const levelSchema = z.enum(['warning', 'error']);
@@ -105,12 +101,12 @@ const VIOLATION_HANDLING_INSTRUCTIONS = `How to handle these violations:
 - List each error left, which no comment can allow, with the reason, in the PR body's Notes, proposing a \`code-gauge.config.json\` exclusion there for an intentional duplicate. Never edit \`code-gauge.config.json\` to silence a violation unless asked.
 - When a violation measures the code incorrectly (e.g., misparsed syntax, unrelated code reported as duplicated), search the issues of WillBooster/code-gauge and, if none covers it, create one with a freshly written minimal reproduction, the command, and its output.`;
 
-export const codeGaugeCommand: CommandModule<unknown, CodeGaugeCommandOptions> = {
-  command: 'code-gauge [target]',
-  describe: 'Print code-gauge errors and warnings without failing',
-  builder: (yargs) =>
-    yargs.options(builder).positional('target', argumentsBuilder.target) as Argv<CodeGaugeCommandOptions>,
-  async handler(argv) {
+export const codeGaugeCommand = defineCommand({
+  name: 'code-gauge',
+  description: 'Print code-gauge errors and warnings without failing',
+  options: { ...sharedOptions, ...options },
+  positionals,
+  async run(argv) {
     const project = findSelfProjectOrExit(argv, false);
     if (argv.dryRun) {
       printCodeGaugeCommands(project, [argv.base], argv.target);
@@ -131,10 +127,10 @@ export const codeGaugeCommand: CommandModule<unknown, CodeGaugeCommandOptions> =
       // Silence would read as a clean result, while nothing under the path was checked at all.
       // With --base the count is of changed files, so zero does not tell an unchanged path from one
       // holding nothing to check, and the message would be false for the former.
-      console.info(chalk.yellow(`code-gauge: no file was checked under ${argv.target}`));
+      console.info(colorize('yellow', `code-gauge: no file was checked under ${argv.target}`));
     }
   },
-};
+});
 
 /**
  * Checks the whole project, and what the current branch changed to list those violations first.
@@ -264,20 +260,21 @@ function formatReport(check: CodeGaugeCheck, lines: string[], branchSummary?: st
   if (!check.report || (check.status !== 0 && check.status !== 1)) {
     // With `--json`, code-gauge reports the files it could not measure in the report, not on stderr.
     sections.push(
-      chalk.yellow(`code-gauge: the check is incomplete (exit code ${check.status})`),
+      colorize('yellow', `code-gauge: the check is incomplete (exit code ${check.status})`),
       ...(check.report?.errors ?? []),
       check.stderr.trim()
     );
   }
   const measurementWarnings = check.report?.warnings ?? [];
   if (measurementWarnings.length > 0) {
-    sections.push(chalk.yellow('code-gauge: some files were not fully measured'), ...measurementWarnings);
+    sections.push(colorize('yellow', 'code-gauge: some files were not fully measured'), ...measurementWarnings);
   }
   const summary = check.report?.summary;
   const directiveProblemCount = check.report?.directiveProblems.length ?? 0;
   if (summary && summary.violationCount + directiveProblemCount > 0) {
     sections.push(
-      chalk.yellow(
+      colorize(
+        'yellow',
         `code-gauge: ${summary.errorViolationCount + directiveProblemCount} errors, ` +
           `${summary.warningViolationCount} warnings ` +
           `(${summary.functionViolationCount} functions, ` +

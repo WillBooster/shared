@@ -1,5 +1,5 @@
 import type { Project } from '../../project.js';
-import type { ScriptArgv } from '../builder.js';
+import type { ScriptArgv } from '../scriptOptions.js';
 import { BaseScripts } from './baseScripts.js';
 
 /**

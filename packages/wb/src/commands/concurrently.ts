@@ -1,23 +1,23 @@
 import child_process from 'node:child_process';
 import { constants } from 'node:os';
 
+import { defineCommand } from '@willbooster/args';
 import { treeKill } from '@willbooster/shared-lib-node/src';
 import { getErrorMessage, hasErrorCode } from '@willbooster/shared-lib/src';
-import chalk from 'chalk';
-import type { CommandModule, InferredOptionTypes } from 'yargs';
 
 import { findSelfProjectOrExit, type Project } from '../project.js';
 import { configureEnv, normalizeScript } from '../scripts/run.js';
-import { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { sharedOptions } from '../sharedOptions.js';
+import { colorize } from '../utils/colorize.js';
 
 const FORCE_KILL_DELAY_MS = 5000;
 
-const builder = {
-  'kill-others': {
+const options = {
+  killOthers: {
     description: 'Kill other commands when one command exits',
     type: 'boolean',
   },
-  'kill-others-on-fail': {
+  killOthersOnFail: {
     description: 'Kill other commands when one command fails',
     type: 'boolean',
   },
@@ -29,10 +29,13 @@ const builder = {
   },
 } as const;
 
-const argumentsBuilder = {
+const positionals = {
   commands: {
     description: 'Commands to run concurrently',
-    type: 'array',
+    type: 'string',
+    required: true,
+    variadic: true,
+    secret: true,
   },
 } as const;
 
@@ -42,27 +45,24 @@ interface RunConcurrentlyOptions {
   killOthers: boolean;
   killOthersOnFail: boolean;
   success: 'all' | 'first';
-  ci?: boolean;
 }
 
-export const concurrentlyCommand: CommandModule<
-  unknown,
-  InferredOptionTypes<typeof builder & typeof argumentsBuilder & typeof sharedOptionsBuilder>
-> = {
-  command: 'concurrently <commands...>',
-  describe: 'Run commands concurrently',
-  builder: { ...sharedOptionsBuilder, ...builder, ...argumentsBuilder },
-  async handler(argv) {
+export const concurrentlyCommand = defineCommand({
+  name: 'concurrently',
+  description: 'Run commands concurrently',
+  options: { ...sharedOptions, ...options },
+  positionals,
+  async run(argv) {
     if (process.platform === 'win32') {
-      console.error(chalk.red('This command is not supported on Windows.'));
+      console.error(colorize('red', 'This command is not supported on Windows.'));
       process.exit(1);
     }
 
     const project = findSelfProjectOrExit(argv);
 
-    const commands = (argv.commands ?? []).map(String).filter(Boolean);
+    const commands = argv.commands.filter(Boolean);
     if (commands.length === 0) {
-      console.error(chalk.red('No commands provided.'));
+      console.error(colorize('red', 'No commands provided.'));
       process.exit(1);
     }
 
@@ -73,22 +73,21 @@ export const concurrentlyCommand: CommandModule<
         killOthers: argv.killOthers ?? false,
         killOthersOnFail: argv.killOthersOnFail ?? false,
         success: argv.success,
-        ci: typeof argv.ci === 'boolean' ? argv.ci : undefined,
       });
       process.exit(exitCode);
     } catch (error) {
-      console.error(chalk.red(getErrorMessage(error)));
+      console.error(colorize('red', getErrorMessage(error)));
       process.exit(1);
     }
   },
-};
+});
 
 export async function runConcurrently(options: RunConcurrentlyOptions): Promise<number> {
   const children = options.commands.map((command) =>
     child_process.spawn(normalizeScript(command, options.project).runnable, {
       cwd: options.project.dirPath,
       detached: true,
-      env: configureEnv(options.project.env, { ci: options.ci }),
+      env: configureEnv(options.project.env, {}),
       shell: true,
       stdio: 'inherit',
     })

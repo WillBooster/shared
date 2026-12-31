@@ -1,12 +1,12 @@
 import path from 'node:path';
 
-import chalk from 'chalk';
-import type { ArgumentsCamelCase, Argv, CommandModule, InferredOptionTypes } from 'yargs';
+import { type Args, defineCommand } from '@willbooster/args';
 
 import type { FoundProjects, Project } from '../project.js';
 import { findDescendantProjects, findRootAndSelfProjects, findSelfProject } from '../project.js';
-import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { sharedOptions } from '../sharedOptions.js';
 import { normalizeBunLockfile } from '../utils/bunLockfile.js';
+import { colorize } from '../utils/colorize.js';
 import { PackageCommandError, printCommand, runPackageCommand } from '../utils/packageCommand.js';
 import { buildShellCommand } from '../utils/shell.js';
 import { startVerificationOutput } from '../utils/verificationOutput.js';
@@ -17,26 +17,23 @@ import { checkSlidevDecks, findSlidevDecks } from './slidevCheck.js';
 import {
   describeTestSelection,
   test,
-  testArgumentsBuilder,
   type TestCommandArgv,
+  testPositionals,
   testSelectionOptions,
   withDefaultTestCascadeEnv,
 } from './test.js';
 import { buildTypeCheckCommands, typeCheck, type TypeCheckCommandArgv } from './typecheck.js';
 
-const builder = {
+const options = {
   ...testSelectionOptions,
   full: {
     type: 'boolean',
     default: false,
-    describe: 'Run tests after verifying project code',
+    description: 'Run tests after verifying project code',
   },
 } as const;
 
-type VerifyCodeCommandOptions = InferredOptionTypes<
-  typeof builder & typeof sharedOptionsBuilder & typeof testArgumentsBuilder
->;
-type VerifyCodeCommandArgv = ArgumentsCamelCase<VerifyCodeCommandOptions>;
+type VerifyCodeCommandArgv = Args<typeof options & typeof sharedOptions, typeof testPositionals>;
 
 /** A completed `wb verify` step, recorded so the final summary can prove every step actually ran. */
 interface VerifyStep {
@@ -57,29 +54,28 @@ interface VerificationProgress {
   reporter?: ReturnType<typeof startVerificationOutput>;
 }
 
-export const verifyCodeCommand: CommandModule<unknown, VerifyCodeCommandOptions> = {
-  command: 'verify [targets...]',
-  describe: 'Verify project code',
-  builder: (yargs: Argv<unknown>): Argv<VerifyCodeCommandOptions> =>
-    yargs
-      .parserConfiguration({ 'populate--': true })
-      .options(builder)
-      .positional('targets', testArgumentsBuilder.targets)
-      .check((argv) => {
-        if (Array.isArray(argv['--']) && argv['--'].length > 0) {
-          throw new Error(
-            'wb verify does not forward arguments after --. Pass test paths and --grep before it, or use wb test.'
-          );
-        }
-        if (!argv.full && (argv.targets?.length || argv.grep !== undefined)) {
-          throw new Error('Test targets and --grep require --full. Use wb test to run only tests.');
-        }
-        return true;
-      }) as Argv<VerifyCodeCommandOptions>,
-  async handler(argv) {
+export const verifyCodeCommand = defineCommand({
+  name: 'verify',
+  description: 'Verify project code',
+  epilogue:
+    "Test targets and --grep require --full. Any args separated after '--' are rejected (not forwarded); pass test paths and --grep directly, or use wb test -- for extra Playwright flags.",
+  doubleDash: 'separate',
+  options: { ...sharedOptions, ...options },
+  positionals: testPositionals,
+  check(argv, { rest }) {
+    if (rest.length > 0) {
+      throw new Error(
+        'wb verify does not forward arguments after --. Pass test paths and --grep before it, or use wb test.'
+      );
+    }
+    if (!argv.full && (argv.targets.length > 0 || argv.grep !== undefined)) {
+      throw new Error('Test targets and --grep require --full. Use wb test to run only tests.');
+    }
+  },
+  async run(argv) {
     const projects = findRootAndSelfProjects(argv, false);
     if (!projects) {
-      console.error(chalk.red('No project found.'));
+      console.error(colorize('red', 'No project found.'));
       process.exit(1);
     }
 
@@ -105,7 +101,7 @@ export const verifyCodeCommand: CommandModule<unknown, VerifyCodeCommandOptions>
       if (exitCode !== 0) printCodeGaugeReport(progress);
     }
   },
-};
+});
 
 async function verifyCode(
   { root, self: project }: Omit<FoundProjects, 'descendants'>,
@@ -120,7 +116,7 @@ async function verifyCode(
     const exitCode = await runPackageCommand(installCommand, project, argv, { allowFailure: true });
     if (!argv.dryRun) normalizeBunLockfile(project.rootDirPath);
     if (exitCode !== 0) {
-      console.info(chalk.red(chalk.bold(`Failed (exit code ${exitCode}):`), installCommand));
+      console.info(colorize('red', `${colorize('bold', `Failed (exit code ${exitCode}):`)} ${installCommand}`));
       throw new PackageCommandError(exitCode);
     }
   });
@@ -186,7 +182,7 @@ async function verifyWording(
   const startedAt = Date.now();
   const isNatural = await checkWording(project, files);
   if (isNatural === false) {
-    console.info(chalk.red(chalk.bold('Failed:'), step.name));
+    console.info(colorize('red', `${colorize('bold', 'Failed:')} ${step.name}`));
     throw new PackageCommandError(1);
   }
   if (isNatural) progress.steps.push({ ...step, durationMs: Date.now() - startedAt });
@@ -219,21 +215,26 @@ async function runProjectTest(project: Project, argv: VerifyCodeCommandArgv): Pr
   if (exitCode === 0) return;
 
   if (!project.packageJson.scripts?.['db-reset']) {
-    console.info(chalk.red(chalk.bold(`Failed (exit code ${exitCode}):`), 'test'));
+    console.info(colorize('red', `${colorize('bold', `Failed (exit code ${exitCode}):`)} test`));
     throw new PackageCommandError(exitCode);
   }
 
   console.info(
-    chalk.yellow('Tests failed. This project defines "db-reset", so wb will reset the database once and retry tests.')
+    colorize(
+      'yellow',
+      'Tests failed. This project defines "db-reset", so wb will reset the database once and retry tests.'
+    )
   );
   await runPackageCommand(`${project.packageManagerCommand} db-reset`, findTestProject(project, testArgv), testArgv);
 
   const retryExitCode = await test(testArgv, { exitIfFailed: false });
   if (retryExitCode !== 0) {
-    console.info(chalk.red(chalk.bold(`Failed (exit code ${retryExitCode}):`), 'test after db-reset retry'));
+    console.info(
+      colorize('red', `${colorize('bold', `Failed (exit code ${retryExitCode}):`)} test after db-reset retry`)
+    );
     throw new PackageCommandError(retryExitCode);
   }
-  console.info(chalk.green('Tests passed after db-reset retry.'));
+  console.info(colorize('green', 'Tests passed after db-reset retry.'));
 }
 
 function findTestProject(project: Project, argv: TestCommandArgv): Project {
@@ -300,7 +301,7 @@ async function runStep<T>(
 async function runInProcessCommand(commandName: string, command: () => Promise<number | undefined>): Promise<number> {
   const exitCode = (await command()) ?? 0;
   if (exitCode !== 0) {
-    console.info(chalk.red(chalk.bold(`Failed (exit code ${exitCode}):`), commandName));
+    console.info(colorize('red', `${colorize('bold', `Failed (exit code ${exitCode}):`)} ${commandName}`));
     throw new PackageCommandError(exitCode);
   }
   return exitCode;
@@ -321,10 +322,12 @@ function printVerifySummary(steps: VerifyStep[], dryRun: boolean): void {
   // `--dry-run` skips command execution, so every step took no time and verified nothing: a green
   // "Verified" recap would claim exactly the work the flag suppressed. List what would run instead.
   if (dryRun) {
-    console.info('\n' + chalk.cyan(chalk.bold('Dry run — nothing was executed. Steps that would run:')));
+    console.info('\n' + colorize('cyan', colorize('bold', 'Dry run — nothing was executed. Steps that would run:')));
     for (const step of steps) {
       // Pad only when a detail follows, so a detail-less step does not emit trailing whitespace.
-      console.info(`  - ${step.detail ? step.name.padEnd(nameWidth) + chalk.gray(`  ${step.detail}`) : step.name}`);
+      console.info(
+        `  - ${step.detail ? step.name.padEnd(nameWidth) + colorize('gray', `  ${step.detail}`) : step.name}`
+      );
     }
     return;
   }
@@ -332,11 +335,11 @@ function printVerifySummary(steps: VerifyStep[], dryRun: boolean): void {
   const durations = steps.map((step) => formatStepDuration(step.durationMs));
   const durationWidth = Math.max(...durations.map((duration) => duration.length));
   const totalDurationMs = steps.reduce((total, step) => total + step.durationMs, 0);
-  console.info('\n' + chalk.green(chalk.bold(`Verified in ${formatStepDuration(totalDurationMs)}:`)));
+  console.info('\n' + colorize('green', colorize('bold', `Verified in ${formatStepDuration(totalDurationMs)}:`)));
   for (const [index, step] of steps.entries()) {
     const duration = (durations[index] as string).padStart(durationWidth);
     const detail = step.detail ? `  ${step.detail}` : '';
-    console.info(chalk.green('  ✔ ') + step.name.padEnd(nameWidth) + chalk.gray(`  ${duration}${detail}`));
+    console.info(colorize('green', '  ✔ ') + step.name.padEnd(nameWidth) + colorize('gray', `  ${duration}${detail}`));
   }
 }
 

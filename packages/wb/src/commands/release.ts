@@ -3,11 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 
+import { defineCommand } from '@willbooster/args';
 import { spawnAsync, treeKill } from '@willbooster/shared-lib-node/src';
 import { escapeRegExp, getErrorMessage } from '@willbooster/shared-lib/src';
-import chalk from 'chalk';
 import type { PackageJson } from 'type-fest';
-import type { ArgumentsCamelCase, Argv, CommandModule, InferredOptionTypes } from 'yargs';
 import { z } from 'zod';
 
 import type { Project } from '../project.js';
@@ -16,38 +15,40 @@ import { releasePluginConfigSchema, releasePluginName } from '../release/draftRe
 import { createGitHubClient } from '../release/http.js';
 import { readPublishedManifest, verifyPublishRegistryAuth } from '../release/npmRegistryAuth.js';
 import { handlePendingReleases } from '../release/pendingRelease.js';
-import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { type SharedArgs, sharedOptions } from '../sharedOptions.js';
 import { prependNodeModulesBinToPath } from '../utils/binPath.js';
 import { isCI } from '../utils/ci.js';
+import { colorize } from '../utils/colorize.js';
 
 /** semantic-release's own npm plugin and its replacement, this package's main export. */
 const npmPlugins: ReadonlySet<unknown> = new Set(['@semantic-release/npm', '@willbooster/wb']);
 
-type ReleaseArgv = Partial<ArgumentsCamelCase<InferredOptionTypes<typeof sharedOptionsBuilder>>> & {
-  args?: unknown[];
-  '--'?: unknown[];
+type ReleaseArgv = Partial<SharedArgs> & {
+  args?: string[];
 };
 
-export const releaseCommand: CommandModule = {
-  command: 'release [args..]',
-  describe:
-    'Run semantic-release (or multi-semantic-release) so that repositories using Bun isolated installs can publish to npm: ' +
-    "reinstall with the hoisted linker (npm cannot walk Bun's isolated node_modules layout), " +
-    'rewrite `workspace:` ranges npm cannot parse, run the release, then restore the modified files. ' +
+export const releaseCommand = defineCommand({
+  name: 'release',
+  description: 'Run semantic-release (or multi-semantic-release) for Bun isolated installs',
+  epilogue:
+    "When the semantic-release configuration includes an npm publish plugin (or its plugin list cannot be determined statically), prepares an npm-compatible layout before running the release (reinstalling with the hoisted linker if bunfig.toml uses Bun's isolated linker and rewriting `workspace:` ranges npm cannot parse), then restores the modified files afterward. " +
     'Extra arguments (e.g. `--debug`, after `--`) are forwarded to the release command. ' +
-    'Before running semantic-release (not multi-semantic-release), fail unless `npm whoami` authenticates against each registry other than npmjs.org that the npm publish plugin publishes to, or when those registries cannot be determined. ' +
-    'When semantic-release fails after pushing the version tag and the run can establish that nothing was published, delete the tag and its note and print how to release the version again; otherwise keep the tag and print the manual recovery. ' +
-    `With the ${releasePluginName} semantic-release plugin, first complete a release that a failed run left pending.`,
-  builder: (yargs: Argv<unknown>) => yargs.parserConfiguration({ 'populate--': true }),
-  async handler(argv) {
-    await release(argv as ReleaseArgv);
+    'Before running semantic-release (not multi-semantic-release), fails unless `npm whoami` authenticates against each registry other than npmjs.org that the npm publish plugin publishes to, or when those registries cannot be determined. ' +
+    'When semantic-release fails after pushing the version tag and the run can establish that nothing was published, deletes the tag and its note and prints how to release the version again; otherwise keeps the tag and prints the manual recovery. ' +
+    `With the ${releasePluginName} semantic-release plugin, first completes a release that a failed run left pending.`,
+  options: sharedOptions,
+  positionals: {
+    args: { type: 'string', variadic: true, secret: true, description: 'Arguments for semantic-release' },
   },
-};
+  async run(argv) {
+    await release(argv);
+  },
+});
 
 export async function release(argv: ReleaseArgv, projectPathForTesting?: string): Promise<void> {
   const projects = findRootAndSelfProjects(argv, false, projectPathForTesting);
   if (!projects) {
-    console.error(chalk.red('No project found.'));
+    console.error(colorize('red', 'No project found.'));
     process.exit(1);
   }
   // semantic-release must run at the repository root: it reads the git repo and, for monorepos,
@@ -76,7 +77,7 @@ export async function release(argv: ReleaseArgv, projectPathForTesting?: string)
     try {
       if (activeChild.current?.pid) treeKill(activeChild.current.pid, signal);
     } catch (error) {
-      console.error(chalk.red(`Failed to terminate the release child process tree: ${String(error)}`));
+      console.error(colorize('red', `Failed to terminate the release child process tree: ${String(error)}`));
       activeChild.current?.kill(signal);
     }
     // The pending-release step has modified no file to restore, so it stops at once instead of starting its next
@@ -105,7 +106,8 @@ export async function release(argv: ReleaseArgv, projectPathForTesting?: string)
         // publish plugin shells out to) can digest the checkout; without that plugin
         // the release runs directly on the isolated layout (issue #1000).
         console.info(
-          chalk.cyan(
+          colorize(
+            'cyan',
             'Skipping the hoisted reinstall because the semantic-release configuration includes no npm publish plugin.'
           )
         );
@@ -124,7 +126,7 @@ export async function release(argv: ReleaseArgv, projectPathForTesting?: string)
   } catch (error) {
     // Errors must unwind through this try (never `process.exit` inside it): the restore below is
     // the only thing that undoes the bunfig/package.json mutations.
-    console.error(chalk.red(getErrorMessage(error)));
+    console.error(colorize('red', getErrorMessage(error)));
     exitCode = 1;
   } finally {
     // On failure or interruption, restore byte-for-byte: semantic-release may have left PARTIAL
@@ -136,7 +138,7 @@ export async function release(argv: ReleaseArgv, projectPathForTesting?: string)
     }
     if (restoredFilePaths.length > 0) {
       console.info(
-        chalk.cyan(`Restored ${restoredFilePaths.map((p) => path.relative(project.dirPath, p)).join(', ')}.`)
+        colorize('cyan', `Restored ${restoredFilePaths.map((p) => path.relative(project.dirPath, p)).join(', ')}.`)
       );
     }
     // The hint applies only when the hoisted reinstall actually ran; bunfig.toml is snapshotted
@@ -146,7 +148,8 @@ export async function release(argv: ReleaseArgv, projectPathForTesting?: string)
     );
     if (reinstalledWithHoistedLinker && !isCI(project.env.CI)) {
       console.info(
-        chalk.yellow(
+        colorize(
+          'yellow',
           'node_modules now uses the hoisted layout; run a clean reinstall (`rm -rf node_modules packages/*/node_modules && bun install`) to restore the isolated layout.'
         )
       );
@@ -190,7 +193,7 @@ async function handlePendingReleasesIfConfigured(
 }
 
 function getForwardedArgs(argv: ReleaseArgv): string[] {
-  return [...(argv.args ?? []), ...(argv['--'] ?? [])].map(String);
+  return argv.args ?? [];
 }
 
 interface ActiveChildRef {
@@ -214,7 +217,7 @@ async function spawnAndWait(
     if (onStdout) child.stdout?.on('data', onStdout);
     child.on('error', (error) => {
       activeChild.current = undefined;
-      console.error(chalk.red(String(error)));
+      console.error(colorize('red', String(error)));
       resolve(1);
     });
     child.on('exit', (code) => {
@@ -378,7 +381,7 @@ async function reinstallWithHoistedLinker(
   const bunfig = fs.readFileSync(bunfigPath, 'utf8');
   const hoistedBunfig = buildHoistedBunfig(bunfig);
   if (hoistedBunfig === bunfig) return;
-  console.info(chalk.cyan('Clean-reinstalling with the hoisted linker so npm can walk node_modules...'));
+  console.info(colorize('cyan', 'Clean-reinstalling with the hoisted linker so npm can walk node_modules...'));
   if (argv.dryRun) return;
 
   modifiedFiles.set(bunfigPath, Buffer.from(bunfig, 'utf8'));
@@ -447,7 +450,9 @@ async function rewriteWorkspaceRangesInManifests(
     const rewritten = rewriteWorkspaceRanges(original);
     if (rewritten === original) continue;
 
-    console.info(chalk.cyan(`Rewriting workspace: ranges in ${path.relative(project.dirPath, packageJsonPath)}...`));
+    console.info(
+      colorize('cyan', `Rewriting workspace: ranges in ${path.relative(project.dirPath, packageJsonPath)}...`)
+    );
     if (!argv.dryRun) {
       fs.writeFileSync(packageJsonPath, rewritten, 'utf8');
     }
@@ -615,7 +620,7 @@ async function runSemanticRelease(
   const env = { ...project.env };
   prependNodeModulesBinToPath(project.dirPath, env);
   const command = buildReleaseCommand(project, releasePackageName, forwardedArgs);
-  console.info(chalk.cyan(`Running: ${command.join(' ')}`));
+  console.info(colorize('cyan', `Running: ${command.join(' ')}`));
   if (argv.dryRun) return 0;
 
   // multi-semantic-release tags each package separately, so a failure leaves tags that may be fully released, and
@@ -690,7 +695,8 @@ async function rollBackUnpublishedTags(
   const refsAfter = await listRemoteReleaseRefs(project.dirPath);
   if (!refsAfter) {
     console.error(
-      chalk.red(
+      colorize(
+        'red',
         'Could not read the remote tags after the failed release, so a tag it may have pushed is not rolled back. Check the remote: a tag that no publish step released makes a re-run release nothing until the tag and its semantic-release note are deleted.'
       )
     );
@@ -706,7 +712,8 @@ async function rollBackUnpublishedTags(
         : await findPossiblePublish(project, tag, stripVTControlCharacters(output));
     if (possiblePublish) {
       console.error(
-        chalk.red(
+        colorize(
+          'red',
           `The release failed after pushing ${tag}, but ${possiblePublish}, so the tag is kept and a re-run will not release it again. If the version was published, complete the remaining publish steps manually; otherwise delete the tag and its semantic-release note before re-running.`
         )
       );
@@ -717,7 +724,8 @@ async function rollBackUnpublishedTags(
   const releaseRefs = newTags.flatMap((tag) => [`refs/tags/${tag}`, `refs/notes/semantic-release-${tag}`]);
   const remainingRefs = await deleteRefs(project, releaseRefs, refsAfter);
   console.error(
-    chalk.red(
+    colorize(
+      'red',
       remainingRefs.length > 0
         ? `No publish step released ${tagList}, but deleting ${remainingRefs.join(', ')} failed. Delete them manually before re-running, or a re-run releases nothing (an orphaned note fails the next release).`
         : tagsPreparedCommit
@@ -835,7 +843,7 @@ async function deleteRefs(project: Project, refs: string[], remoteRefs: Map<stri
       try {
         await github('DELETE', `git/${ref}`);
       } catch (error) {
-        console.error(chalk.red(getErrorMessage(error)));
+        console.error(colorize('red', getErrorMessage(error)));
         remainingRefs.push(ref);
       }
     }

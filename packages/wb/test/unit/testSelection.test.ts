@@ -292,13 +292,16 @@ it.each(
 );
 
 it.each(['test', 'verify'])(
-  'explains non-string grep values for %s without running tests',
+  'rejects a negated or repeated grep for %s without running tests',
   async (command) => {
     const dir = await createFixture();
-    for (const args of [['--no-grep'], ['--grep', 'first', '--grep', 'second']]) {
+    for (const { args, message } of [
+      { args: ['--no-grep'], message: "unknown option '--no-grep'" },
+      { args: ['--grep', 'first', '--grep', 'second'], message: "option '--grep <string>' cannot be repeated" },
+    ]) {
       const result = await runCli(dir, [command, ...(command === 'verify' ? ['--full'] : []), ...args]);
       expect(result.status).toBe(1);
-      expect(result.stdout + result.stderr).toContain('--grep takes exactly one regular expression.');
+      expect(result.stdout + result.stderr).toContain(message);
       expect(await fs.exists(path.join(dir, 'executed'))).toBe(false);
       expect(await fs.exists(path.join(dir, '.wb'))).toBe(false);
     }

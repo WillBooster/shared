@@ -53,3 +53,15 @@ function closeServer(server: net.Server | http.Server): Promise<void> {
     });
   });
 }
+
+it.each([
+  ['http://user:FAKE@127.0.0.1:1/FAKE?token=FAKE', 'Timed out waiting for the resource.'],
+  ['tcp://FAKE@localhost:1', 'Timed out waiting for the resource.'],
+  ['htp://localhost/?token=FAKE', 'Unsupported resource.'],
+  ['localhost/?token=FAKE', 'Unsupported resource.'],
+  ['tcp:user:FAKE@localhost:1', 'Invalid TCP resource.'],
+])('reports the failure of %s without its credentials', async (resource, expected) => {
+  const error = await waitOn(resource, { interval: 10, timeout: 50 }).catch(String);
+  expect(error).toContain(expected);
+  expect(error).not.toContain('FAKE');
+});

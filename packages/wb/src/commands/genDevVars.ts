@@ -1,35 +1,33 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { defineCommand } from '@willbooster/args';
 import { writeFileAtomicSync } from '@willbooster/shared-lib-node/src';
-import chalk from 'chalk';
-import type { ArgumentsCamelCase, Argv, CommandModule, InferredOptionTypes } from 'yargs';
 
 import { findSelfProjectOrExit } from '../project.js';
-import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { sharedOptions } from '../sharedOptions.js';
 import { resolveCloudflareMode, resolveLocalCloudflareConfig } from '../utils/cloudflareConfig.js';
+import { colorize } from '../utils/colorize.js';
 import { resolveDeclaredSecrets } from '../utils/workerSecrets.js';
 
 // A locally served Worker reads the values of its declared secrets from a .dev.vars file next to
 // its config file in preference to its process environment, from which Wrangler would also let
 // any variable named like a config value replace it. This command bridges the fnox-managed values
 // to that file.
-const builder = {} as const;
-
-type GenDevVarsCommandOptions = InferredOptionTypes<typeof builder & typeof sharedOptionsBuilder>;
-type GenDevVarsCommandArgv = ArgumentsCamelCase<GenDevVarsCommandOptions & { path?: string }>;
-
-export const genDevVarsCommand: CommandModule<unknown, GenDevVarsCommandOptions> = {
-  command: 'gen-dev-vars [path]',
-  describe:
-    'Generate a .dev.vars file for a locally served Worker: the secrets cloudflare.config.ts declares with bindings.secret(), with their values from fnox or the environment.',
-  builder: (yargs) =>
-    yargs.positional('path', {
+export const genDevVarsCommand = defineCommand({
+  name: 'gen-dev-vars',
+  description: 'Generate a .dev.vars file for a locally served Cloudflare Worker',
+  epilogue:
+    'Writes the secrets cloudflare.config.ts declares with bindings.secret(), with their values from fnox or the environment.',
+  options: sharedOptions,
+  positionals: {
+    path: {
       description:
         'Output path of the generated file (default: .dev.vars.<mode>, which the local runtime reads for that mode).',
       type: 'string',
-    }) as unknown as Argv<GenDevVarsCommandOptions>,
-  async handler(argv: GenDevVarsCommandArgv) {
+    },
+  },
+  async run(argv) {
     const project = findSelfProjectOrExit(argv);
 
     const mode = resolveCloudflareMode(project);
@@ -40,7 +38,7 @@ export const genDevVarsCommand: CommandModule<unknown, GenDevVarsCommandOptions>
       .map(([key, value]) => `${key}=${quoteDotenvValue(key, value)}`);
     const outputPath = path.resolve(project.dirPath, argv.path ?? `.dev.vars.${mode}`);
     if (argv.dryRun) {
-      console.info(chalk.cyan(`Would generate ${outputPath} with ${lines.length} declared secrets.`));
+      console.info(colorize('cyan', `Would generate ${outputPath} with ${lines.length} declared secrets.`));
       return;
     }
 
@@ -50,9 +48,9 @@ export const genDevVarsCommand: CommandModule<unknown, GenDevVarsCommandOptions>
     if (!fs.existsSync(outputPath) || fs.readFileSync(outputPath, 'utf8') !== content) {
       writeFileAtomicSync(outputPath, content);
     }
-    console.info(chalk.green(`Generated ${outputPath} with ${lines.length} declared secrets.`));
+    console.info(colorize('green', `Generated ${outputPath} with ${lines.length} declared secrets.`));
   },
-};
+});
 
 /**
  * Quote the value of `key` for .dev.vars, which the local Worker runtime reads with the `dotenv` package.

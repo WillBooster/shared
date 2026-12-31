@@ -1,31 +1,24 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import chalk from 'chalk';
-import type { ArgumentsCamelCase, CommandModule, InferredOptionTypes } from 'yargs';
+import { defineCommand } from '@willbooster/args';
 
 import { findSelfProjectOrExit } from '../project.js';
 import { runWithSpawn } from '../scripts/run.js';
-import type { sharedOptionsBuilder } from '../sharedOptionsBuilder.js';
+import { type SharedArgs, sharedOptions } from '../sharedOptions.js';
+import { colorize } from '../utils/colorize.js';
 
-const checkEnvBuilder = {} as const;
-
-export const checkEnvCommand: CommandModule<
-  unknown,
-  InferredOptionTypes<typeof checkEnvBuilder & typeof sharedOptionsBuilder>
-> = {
-  command: 'check-env',
-  describe:
-    'Verify that every fnox-declared environment variable and secret resolves for the current WB_ENV. Prefix scripts that write to remote environments with this command to fail fast on missing secrets.',
-  builder: checkEnvBuilder,
-  async handler(argv) {
+export const checkEnvCommand = defineCommand({
+  name: 'check-env',
+  description: 'Verify that every fnox-declared environment variable and secret resolves for the current WB_ENV',
+  epilogue: 'Prefix scripts that write to remote environments with this command to fail fast on missing secrets.',
+  options: sharedOptions,
+  async run(argv) {
     await checkEnv(argv);
   },
-};
+});
 
-export type CheckEnvArgv = ArgumentsCamelCase<
-  InferredOptionTypes<typeof checkEnvBuilder & typeof sharedOptionsBuilder>
->;
+export type CheckEnvArgv = SharedArgs;
 
 /**
  * `exportedOnly` checks only the variables fnox exports for the profile, skipping `env = false`
@@ -51,7 +44,7 @@ export async function checkEnv(argv: CheckEnvArgv, { exportedOnly = false } = {}
     { exitIfFailed: false }
   );
   if (exitCode !== 0) {
-    console.error(chalk.red(`Failed to resolve fnox-declared environment variables for profile "${profile}".`));
+    console.error(colorize('red', `Failed to resolve fnox-declared environment variables for profile "${profile}".`));
     process.exit(exitCode);
   }
   console.info(`All fnox-declared environment variables resolve for profile "${profile}".`);
