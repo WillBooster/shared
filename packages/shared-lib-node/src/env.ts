@@ -319,7 +319,7 @@ function runFnoxExport(
     if (reason.includes('fnox::profile::not_found')) {
       const profile = cascade || env.FNOX_PROFILE;
       throw new MissingFnoxProfileError(
-        `Failed to select the fnox profile "${profile}". Declare the missing profile in fnox.toml (its table may be empty) or select another environment.\n${reason}`
+        `Failed to select the fnox profile "${profile}". Select an existing profile or declare the missing one in fnox.toml (its table may be empty).\n${reason}`
       );
     }
     if (!options.quiet) {

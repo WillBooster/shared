@@ -215,7 +215,8 @@ describe.each(['node', 'bun'])('%s: bin/index.js dotenv fast path', (runtime) =>
     ]) {
       const result = await spawnAsync(runtimePath, [binIndexPath, ...args], {
         cwd: projectDirPath,
-        env: { PATH: process.env.PATH, HOME: process.env.HOME, WB_GC_CHECKED: '1' },
+        // The user's global fnox configuration may declare the profile.
+        env: { PATH: process.env.PATH, HOME: process.env.HOME, FNOX_CONFIG_DIR: projectDirPath, WB_GC_CHECKED: '1' },
       });
       expect(result.stderr).toContain("Profile 'development' not found");
       expect(result.stderr).not.toContain('    at ');
