@@ -201,6 +201,64 @@ describe.each(['node', 'bun'])('%s: bin/index.js dotenv fast path', (runtime) =>
     expect(result.status).toBe(0);
   });
 
+  it.if(isFnoxAvailable)('loads TZ from fnox unless the environment sets it', async () => {
+    await fs.mkdir(path.join(projectDirPath, '.git'), { recursive: true });
+    await fs.writeFile(path.join(projectDirPath, 'package.json'), '{}');
+    await fs.writeFile(
+      path.join(projectDirPath, 'fnox.toml'),
+      '[secrets]\nTZ = { default = "Asia/Tokyo" }\n\n[profiles.development]\n'
+    );
+    await fs.writeFile(path.join(projectDirPath, 'probe.js'), "console.log('TZ:' + process.env.TZ);\n");
+
+    for (const args of [
+      ['dotenv', '--', 'node', 'probe.js'],
+      // An option before the command leaves the startup fast path.
+      ['dotenv', '--verbose', '--', 'node', 'probe.js'],
+      ['run', 'probe.js'],
+    ]) {
+      for (const [env, expected] of [
+        [{}, 'Asia/Tokyo'],
+        [{ TZ: 'America/New_York' }, 'America/New_York'],
+      ] as const) {
+        const result = await spawnAsync(runtimePath, [binIndexPath, ...args], {
+          cwd: projectDirPath,
+          env: {
+            PATH: process.env.PATH,
+            HOME: process.env.HOME,
+            FNOX_CONFIG_DIR: projectDirPath,
+            WB_GC_CHECKED: '1',
+            ...env,
+          },
+        });
+        expect(result.stdout, result.stderr).toContain(`TZ:${expected}\n`);
+      }
+    }
+  });
+
+  it.if(isFnoxAvailable)('exits without running the command when the selected profile is not declared', async () => {
+    await fs.mkdir(path.join(projectDirPath, '.git'), { recursive: true });
+    await fs.writeFile(path.join(projectDirPath, 'package.json'), '{}');
+    await fs.writeFile(path.join(projectDirPath, 'fnox.toml'), '[secrets]\nCOLOR = { default = "base" }\n');
+    await fs.writeFile(path.join(projectDirPath, 'probe.js'), "console.log('executed');\n");
+
+    for (const args of [
+      ['dotenv', '--', 'echo', 'executed'],
+      // An option before the command leaves the startup fast path.
+      ['dotenv', '--verbose', '--', 'echo', 'executed'],
+      ['run', 'probe.js'],
+    ]) {
+      const result = await spawnAsync(runtimePath, [binIndexPath, ...args], {
+        cwd: projectDirPath,
+        // The user's global fnox configuration may declare the profile.
+        env: { PATH: process.env.PATH, HOME: process.env.HOME, FNOX_CONFIG_DIR: projectDirPath, WB_GC_CHECKED: '1' },
+      });
+      expect(result.stderr).toContain("Profile 'development' not found");
+      expect(result.stderr).not.toContain('    at ');
+      expect(result.stdout).not.toContain('executed');
+      expect(result.status).toBe(1);
+    }
+  });
+
   it.if(isFnoxAvailable)('overrides an inherited value with a profile key repeating the base value', async () => {
     // The forced mode must win over the parent shell for every key the profile itself declares,
     // including one whose value coincides with the base value

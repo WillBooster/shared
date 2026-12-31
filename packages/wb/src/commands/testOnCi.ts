@@ -10,7 +10,7 @@ import { selectScripts } from '../scripts/execution/selectScripts.js';
 import { normalizeScript, runWithSpawn } from '../scripts/run.js';
 import { buildEnvReaderOptionArgs, sharedOptions } from '../sharedOptions.js';
 import { colorize } from '../utils/colorize.js';
-import { PackageCommandError } from '../utils/packageCommand.js';
+import { PackageCommandError, reportCommandError } from '../utils/packageCommand.js';
 import { buildShellCommand, buildShellEnvironmentAssignment } from '../utils/shell.js';
 import { findTestStructureViolations, printTestStructureViolations } from '../utils/testStructure.js';
 import { getDefaultUnitTargets, POST_TEST_SCRIPT_NAME } from './test.js';
@@ -66,8 +66,7 @@ export async function testOnCi(argv: CiArgv): Promise<void> {
     await runTests(projects.descendants, { ...argv, silent: false }, steps);
   } catch (error) {
     interrupted = true;
-    if (!(error instanceof PackageCommandError)) console.error(error);
-    process.exitCode = error instanceof PackageCommandError ? error.exitCode : 1;
+    process.exitCode = reportCommandError(error);
   } finally {
     const budgetReport = argv.dryRun ? undefined : buildTimeBudgetReport(steps, argv.maxMinutes);
     if (budgetReport) process.exitCode ||= 1;

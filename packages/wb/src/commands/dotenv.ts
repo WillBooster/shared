@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { defineCommand } from '@willbooster/args';
 import {
   expandEnv,
+  isExported,
   readFnoxEnvironmentVariables,
   removeNpmAndYarnEnvironmentVariables,
 } from '@willbooster/shared-lib-node/src';
@@ -142,7 +143,7 @@ function readAndApplyEnvironmentVariables(argv: SharedArgs, cwd: string): void {
   // forced profile (see applyIsolatedInstancePort in src/utils/cloudflare.ts).
   const keptKeys = new Set(process.env.WB_ISOLATED_INSTANCE_PORT ? ['PORT', 'NEXT_PUBLIC_BASE_URL'] : []);
   for (const [key, value] of Object.entries(envVars)) {
-    if (!(key in process.env)) {
+    if (!isExported(key)) {
       process.env[key] = value;
       continue;
     }

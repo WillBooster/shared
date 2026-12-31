@@ -100,7 +100,7 @@ function readAndApplyEnvironmentVariables(cwd) {
   // forced profile (see applyIsolatedInstancePort in src/utils/cloudflare.ts).
   const keptKeys = new Set(process.env.WB_ISOLATED_INSTANCE_PORT ? ['PORT', 'NEXT_PUBLIC_BASE_URL'] : []);
   for (const [key, value] of Object.entries(envVars)) {
-    if (!(key in process.env)) {
+    if (!isExported(key)) {
       process.env[key] = value;
       continue;
     }
@@ -170,7 +170,7 @@ function readFnoxEnvironmentVariables(cwd, cascade, modeFileOverridesProcessEnv)
   const envVars = {};
   for (const [key, value] of Object.entries(secrets)) {
     if (typeof value !== 'string') continue;
-    if (key in process.env && !(modeFileOverridesProcessEnv && cascade && overridesProcessEnv(key, value))) continue;
+    if (isExported(key) && !(modeFileOverridesProcessEnv && cascade && overridesProcessEnv(key, value))) continue;
     envVars[key] = value;
   }
   return envVars;
@@ -204,8 +204,15 @@ function runFnoxExport(cwd, cascade, options) {
     // The profile-only export reports what its failure costs plus its likeliest cause, and always
     // quotes fnox's own error because other causes (e.g. a fnox too old for `--no-defaults`) look
     // identical from here.
+    const reason = result.error?.message || result.stderr?.trim() || `fnox exited with status ${result.status}`;
+    if (reason.includes('fnox::profile::not_found')) {
+      const profile = cascade || env.FNOX_PROFILE;
+      console.error(
+        `Failed to select the fnox profile "${profile}". Select an existing profile or declare the missing one in fnox.toml (its table may be empty).\n${reason}`
+      );
+      process.exit(1);
+    }
     if (!options.quiet) {
-      const reason = result.error?.message || result.stderr?.trim() || `fnox exited with status ${result.status}`;
       console.warn(
         options.profileOnly
           ? `Failed to read the "${cascade}" fnox profile's own secrets, so its values equal to the base values do not override the inherited environment variables. Make the defaults in [profiles.${cascade}.secrets] independent of the base [secrets] table. ${reason}`
@@ -224,6 +231,11 @@ function runFnoxExport(cwd, cascade, options) {
   const secrets = parsed?.secrets;
   if (!secrets || typeof secrets !== 'object' || Array.isArray(secrets)) return;
   return secrets;
+}
+
+// Mirrors isExported in @willbooster/shared-lib-node for this startup fast path.
+function isExported(name) {
+  return Object.keys(process.env).includes(name);
 }
 
 // Mirrors src/utils/ci.ts for this startup fast path.

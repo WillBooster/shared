@@ -15,7 +15,9 @@ export { consumesDockerEnv } from './dockerfile.js';
 export {
   envOptions,
   hasProjectFnoxConfig,
+  isExported,
   readEnvironmentVariables,
+  MissingFnoxProfileError,
   readAndApplyEnvironmentVariables,
   readFnoxEnvironmentVariables,
   removeNpmAndYarnEnvironmentVariables,

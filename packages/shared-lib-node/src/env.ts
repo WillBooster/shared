@@ -192,7 +192,7 @@ export function readEnvironmentVariables(
 /**
  * This function reads environment variables from the repository's fnox configuration (`fnox.toml`).
  * The base `[secrets]` table carries the development values, and `[profiles.<cascade>.secrets]`
- * overlays it; selected profiles must be declared in the configuration.
+ * overlays it. Selecting a profile that the configuration does not declare throws a {@link MissingFnoxProfileError}.
  */
 export function readFnoxEnvironmentVariables(
   cwd: string,
@@ -250,7 +250,7 @@ export function readFnoxEnvironmentVariables(
     // requested cascade profile should win over the stale activation.)
     if (
       !options?.ignoreProcessEnv &&
-      key in process.env &&
+      isExported(key) &&
       !(options?.modeFileOverridesProcessEnv && cascade && overridesProcessEnv(key, value))
     ) {
       continue;
@@ -260,6 +260,9 @@ export function readFnoxEnvironmentVariables(
   }
   return [envVars, keys];
 }
+
+/** The configuration does not declare the selected fnox profile. */
+export class MissingFnoxProfileError extends Error {}
 
 function runFnoxExport(
   cwd: string,
@@ -312,8 +315,14 @@ function runFnoxExport(
     // The profile-only export reports what its failure costs plus its likeliest cause, and always
     // quotes fnox's own error because other causes (e.g. a fnox too old for `--no-defaults`) look
     // identical from here.
+    const reason = result.error?.message || result.stderr?.trim() || `fnox exited with status ${result.status}`;
+    if (reason.includes('fnox::profile::not_found')) {
+      const profile = cascade || env.FNOX_PROFILE;
+      throw new MissingFnoxProfileError(
+        `Failed to select the fnox profile "${profile}". Select an existing profile or declare the missing one in fnox.toml (its table may be empty).\n${reason}`
+      );
+    }
     if (!options.quiet) {
-      const reason = result.error?.message || result.stderr?.trim() || `fnox exited with status ${result.status}`;
       console.warn(
         options.profileOnly
           ? `Failed to read the "${cascade}" fnox profile's own secrets, so its values equal to the base values do not override the inherited environment variables. Make the defaults in [profiles.${cascade}.secrets] independent of the base [secrets] table. ${reason}`
@@ -391,6 +400,11 @@ function readMiseEnvironmentVariables(
   return [envVars, keys];
 }
 
+/** Whether the variable exists in `process.env`: in Bun, `'TZ' in process.env` is true even when `TZ` is unset. */
+export function isExported(name: string): boolean {
+  return Object.keys(process.env).includes(name);
+}
+
 function hasProjectMiseConfig(cwd: string): boolean {
   return hasAncestorContaining(cwd, ['mise.toml', '.mise.toml']);
 }
@@ -429,7 +443,7 @@ export function readAndApplyEnvironmentVariables(
     // Existing process.env keys are kept: envVars may deliberately contain differing values that
     // must win only in the returned record (mise cascade-profile values, forced-mode overrides
     // consumed via `project.env`), never clobber the caller's own process environment.
-    if (!(key in process.env)) {
+    if (!isExported(key)) {
       process.env[key] = value;
     }
   }

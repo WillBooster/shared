@@ -11,9 +11,9 @@ const genCodeSegmentPattern = /^bun\s+wb\s+gen-code$/u;
 // A runner delegating to one of this package's own scripts, e.g. `bun run gen-types`.
 const scriptRunnerPattern = /^bun\s+run\s+(\S+)$/u;
 
-// Anything wbfy's `&&` split cannot model (pipes, sequencing, redirections, quoting, substitutions, directory
+// Anything wbfy's `&&` split cannot model (pipes, sequencing, background jobs, redirections, quoting, substitutions, directory
 // changes). Scripts containing it are left untouched instead of being rewritten from a wrong parse.
-const unsupportedShellSyntaxPattern = /[\n;|<>`$'"()]|\bcd\s/u;
+const unsupportedShellSyntaxPattern = /[\n;|<>`$'"()]|(?<!&)&(?!&)|\bcd\s/u;
 
 /**
  * Splits a script into `&&`-separated segments, or returns undefined when the script uses shell syntax wbfy
