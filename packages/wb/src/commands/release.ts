@@ -31,8 +31,7 @@ export const releaseCommand = defineCommand({
   name: 'release',
   description: 'Run semantic-release (or multi-semantic-release) for Bun isolated installs',
   epilogue:
-    "When publishing to npm, reinstalls with the hoisted linker if bunfig.toml uses Bun's isolated linker (npm cannot walk Bun's isolated node_modules layout), " +
-    'rewrites `workspace:` ranges npm cannot parse, runs the release, then restores the modified files. ' +
+    "When the semantic-release configuration includes an npm publish plugin (or its plugin list cannot be determined statically), prepares an npm-compatible layout before running the release (reinstalling with the hoisted linker if bunfig.toml uses Bun's isolated linker and rewriting `workspace:` ranges npm cannot parse), then restores the modified files afterward. " +
     'Extra arguments (e.g. `--debug`, after `--`) are forwarded to the release command. ' +
     'Before running semantic-release (not multi-semantic-release), fails unless `npm whoami` authenticates against each registry other than npmjs.org that the npm publish plugin publishes to, or when those registries cannot be determined. ' +
     'When semantic-release fails after pushing the version tag and the run can establish that nothing was published, deletes the tag and its note and prints how to release the version again; otherwise keeps the tag and prints the manual recovery. ' +
