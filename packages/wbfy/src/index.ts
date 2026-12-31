@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { defineCommand, runCli } from '@willbooster/args';
+import { defineCommand, runCli, UsageError } from '@willbooster/args';
 import { normalizeBunLockfile } from '@willbooster/shared-lib-node/src';
 import { ignoreError, ignoreErrorAsync } from '@willbooster/shared-lib/src';
 import { lt } from 'semver';
@@ -91,10 +91,16 @@ const callerRustEnvironment = Object.fromEntries(
  * out in full rather than shortened (e.g. `gate`) because the first word can also be a project path: a short name would
  * swallow a directory that happens to share it.
  */
+const rootOnlyHiddenOptions = {
+  force: { type: 'boolean', alias: 'f', hidden: true },
+  skipDeps: { type: 'boolean', alias: 'd', hidden: true },
+} as const;
+
 const applyReleaseAgeGateCommand = defineCommand({
   name: 'apply-release-age-gate',
   description:
     "Apply only the organization's minimum-release-age policy to this machine's global package-manager configs",
+  options: rootOnlyHiddenOptions,
   // Deliberately without the Bun check in willboosterifyPaths(): the gate must be appliable on a
   // machine whose Bun is outdated, which is exactly a machine that still needs gating.
   run: async () => {
@@ -108,6 +114,7 @@ const generateUserAgentConfigsCommand = defineCommand({
     "Overwrite this user's agent instruction files and status line scripts, merge settings, and update ~/.zshenv",
   epilogue:
     "Overwrites ~/.codex/AGENTS.md, ~/.claude/CLAUDE.md, ~/.gemini/GEMINI.md, and status line scripts with the organization's fixed content, merges the organization's settings into ~/.codex/config.toml (or $CODEX_HOME/config.toml when set), ~/.claude/settings.json, ~/.gemini/antigravity-cli/settings.json, ~/.gemini/config/skills.json, and ~/.gemini/settings.json, and appends a line to ~/.zshenv that makes non-interactive zsh pass unmatched globs through.",
+  options: rootOnlyHiddenOptions,
   run: async () => {
     if (!(await generateUserAgentConfigs())) process.exitCode = 1;
   },
@@ -116,6 +123,7 @@ const generateUserAgentConfigsCommand = defineCommand({
 const cargoUpdateCommand = defineCommand({
   name: 'cargo-update-approved',
   description: 'Update an approved crates.io dependency to an exact version before the minimum publish age',
+  options: rootOnlyHiddenOptions,
   positionals: {
     crate: { type: 'string', required: true, description: 'Approved crates.io crate name' },
     release: {
@@ -132,6 +140,7 @@ const updateReleaseAgeExcludesCommand = defineCommand({
   description: "Refresh only the release-age excludes in the current repository's bunfig.toml",
   epilogue:
     'Leaves other bunfig.toml settings unchanged; adds the given packages that are in-house and prints the classification as JSON.',
+  options: rootOnlyHiddenOptions,
   positionals: {
     packages: {
       type: 'string',
@@ -177,7 +186,10 @@ const wbfyCommand = defineCommand({
     cargoUpdateCommand,
     updateReleaseAgeExcludesCommand,
   ],
-  before({ verbose }) {
+  before({ verbose, force, skipDeps }, { path }) {
+    if (path.length > 0 && (force !== undefined || skipDeps !== undefined)) {
+      throw new UsageError('Options --force and --skip-deps are not supported by subcommands.');
+    }
     options.isVerbose = verbose;
   },
   async run({ paths, skipDeps, force }) {

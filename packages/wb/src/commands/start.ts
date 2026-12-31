@@ -32,7 +32,7 @@ export const startCommand = defineCommand({
       secret: true,
       named: true,
       alias: 'a',
-      description: 'Arguments for the underlying app command',
+      description: 'Arguments for the underlying app command (use -- before flags starting with -)',
     },
   },
   async run(args) {

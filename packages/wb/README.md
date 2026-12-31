@@ -63,8 +63,7 @@ Commands:
   test                    Test project
   test-on-ci              Test project on CI.
   tree-kill               Kill the given process and all descendants
-  typecheck               Run type checking
-  tc                      Run type checking
+  typecheck, tc           Run type checking
   wait-on                 Wait for an HTTP(S) URL or TCP port
 
 Options:

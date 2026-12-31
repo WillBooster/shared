@@ -57,6 +57,8 @@ interface VerificationProgress {
 export const verifyCodeCommand = defineCommand({
   name: 'verify',
   description: 'Verify project code',
+  epilogue:
+    "Test targets and --grep require --full. Does not accept arguments after '--'; pass test paths and --grep before it, or use wb test.",
   doubleDash: 'separate',
   options: { ...sharedOptions, ...options },
   positionals: testPositionals,

@@ -34,7 +34,7 @@ import { startCommand } from './commands/start.js';
 import { testCommand } from './commands/test.js';
 import { testOnCiCommand } from './commands/testOnCi.js';
 import { treeKillCommand } from './commands/treeKill.js';
-import { tcCommand, typeCheckCommand } from './commands/typecheck.js';
+import { typeCheckCommand } from './commands/typecheck.js';
 import { verifyCodeCommand } from './commands/verifyCode.js';
 import { waitOnCommand } from './commands/waitOn.js';
 import { startAutoGcIfDue } from './gc.js';
@@ -77,7 +77,6 @@ const wbCommand = defineCommand({
     testOnCiCommand,
     treeKillCommand,
     typeCheckCommand,
-    tcCommand,
     waitOnCommand,
   ],
   before({ workingDir }, context) {

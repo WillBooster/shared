@@ -40,6 +40,8 @@ import { standardWbEnvModes } from './genDockerEnv.js';
 const cleanUpLitestreamCommand = defineCommand({
   name: 'cleanup-litestream',
   description: 'Clean up temporal Litestream files',
+  doubleDash: 'positional',
+  unknownOptions: 'error',
   options: sharedOptions,
   async run(argv) {
     const allProjects = await findDatabaseOrmProjects(argv);
@@ -65,6 +67,8 @@ const createLitestreamConfigOptions = {
 const createLitestreamConfigCommand = defineCommand({
   name: 'create-litestream-config',
   description: 'Create Litestream configuration file',
+  doubleDash: 'positional',
+  unknownOptions: 'error',
   options: { ...sharedOptions, ...createLitestreamConfigOptions },
   async run(argv) {
     const allProjects = await findDatabaseOrmProjects(argv);
@@ -129,6 +133,8 @@ const deployCommand = defineCommand({
 const deployForceCommand = defineCommand({
   name: 'deploy-force',
   description: "Force to apply migration to DB utilizing Litestream's backup without initializing it",
+  doubleDash: 'positional',
+  unknownOptions: 'error',
   options: sharedOptions,
   async run(argv) {
     const allProjects = await findDatabaseOrmProjects(argv);
@@ -166,6 +172,8 @@ const litestreamConfigOptions = {
 const listBackupsCommand = defineCommand({
   name: 'list-backups',
   description: 'List Litestream backups',
+  doubleDash: 'positional',
+  unknownOptions: 'error',
   options: { ...sharedOptions, ...litestreamConfigOptions },
   async run(argv) {
     const allProjects = await findDatabaseOrmProjects(argv);
@@ -266,6 +274,8 @@ const restoreOptions = {
 const restoreCommand = defineCommand({
   name: 'restore',
   description: 'Restore DB from a Litestream backup or Turso',
+  doubleDash: 'positional',
+  unknownOptions: 'error',
   options: { ...sharedOptions, ...restoreOptions },
   async run(argv) {
     const allProjects = await findDatabaseOrmProjects(argv);
@@ -300,6 +310,8 @@ const seedOptions = {
 const seedCommand = defineCommand({
   name: 'seed',
   description: 'Populate DB with seed data',
+  doubleDash: 'positional',
+  unknownOptions: 'error',
   options: { ...sharedOptions, ...seedOptions },
   async run(argv) {
     const allProjects = await findDatabaseOrmProjects(argv);
