@@ -32,6 +32,7 @@ test.each<[string, string, Record<string, unknown>]>([
   ['a nested export', 'lib/a.js', { exports: { '.': { node: { import: ['./lib/a.js'] } } } }],
   ['an export pattern across directories', 'lib/x/foo-a.js', { exports: { './*': './lib/*.js' } }],
   ['a command', 'cli.js', { bin: { cli: 'cli.js' } }],
+  ['a command outside the listed files', 'cli.js', { bin: './cli.js', files: ['dist'] }],
 ])('keeps %s of a public package', async (_, file, manifest) => {
   const warn = spyOn(console, 'warn').mockImplementation(() => {});
   try {
@@ -87,6 +88,14 @@ test.each([{ files: ['./'] }, { exports: { './*': './*' } }])(
     expect(await fsUtil.removeConfined(path.join(dirPath, '.npmrc'))).toBe(true);
   }
 );
+
+test('keeps a shipped file that wbfy names in another case', async () => {
+  write('package.json', JSON.stringify({ files: ['claude.md'], name: 'public-package' }));
+  write('claude.md');
+  // On a case-sensitive file system, CLAUDE.md is another file, which does not exist.
+  await fsUtil.removeConfined(path.join(dirPath, 'CLAUDE.md'));
+  expect(fs.existsSync(path.join(dirPath, 'claude.md'))).toBe(true);
+});
 
 test('replaces links in a hook directory that stays', async () => {
   write('package.json', JSON.stringify({ files: ['.lefthook/own.sh'], name: 'public-package' }));

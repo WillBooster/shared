@@ -17,8 +17,9 @@ type Manifest = z.infer<typeof manifestSchema>;
 
 /** Returns the public package that names targetPath, or a file below it, in its package.json as something it ships. */
 export async function findPackageShipping(targetPath: string): Promise<string | undefined> {
-  // A linked directory hides the path that a package ships, whereas a link itself is never packed.
-  const realTargetPath = path.join(fs.realpathSync(path.dirname(targetPath)), path.basename(targetPath));
+  // npm never packs a link, whereas a link above the file, or other upper and lower case, hides its real path.
+  if (fs.lstatSync(targetPath).isSymbolicLink()) return;
+  const realTargetPath = fs.realpathSync.native(targetPath);
   for (const dirPath of listRepositoryDirPaths(realTargetPath)) {
     const manifest = readPublicManifest(dirPath);
     if (!manifest) continue;
@@ -50,8 +51,12 @@ function readPublicManifest(dirPath: string): Manifest | undefined {
 }
 
 async function listShippedFilePaths(manifest: Manifest, dirPath: string): Promise<string[]> {
-  // Bundled dependencies are of no interest here, and npm-packlist needs an installed tree for them.
-  const packageJson = { ...manifest, bundleDependencies: [] };
+  const packageJson = {
+    ...manifest,
+    // npm-packlist leaves these two to its caller. The files of bundled dependencies are of no interest here.
+    bin: listStrings(manifest.bin).map((file) => path.posix.normalize(file)),
+    bundleDependencies: [],
+  };
   const tree = { edgesOut: new Map(), isProjectRoot: true, package: packageJson, path: dirPath };
   const files = await packlist(tree as unknown as Parameters<typeof packlist>[0]);
   const packedFilePaths = files.map((file) => path.join(dirPath, file));
