@@ -29,6 +29,17 @@ test('lets the release go on when the service cannot inspect the archive', async
   expect(warn).toHaveBeenCalledTimes(2);
 });
 
+test('stops waiting for an identity token when the time for the inspection is over', async () => {
+  const timeout = spyOn(AbortSignal, 'timeout').mockImplementation(() => AbortSignal.abort(new Error('deadline')));
+  try {
+    await inspect(() => new Response('', { status: 503 }), undefined, true, true);
+  } finally {
+    timeout.mockRestore();
+  }
+
+  expect(String(warn.mock.calls[0])).toContain('deadline');
+});
+
 test('accepts an archive without a warning', async () => {
   await inspect(() => Response.json({ json: { outcome: 'pass', refusals: [] } }));
 
@@ -50,7 +61,12 @@ test('fails for a package that npm cannot pack', async () => {
   await expect(inspect(() => new Response(), undefined, false)).rejects.toThrow('npm failed');
 });
 
-async function inspect(respond: () => Response, publishConfig: object = publicNpm, canPack = true): Promise<void> {
+async function inspect(
+  respond: () => Response,
+  publishConfig: object = publicNpm,
+  canPack = true,
+  hasIdentity = false
+): Promise<void> {
   const service = Bun.serve({ port: 0, fetch: respond });
   const pkgDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-archive-inspection-test-'));
   try {
@@ -58,7 +74,9 @@ async function inspect(respond: () => Response, publishConfig: object = publicNp
       path.join(pkgDir, 'package.json'),
       JSON.stringify({ name: '@example/package', publishConfig, version: '1.0.0' })
     );
-    await inspectReleaseArchive(pkgDir, { PKG_PREFLIGHT_URL: `http://localhost:${service.port}` }, async (args) => {
+    const url = `http://localhost:${service.port}`;
+    const env = { PKG_PREFLIGHT_URL: url, ...(hasIdentity && { ACTIONS_ID_TOKEN_REQUEST_URL: `${url}/token?` }) };
+    await inspectReleaseArchive(pkgDir, env, async (args) => {
       if (!canPack) throw new Error('npm failed');
       if (args[0] === 'pack') fs.writeFileSync(path.join(args.at(-1) as string, 'example.tgz'), 'archive');
     });

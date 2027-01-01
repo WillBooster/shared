@@ -17,7 +17,6 @@ const manifestSchema = z.object({
 
 const responseSchema = z.object({
   json: z.object({
-    /** Absent while the service only warns. */
     stopsRelease: z.boolean().optional(),
     outcome: z.string(),
     baselineVersion: z.string().optional(),
@@ -28,10 +27,9 @@ const responseSchema = z.object({
 /**
  * Lets pkg-preflight inspect the archive that npm would publish from `pkgDir` to npmjs.org. CI would refuse that version
  * in every repository that updates to it, and npm keeps a published version, so call this before any registry and any tag
- * has the version. The identity
- * token proves the repository, the commit, and the run, with which the service records a refusal. The service decides
- * whether a refusal throws or only warns. An archive that it cannot inspect only
- * causes a warning, since those repositories inspect it again.
+ * has the version. The identity token proves the repository, the commit, and the run, with which the service records a
+ * refusal. The service decides whether a refusal throws or only warns. An archive that it cannot inspect only causes a
+ * warning, since those repositories inspect it again.
  */
 export async function inspectReleaseArchive(
   pkgDir: string,
@@ -52,15 +50,17 @@ export async function inspectReleaseArchive(
 
   const archive = await pack(pkgDir, runNpm);
   let result: z.infer<typeof responseSchema>['json'];
+  const signal = AbortSignal.timeout(timeoutMilliseconds);
   try {
-    const identityToken = env.ACTIONS_ID_TOKEN_REQUEST_URL && (await fetchGitHubIdentityToken(env, 'pkg-preflight'));
+    const identityToken =
+      env.ACTIONS_ID_TOKEN_REQUEST_URL && (await fetchGitHubIdentityToken(env, 'pkg-preflight', signal));
     const response = await fetchWithRetry(
       `${env.PKG_PREFLIGHT_URL ?? defaultServiceUrl}/rpc/inspectReleaseArchive`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ json: { archive, identityToken, name, version } }),
-        signal: AbortSignal.timeout(timeoutMilliseconds),
+        signal,
       },
       { repeatable: true }
     );
