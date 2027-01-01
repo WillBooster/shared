@@ -438,6 +438,21 @@ describe('wb deploy for .railway/railway.ts', () => {
     expect(result.stderr).not.toContain('TimeoutNegativeWarning');
   });
 
+  it('tells the deploy workflow whether the job may have changed what is deployed', async () => {
+    const actionsEnv = { GITHUB_ACTIONS: 'true', RUNNER_TEMP: projectDirPath, WB_ENV: 'production' };
+    const listRecords = async (): Promise<string[]> => {
+      const names = await fs.readdir(projectDirPath);
+      return names.filter((name) => name.startsWith('wb-deploy-')).toSorted();
+    };
+
+    await runWb(projectDirPath, ['deploy'], [safeUpdate], { ...actionsEnv, FAKE_RAILWAY_PLAN_DESTRUCTIVE: '1' });
+    expect(await listRecords()).toEqual(['wb-deploy-started']);
+    await runWb(projectDirPath, ['deploy'], [safeUpdate], { ...actionsEnv, FAKE_RAILWAY_VARIABLES_FAIL: '1' });
+    expect(await listRecords()).toEqual(['wb-deploy-changing', 'wb-deploy-started']);
+    await runWb(projectDirPath, ['deploy'], [safeUpdate], { ...actionsEnv, FAKE_RAILWAY_PLAN_DESTRUCTIVE: '1' });
+    expect(await listRecords()).toEqual(['wb-deploy-changing', 'wb-deploy-started']);
+  });
+
   it('reports a failed variable sync with the CLI error but never its stdout', async () => {
     const result = await runWb(projectDirPath, ['deploy'], [safeUpdate], {
       WB_ENV: 'production',
@@ -584,6 +599,9 @@ fs.appendFileSync(logPath, JSON.stringify({ args, env: process.env, time: Date.n
 if (args[0] === 'environment') {
   console.log(JSON.stringify({ environments: [{ id: 'env-production', name: 'production' }, { id: 'env-staging', name: 'staging' }] }));
 } else if (args[0] === 'variables' && process.env.FAKE_RAILWAY_VARIABLES_FAIL) {
+  if (process.env.RUNNER_TEMP && !fs.existsSync(process.env.RUNNER_TEMP + '/wb-deploy-changing')) {
+    fs.writeFileSync(process.env.RUNNER_TEMP + '/wb-deploy-unrecorded', '');
+  }
   console.log('SECRET_VALUE_LISTING');
   console.error('railway variables error');
   process.exit(1);

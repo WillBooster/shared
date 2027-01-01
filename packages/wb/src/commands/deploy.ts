@@ -31,6 +31,7 @@ import {
 import { colorize } from '../utils/colorize.js';
 import type { ContainersRollout } from '../utils/containerImages.js';
 import { CONTAINER_IMAGE_ENV_PREFIX, planContainerImages } from '../utils/containerImages.js';
+import { recordDeployChange, recordDeployStart } from '../utils/deployState.js';
 import { exitWithError } from '../utils/exit.js';
 import { createSecretFreeBuildEnv } from '../utils/secretFreeEnv.js';
 import { resolveDeclaredSecrets } from '../utils/workerSecrets.js';
@@ -94,6 +95,7 @@ export const deployCommand = defineCommand({
     'A Cloudflare Workers app (cloudflare.config.ts): validate secrets, build for the mode <WB_ENV>, apply remote D1 migrations, then deploy the build and its secrets atomically; --build-only stops after the build, and --dry-run runs checks and prints commands without building or contacting Cloudflare. A Railway service (.railway/railway.ts): check the IaC plan, sync fnox variables, apply the plan, then railway up and wait until the created deployment succeeds; --build-only is rejected, --containers-rollout is ignored, and --dry-run only checks the plan of every environment.',
   options: { ...sharedOptions, ...options },
   async run(argv) {
+    recordDeployStart();
     const project = findSelfProjectOrExit(argv);
     if (fs.existsSync(path.join(project.dirPath, RAILWAY_IAC_FILE_PATH))) {
       if (argv.buildOnly) exitWithError('--build-only applies only to Cloudflare Workers apps.');
@@ -166,6 +168,7 @@ async function deployBuiltWorker(
     }
     return;
   }
+  if (contactsCloudflare(context.argv)) recordDeployChange();
   await applyD1Migrations(context, d1Migrations);
   if (!(await deployCodeAndSecrets(context, secrets, rollout))) return;
   await runPostDeployHook(context);
