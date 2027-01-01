@@ -32,8 +32,8 @@ const registry = Bun.serve({
     if (new URL(request.url).pathname === '/rpc/inspectReleaseArchive') {
       const { json } = (await request.json()) as { json: (typeof inspected)[number] };
       inspected.push(json);
-      const findings = [{ ruleId: 'changed-lifecycle-script', filePath: 'package.json', hardFail: true }];
-      return Response.json({ json: { verdict: 'fail', outcome: 'pass', stopsRelease, findings, refusals: [] } });
+      const refusals = [{ ruleId: 'changed-lifecycle-script', filePath: 'package.json' }];
+      return Response.json({ json: { outcome: 'refuse', stopsRelease, refusals } });
     }
     if (request.headers.get('authorization') !== 'Bearer valid') return Response.json({}, { status: 401 });
     if (new URL(request.url).pathname === '/npm/-/whoami') return Response.json({ username: 'test' });

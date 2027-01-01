@@ -21,7 +21,6 @@ const responseSchema = z.object({
     stopsRelease: z.boolean().optional(),
     outcome: z.string(),
     baselineVersion: z.string().optional(),
-    findings: z.array(z.object({ ruleId: z.string(), filePath: z.string().optional(), hardFail: z.boolean() })),
     refusals: z.array(z.object({ ruleId: z.string(), filePath: z.string().optional() })).optional(),
   }),
 });
@@ -73,7 +72,7 @@ export async function inspectReleaseArchive(
   }
 
   const comparison = result.baselineVersion ? `compared with ${result.baselineVersion}` : 'with no published version';
-  const refusals = result.refusals?.length ? result.refusals : result.findings.filter(({ hardFail }) => hardFail);
+  const refusals = result.refusals ?? [];
   const reasons = refusals.map(({ filePath, ruleId }) => `${ruleId} in ${filePath ?? 'the package'}`).join(', ');
   const message = `pkg-preflight refuses ${name}@${version}, ${comparison}: ${reasons}.`;
   if (result.stopsRelease)

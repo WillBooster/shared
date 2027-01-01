@@ -166,7 +166,7 @@ async function runRelease(
     crateCommits = {},
     inCi = true,
     failures = {},
-    inspection = { verdict: 'pass', outcome: 'pass', findings: [], refusals: [] },
+    inspection = { outcome: 'pass', refusals: [] },
     crate = 'release-test',
     plugin = true,
     branches = ['main'],
@@ -448,15 +448,10 @@ test(
   async () => {
     const result = await runRelease([], {
       inspection: {
-        verdict: 'fail',
         stopsRelease: true,
-        outcome: 'pass',
+        outcome: 'refuse',
         baselineVersion: '0.9.0',
-        findings: [
-          { ruleId: 'new-dependency', hardFail: false },
-          { ruleId: 'changed-lifecycle-script', filePath: 'package.json', hardFail: true },
-        ],
-        refusals: [],
+        refusals: [{ ruleId: 'changed-lifecycle-script', filePath: 'package.json' }],
       },
     });
 

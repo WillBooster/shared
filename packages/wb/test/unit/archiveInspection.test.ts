@@ -17,7 +17,7 @@ test.each([
   ],
   ['an undecided inspection', { outcome: 'temporary-failure' }, 'temporary-failure'],
 ])('warns about %s', async (_case, answer, reason) => {
-  await inspect(() => Response.json({ json: { verdict: 'warn', findings: [], ...answer } }));
+  await inspect(() => Response.json({ json: answer }));
 
   expect(String(warn.mock.calls[0])).toContain(reason);
 });
@@ -30,7 +30,7 @@ test('lets the release go on when the service cannot inspect the archive', async
 });
 
 test('accepts an archive without a warning', async () => {
-  await inspect(() => Response.json({ json: { verdict: 'warn', outcome: 'pass', findings: [], refusals: [] } }));
+  await inspect(() => Response.json({ json: { outcome: 'pass', refusals: [] } }));
 
   expect(warn).not.toHaveBeenCalled();
 });
