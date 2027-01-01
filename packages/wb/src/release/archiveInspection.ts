@@ -88,7 +88,7 @@ export async function inspectReleaseArchive(
   const message = `pkg-preflight refuses ${name}@${version}, ${comparison}: ${reasons}.`;
   if (result.stopsRelease)
     throw new Error(
-      `${message} No registry has this version. Change the named code so that it no longer does what the rule reports, and never split or hide it.`
+      `${message} The registry of this package does not have this version. Change the named code so that it no longer does what the rule reports, and never split or hide it.`
     );
   if (refusals.length > 0) console.warn(`${message} The release goes on.`);
   else if (result.outcome === 'pass') console.info(`pkg-preflight accepts ${name}@${version}, ${comparison}.`);
