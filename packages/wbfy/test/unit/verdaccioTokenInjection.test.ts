@@ -93,7 +93,9 @@ test('lets only the release job of a private repository publishing to Verdaccio 
     expect(await generate(publisher)).toEqual(workflow);
     expect(fs.readFileSync(path.join(workflowsPath, 'release.yml'), 'utf8').match(/id-token/gu)).toHaveLength(1);
 
-    await generate({ ...publisher, private: true });
-    expect(fs.readFileSync(path.join(workflowsPath, 'release.yml'), 'utf8')).not.toContain('id-token');
+    const withdrawn = await generate({ ...publisher, private: true });
+    expect(withdrawn).toMatchObject({ permissions: { contents: 'write' } });
+    expect(withdrawn).not.toHaveProperty('permissions.id-token');
+    expect(withdrawn).not.toHaveProperty('jobs.release.permissions');
   });
 });

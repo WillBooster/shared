@@ -423,18 +423,20 @@ function normalizeReleaseWorkflow(config: PackageConfig, settings: Workflow): bo
     return false;
   }
   settings.on.workflow_dispatch ??= null;
+  const job = settings.jobs.release;
+  if (!config.isPublicRepo && job && repoPublishesPrivatePackages(config)) {
+    delete settings.permissions?.['id-token'];
+    // pkg-preflight takes the token as proof of the job when it inspects a package before the release.
+    job.permissions = { ...(job.permissions ?? settings.permissions), 'id-token': 'write' };
+    return true;
+  }
+  // The job inherits the permissions of the workflow again.
+  if (job?.permissions?.['id-token']) delete job.permissions;
   if (config.isPublicRepo) {
     settings.permissions ??= {};
     settings.permissions['id-token'] = 'write';
   } else {
     delete settings.permissions?.['id-token'];
-    const job = settings.jobs.release;
-    if (job && repoPublishesPrivatePackages(config)) {
-      // pkg-preflight takes the token as proof of the job when it inspects a package before the release.
-      job.permissions = { ...(job.permissions ?? settings.permissions), 'id-token': 'write' };
-    } else {
-      delete job?.permissions?.['id-token'];
-    }
   }
   return true;
 }
