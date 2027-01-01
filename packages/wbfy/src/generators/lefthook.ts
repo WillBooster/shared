@@ -177,25 +177,28 @@ async function core(config: PackageConfig, allConfigs: PackageConfig[]): Promise
   }
   await Promise.all([
     fsUtil.writeFileConfined(path.join(config.dirPath, 'lefthook.yml'), yaml.stringify(settings, { lineWidth: 0 })),
-    fs.promises.rm(dirPath, { force: true, recursive: true }),
+    fsUtil.removeConfined(dirPath, { recursive: true }),
   ]);
 
   if (lint) {
-    const prePush = getPrePushScript(config);
-    fs.mkdirSync(path.join(dirPath, 'pre-push'), { recursive: true });
-    await fs.promises.writeFile(path.join(dirPath, 'pre-push', 'check.sh'), prePush + '\n', {
-      mode: 0o755,
-    });
+    await writeScript(path.join(dirPath, 'pre-push', 'check.sh'), getPrePushScript(config) + '\n');
   }
-  const postMergeCommand = `${scripts.postMerge}\n\n${generatePostMergeCommands(config, allConfigs).join('\n')}\n`;
-  fs.mkdirSync(dirPath, { recursive: true });
-  await fs.promises.writeFile(path.resolve(dirPath, 'normalize-bun-lockfile.sh'), scripts.normalizeBunLockfile + '\n', {
-    mode: 0o755,
-  });
-  fs.mkdirSync(path.join(dirPath, 'post-merge'), { recursive: true });
-  await fs.promises.writeFile(path.resolve(dirPath, 'post-merge', 'prepare.sh'), postMergeCommand, {
-    mode: 0o755,
-  });
+  await writeScript(path.join(dirPath, 'normalize-bun-lockfile.sh'), scripts.normalizeBunLockfile + '\n');
+  await writeScript(
+    path.join(dirPath, 'post-merge', 'prepare.sh'),
+    `${scripts.postMerge}\n\n${generatePostMergeCommands(config, allConfigs).join('\n')}\n`
+  );
+}
+
+async function writeScript(filePath: string, content: string): Promise<void> {
+  // A hook directory that stays because a package ships a file in it can contain links to other files of the repository.
+  for (const entryPath of [path.dirname(filePath), filePath]) {
+    const stats = await fs.promises.lstat(entryPath).catch(() => {});
+    if (stats?.isSymbolicLink()) await fsUtil.removeConfined(entryPath);
+  }
+  if (!(await fsUtil.isConfinedWritablePath(filePath))) return;
+  await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
+  await fs.promises.writeFile(filePath, content, { mode: 0o755 });
 }
 
 function getPrePushScript(config: PackageConfig): string {

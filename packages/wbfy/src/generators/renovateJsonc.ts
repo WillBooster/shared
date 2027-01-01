@@ -81,7 +81,7 @@ export async function generateRenovateJsonc(
 
     const newSettings = buildSettings(config, allPackageConfigs, oldSettings);
     // Renaming before writing keeps one file at any time: a run that finds both refuses to choose, so an interrupted one could never be completed.
-    if (oldFilePath !== filePath) await fs.promises.rename(oldFilePath, filePath);
+    if (oldFilePath !== filePath && !(await fsUtil.renameUnlessShipped(oldFilePath, filePath))) return;
     await updateManagedFile(filePath, oldContent, newSettings);
   });
 }

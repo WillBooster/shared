@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import path from 'node:path';
 
 import { logger } from '../logger.js';
@@ -73,7 +72,7 @@ export async function generateDockerignore(config: PackageConfig): Promise<void>
       const newContent = headUserContent + commonContent + tailUserContent;
       await runWithConcurrencyLimit(() => fsUtil.generateFile(filePath, newContent));
     } else {
-      await fs.promises.rm(filePath, { force: true });
+      await fsUtil.removeConfined(filePath);
     }
   });
 }

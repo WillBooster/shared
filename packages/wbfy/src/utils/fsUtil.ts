@@ -1,7 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { createConcurrencyLimiter } from '@willbooster/shared-lib/src';
+
+import { findPackageShipping } from './shippedFiles.js';
+
 let realRootDirPath: string | undefined;
+
+/** Generators run at the same time, and npm-packlist fails when a file it has just listed disappears. */
+const limitRemoval = createConcurrencyLimiter(1);
 
 export const fsUtil = {
   /** Confines generateFile writes to the repository rooted at rootDirPath (undefined disables it). */
@@ -65,19 +72,31 @@ export const fsUtil = {
     }
     return await fsUtil.readFileIfExists(filePath);
   },
+  /** Renames a file unless a public package ships it under its old name. Returns whether the rename was performed. */
+  async renameUnlessShipped(oldFilePath: string, newFilePath: string): Promise<boolean> {
+    return await limitRemoval(async () => {
+      if (await isKeptAsShipped(oldFilePath)) return false;
+      await fs.promises.rename(oldFilePath, newFilePath);
+      return true;
+    });
+  },
   /**
    * Removes filePath (force, optionally recursive) only when its PARENT directory resolves inside
    * the repository, so a symlinked directory (e.g. a committed .github/workflows link) can never
    * make cleanup delete files outside the repository. Removing a symlink entry itself is allowed:
-   * that deletes only the link, never its target. Returns whether the removal was performed.
+   * that deletes only the link, never its target. A file that a public package ships stays, because the
+   * next release would publish the package without it. Returns whether the removal was performed.
    */
   async removeConfined(filePath: string, options?: { recursive?: boolean }): Promise<boolean> {
     if (!(await hasConfinedParent(filePath))) {
       console.warn(`Skipped removing ${filePath} because it resolves outside the repository.`);
       return false;
     }
-    await fs.promises.rm(filePath, { force: true, recursive: options?.recursive ?? false });
-    return true;
+    return await limitRemoval(async () => {
+      if (await isKeptAsShipped(filePath)) return false;
+      await fs.promises.rm(filePath, { force: true, recursive: options?.recursive ?? false });
+      return true;
+    });
   },
   /** Writes content verbatim, applying the same symlink/repository-containment guards as generateFile. */
   async writeFileConfined(filePath: string, content: string): Promise<boolean> {
@@ -101,6 +120,14 @@ export const fsUtil = {
     return true;
   },
 };
+
+/** Tells, also in the output, whether a file must stay where it is because a public package ships it. */
+async function isKeptAsShipped(filePath: string): Promise<boolean> {
+  const packageName = fs.existsSync(filePath) ? await findPackageShipping(filePath) : undefined;
+  if (packageName === undefined) return false;
+  console.warn(`Kept ${filePath} because the public package ${packageName} ships it.`);
+  return true;
+}
 
 async function isConfinedWritablePath(filePath: string): Promise<boolean> {
   // Never write through a symlink: a (possibly dangling) link committed in the target repository
