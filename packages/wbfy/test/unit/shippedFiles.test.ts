@@ -72,14 +72,17 @@ test('keeps a shipped file that is reached through a linked directory', async ()
   expect(await fsUtil.removeConfined(path.join(dirPath, '.cursor/rules/general.mdc'))).toBe(false);
 });
 
-test('removes a symbolic link and .npmrc, which npm never packs', async () => {
-  write('package.json', JSON.stringify({ files: ['./'], name: 'public-package' }));
-  write('AGENTS.md');
-  write('.npmrc');
-  fs.symlinkSync('AGENTS.md', path.join(dirPath, 'CLAUDE.md'));
-  expect(await fsUtil.removeConfined(path.join(dirPath, 'CLAUDE.md'))).toBe(true);
-  expect(await fsUtil.removeConfined(path.join(dirPath, '.npmrc'))).toBe(true);
-});
+test.each([{ files: ['./'] }, { exports: { './*': './*' } }])(
+  'removes a link and .npmrc despite %j',
+  async (manifest) => {
+    write('package.json', JSON.stringify({ name: 'public-package', ...manifest }));
+    write('AGENTS.md');
+    write('.npmrc');
+    fs.symlinkSync('AGENTS.md', path.join(dirPath, 'CLAUDE.md'));
+    expect(await fsUtil.removeConfined(path.join(dirPath, 'CLAUDE.md'))).toBe(true);
+    expect(await fsUtil.removeConfined(path.join(dirPath, '.npmrc'))).toBe(true);
+  }
+);
 
 test('removeOxfmtConfig keeps only the config that a package ships', async () => {
   write('package.json', JSON.stringify({ files: ['oxfmt.config.ts'], name: '@willbooster/oxfmt-config' }));

@@ -67,7 +67,13 @@ function listEntryPointFilePaths(manifest: Manifest, dirPath: string): string[] 
     .map((target) => path.posix.normalize(target))
     // `*` in the target of an export also stands for slashes, and `main` can leave out the extension.
     .flatMap((target) => [target.replaceAll('*', '{*,**/*}'), `${target}.{js,cjs,mjs,json}`]);
-  return fg.sync(patterns, { absolute: true, cwd: dirPath, dot: true, ignore: ['**/node_modules/**'] });
+  return fg.sync(patterns, {
+    absolute: true,
+    cwd: dirPath,
+    dot: true,
+    followSymbolicLinks: false,
+    ignore: ['**/.git/**', '**/.npmrc', '**/node_modules/**'],
+  });
 }
 
 function listStrings(value: unknown): string[] {
