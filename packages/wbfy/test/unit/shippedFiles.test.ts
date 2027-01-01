@@ -82,6 +82,7 @@ test.each(['.lefthook', '.lefthook/tools'])(
     await generateLefthook(createConfig({ dirPath, isRoot: true }));
     expect(fs.existsSync(path.join(dirPath, packagePath, 'hook.sh'))).toBe(true);
     expect(fs.existsSync(path.join(dirPath, packagePath, 'package.json'))).toBe(true);
+    expect(fs.existsSync(path.join(dirPath, '.lefthook/post-merge/prepare.sh'))).toBe(true);
   }
 );
 
