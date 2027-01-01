@@ -144,6 +144,29 @@ it('hands the registry token to the image build as a secret without printing it'
   expect(result.stdout + result.stderr).not.toContain('s3cret-value');
 }, 120_000);
 
+it('leaves the deployed image in Docker even when it was published earlier, and keeps no registry password', async () => {
+  const args = ['--containers-rollout=gradual', '--pull-container-images'];
+  const published = await deploy(['--containers-rollout=gradual']);
+  expect(published.status, published.stdout + published.stderr).toBe(0);
+  const reference = await readBuiltImageReference();
+
+  const pulled = await deploy(args);
+  expect(pulled.status, pulled.stdout + pulled.stderr).toBe(0);
+  expect(await readDockerBuilds()).toHaveLength(1);
+  expect(await readLocalImages()).toEqual({ 'wb/runner-app:deployed': reference });
+  const { DOCKER_CONFIG: configDir, auth } = await readPullCredentials();
+  expect(auth).toBe(btoa('v1:registry-password'));
+  expect(await fs.exists(configDir)).toBe(false);
+  expect(pulled.stdout + pulled.stderr).not.toContain('registry-password');
+
+  // The image of the former deploy must not pass for the image of a deploy whose pull failed.
+  const failed = await deploy(args, { WB_TEST_FAIL_PULL: '1' });
+  expect(failed.status, failed.stdout + failed.stderr).toBe(0);
+  expect(await readLocalImages()).toEqual({});
+  const failedPull = await readPullCredentials();
+  expect(await fs.exists(failedPull.DOCKER_CONFIG)).toBe(false);
+}, 240_000);
+
 it('stops before any build when the build context has uncommitted changes', async () => {
   await fs.writeFile(path.join(dirPath, 'agent/source.txt'), 'uncommitted');
 
@@ -274,7 +297,7 @@ export default { fetch: () => new Response('ok') };
 
 /**
  * `cf` runs the real build and credential request, records each deploy, and stands in for the
- * push, which needs Docker and the registry; `docker` records the context of each image build.
+ * push, which needs Docker and the registry; `docker` records each image build, pull, and tag.
  */
 async function writeFakeCommands(projectDirPath: string): Promise<void> {
   const realCfPath = path.resolve('node_modules/.bin/cf');
@@ -303,6 +326,18 @@ esac
     path.join(projectDirPath, 'fake-bin/docker'),
     `#!/bin/sh
 # cf's build lists the tags of its previous builds, which tolerates a missing Docker.
+case "$1 $2" in
+  "image rm") rm -f "$WB_TEST_LOG_DIR/local-images"; exit 0 ;;
+  pull*)
+    node -e '
+      const fs = require("node:fs");
+      const { DOCKER_CONFIG, WB_TEST_LOG_DIR } = process.env;
+      const [{ auth }] = Object.values(JSON.parse(fs.readFileSync(DOCKER_CONFIG + "/config.json", "utf8")).auths);
+      fs.writeFileSync(WB_TEST_LOG_DIR + "/pull.json", JSON.stringify({ DOCKER_CONFIG, auth }));
+    '
+    exit "\${WB_TEST_FAIL_PULL:-0}" ;;
+  tag*) printf '{"%s":"%s"}' "$3" "$2" > "$WB_TEST_LOG_DIR/local-images"; exit 0 ;;
+esac
 if [ "$1" != build ]; then exit 0; fi
 secrets= previous=
 for arg; do
@@ -344,6 +379,19 @@ async function readDockerBuilds(): Promise<unknown[]> {
     .trim()
     .split('\n')
     .map((line) => JSON.parse(line) as unknown);
+}
+
+/** The tags in the fake Docker, each with the reference it stands for. */
+async function readLocalImages(): Promise<unknown> {
+  const logPath = path.join(dirPath, 'log/local-images');
+  return (await fs.exists(logPath)) ? (JSON.parse(await fs.readFile(logPath, 'utf8')) as unknown) : {};
+}
+
+async function readPullCredentials(): Promise<{ DOCKER_CONFIG: string; auth: string }> {
+  return JSON.parse(await fs.readFile(path.join(dirPath, 'log/pull.json'), 'utf8')) as {
+    DOCKER_CONFIG: string;
+    auth: string;
+  };
 }
 
 async function readDeployRollouts(): Promise<(string | undefined)[]> {

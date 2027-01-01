@@ -30,7 +30,7 @@ import {
 } from '../utils/cloudflareConfig.js';
 import { colorize } from '../utils/colorize.js';
 import type { ContainersRollout } from '../utils/containerImages.js';
-import { CONTAINER_IMAGE_ENV_PREFIX, planContainerImages } from '../utils/containerImages.js';
+import { CONTAINER_IMAGE_ENV_PREFIX, planContainerImages, pullDeployedImages } from '../utils/containerImages.js';
 import { recordDeployChange, recordDeployStart } from '../utils/deployState.js';
 import { exitWithError } from '../utils/exit.js';
 import { createSecretFreeBuildEnv } from '../utils/secretFreeEnv.js';
@@ -67,6 +67,11 @@ const options = {
     choices: ['none', 'gradual', 'immediate'],
     description:
       'Roll out containers: gradual/immediate deploy their images, built from committed contexts (reusing published ones); none, the default for a config with container images, keeps the deployed containers.',
+  },
+  pullContainerImages: {
+    type: 'boolean',
+    description:
+      'After a gradual/immediate rollout, pull each deployed container image built from a Dockerfile and tag it locally as wb/<container>-<image>:deployed, so that a later step without credentials can inspect it. A failed pull does not fail the deploy.',
   },
 } as const;
 
@@ -171,6 +176,9 @@ async function deployBuiltWorker(
   if (contactsCloudflare(context.argv)) recordDeployChange();
   await applyD1Migrations(context, d1Migrations);
   if (!(await deployCodeAndSecrets(context, secrets, rollout))) return;
+  if (context.argv.pullContainerImages && !context.argv.dryRun && (rollout === 'gradual' || rollout === 'immediate')) {
+    await pullDeployedImages(context, Object.values(imageEnv));
+  }
   await runPostDeployHook(context);
 }
 
