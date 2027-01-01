@@ -449,6 +449,8 @@ describe('wb deploy for .railway/railway.ts', () => {
     expect(await listRecords()).toEqual(['wb-deploy-started']);
     await runWb(projectDirPath, ['deploy'], [safeUpdate], { ...actionsEnv, FAKE_RAILWAY_VARIABLES_FAIL: '1' });
     expect(await listRecords()).toEqual(['wb-deploy-changing', 'wb-deploy-started']);
+    await runWb(projectDirPath, ['deploy'], [safeUpdate], { ...actionsEnv, FAKE_RAILWAY_PLAN_DESTRUCTIVE: '1' });
+    expect(await listRecords()).toEqual(['wb-deploy-changing', 'wb-deploy-started']);
   });
 
   it('reports a failed variable sync with the CLI error but never its stdout', async () => {
