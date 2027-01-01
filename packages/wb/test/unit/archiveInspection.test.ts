@@ -69,15 +69,39 @@ test.each([
   expect(respond).not.toHaveBeenCalled();
 });
 
+test.each([
+  ['the previous version', true, { archive: btoa('previous'), version: '0.9.0-beta.1' }],
+  ['nothing without a previous version', false, undefined],
+])('sends a package of our own registry with %s', async (_case, hasPrevious, previous) => {
+  const requests: unknown[] = [];
+  const publishConfig = { registry: 'https://verdaccio-production-e389.up.railway.app' };
+  await inspect(
+    async (request) => {
+      requests.push(await request.json());
+      return Response.json({ json: { outcome: 'pass' } });
+    },
+    publishConfig,
+    true,
+    false,
+    hasPrevious
+  );
+
+  expect(requests).toEqual([
+    { json: { archive: btoa('archive'), isPrivate: true, name: '@example/package', previous, version: '1.0.0' } },
+  ]);
+  expect(warn).toHaveBeenCalledTimes(hasPrevious ? 0 : 1);
+});
+
 test('fails for a package that npm cannot pack', async () => {
   await expect(inspect(() => new Response(), undefined, false)).rejects.toThrow('npm failed');
 });
 
 async function inspect(
-  respond: () => Response,
+  respond: (request: Request) => Response | Promise<Response>,
   publishConfig: object = publicNpm,
   canPack = true,
-  hasIdentity = false
+  hasIdentity = false,
+  hasPrevious = false
 ): Promise<void> {
   const service = Bun.serve({ port: 0, fetch: respond });
   const pkgDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-archive-inspection-test-'));
@@ -90,7 +114,14 @@ async function inspect(
     const env = { PKG_PREFLIGHT_URL: url, ...(hasIdentity && { ACTIONS_ID_TOKEN_REQUEST_URL: `${url}/token?` }) };
     await inspectReleaseArchive(pkgDir, env, async (args) => {
       if (!canPack && args[0] === 'pack') throw new Error('npm failed');
-      if (args[0] === 'pack') fs.writeFileSync(path.join(args.at(-1) as string, 'example.tgz'), 'archive');
+      if (args[0] !== 'pack') return;
+      const isPrevious = args[1] === '@example/package@latest';
+      const registry = args[args.indexOf('--registry') + 1];
+      if (isPrevious && (!hasPrevious || registry !== 'https://verdaccio-production-e389.up.railway.app/'))
+        throw new Error('E404');
+      const version = isPrevious ? '0.9.0-beta.1' : '1.0.0';
+      const filePath = path.join(args.at(-1) as string, `example-package-${version}.tgz`);
+      fs.writeFileSync(filePath, isPrevious ? 'previous' : 'archive');
     });
   } finally {
     await service.stop(true);
