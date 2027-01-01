@@ -143,7 +143,7 @@ function readFnoxEnvironmentVariables(cwd, cascade, modeFileOverridesProcessEnv)
 
   // A deployed environment must never run on a partial set of values, even if the variable is still exported.
   const allowMissingSecrets =
-    ['1', 'true'].includes(process.env.WB_ALLOW_MISSING_SECRETS) && ['development', 'test'].includes(cascade);
+    ['1', 'true'].includes(process.env.WB_ALLOW_MISSING_SECRETS) && cascade.split(',').every((profile) => ['development', 'test'].includes(profile));
   const secrets = runFnoxExport(cwd, cascade, { quiet: false, allowMissingSecrets });
   if (!secrets) return {};
   // A key's value is profile-specific (and may override process.env off CI) under EITHER
