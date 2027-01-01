@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { ignoreError } from '@willbooster/shared-lib/src';
-import fg from 'fast-glob';
 import packlist from 'npm-packlist';
 import { z } from 'zod';
 
@@ -59,21 +58,23 @@ async function listShippedFilePaths(manifest: Manifest, dirPath: string): Promis
   };
   const tree = { edgesOut: new Map(), isProjectRoot: true, package: packageJson, path: dirPath };
   const files = await packlist(tree as unknown as Parameters<typeof packlist>[0]);
-  const packedFilePaths = files.map((file) => path.join(dirPath, file));
-  if (manifest.files) return packedFilePaths;
-
-  // Without `files`, npm packs nearly everything, and nothing could be cleaned up in such a package.
-  const entryPointFilePaths = new Set(listEntryPointFilePaths(manifest, dirPath));
-  return packedFilePaths.filter((filePath) => entryPointFilePaths.has(filePath));
+  const entryPoints = entryPointFields.flatMap((field) => listStrings(manifest[field]));
+  return (
+    files
+      // Without `files`, npm packs nearly everything, and nothing could be cleaned up in such a package.
+      .filter(
+        (file) => manifest.files !== undefined || entryPoints.some((entryPoint) => isEntryPoint(file, entryPoint))
+      )
+      .map((file) => path.join(dirPath, file))
+  );
 }
 
-function listEntryPointFilePaths(manifest: Manifest, dirPath: string): string[] {
-  const patterns = entryPointFields
-    .flatMap((field) => listStrings(manifest[field]))
-    .map((target) => path.posix.normalize(target))
-    // `*` in the target of an export also stands for slashes, and `main` can leave out the extension.
-    .flatMap((target) => [target.replaceAll('*', '{*,**/*}'), `${target}.{js,cjs,mjs,json}`]);
-  return fg.sync(patterns, { absolute: true, cwd: dirPath, dot: true, ignore: ['**/node_modules/**'] });
+function isEntryPoint(file: string, entryPoint: string): boolean {
+  // `*` in the target of an export also stands for slashes.
+  const parts = path.posix.normalize(entryPoint).split('*');
+  if (parts.length > 1) return file.startsWith(parts[0] ?? '') && file.endsWith(parts.at(-1) ?? '');
+  // `main` can leave out the extension or name a directory.
+  return ['', '.js', '.cjs', '.mjs', '.json', '/index.js'].some((ending) => file === `${parts[0]}${ending}`);
 }
 
 function listStrings(value: unknown): string[] {

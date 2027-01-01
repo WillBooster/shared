@@ -64,6 +64,8 @@ export async function generateRenovateJsonc(
       return;
     }
 
+    if (oldFilePath !== filePath && (await fsUtil.isKeptAsShipped(oldFilePath))) return;
+
     const oldContent = await fsUtil.readFileIfExists(oldFilePath);
     let oldSettings: Settings | undefined;
     if (oldContent !== undefined && !jsoncUtil.isTriviaOnly(oldContent)) {

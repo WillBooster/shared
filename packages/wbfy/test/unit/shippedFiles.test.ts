@@ -5,6 +5,7 @@ import path from 'node:path';
 
 import { generateLefthook } from '../../src/generators/lefthook.js';
 import { removeOxfmtConfig } from '../../src/generators/oxfmtConfig.js';
+import { generateRenovateJsonc } from '../../src/generators/renovateJsonc.js';
 import { fsUtil } from '../../src/utils/fsUtil.js';
 import { createConfig } from '../helpers/testConfig.js';
 
@@ -30,7 +31,7 @@ test.each<[string, string, Record<string, unknown>]>([
   ['a file of a package with bundled dependencies', 'a.js', { bundleDependencies: true, files: ['a.js'] }],
   ['a main entry without its extension', 'index.js', { main: './index' }],
   ['a nested export', 'lib/a.js', { exports: { '.': { node: { import: ['./lib/a.js'] } } } }],
-  ['an export pattern across directories', 'lib/x/foo-a.js', { exports: { './*': './lib/*.js' } }],
+  ['an export pattern across directories', 'lib/pre-x/y/a.js', { exports: { './*': './lib/pre-*.js' } }],
   ['a command', 'cli.js', { bin: { cli: 'cli.js' } }],
   ['a command outside the listed files', 'cli.js', { bin: './cli.js', files: ['dist'] }],
 ])('keeps %s of a public package', async (_, file, manifest) => {
@@ -95,6 +96,13 @@ test('keeps a shipped file that wbfy names in another case', async () => {
   // On a case-sensitive file system, CLAUDE.md is another file, which does not exist.
   await fsUtil.removeConfined(path.join(dirPath, 'CLAUDE.md'));
   expect(fs.existsSync(path.join(dirPath, 'claude.md'))).toBe(true);
+});
+
+test('does not rename the Renovate config that a fork ships', async () => {
+  write('package.json', JSON.stringify({ files: ['renovate.jsonc'], name: 'public-package' }));
+  write('renovate.jsonc', '{}');
+  await generateRenovateJsonc(createConfig({ dirPath, isFork: true }));
+  expect(fs.existsSync(path.join(dirPath, 'renovate.jsonc'))).toBe(true);
 });
 
 test('replaces links in a hook directory that stays', async () => {

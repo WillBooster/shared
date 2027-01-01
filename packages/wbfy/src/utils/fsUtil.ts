@@ -67,6 +67,13 @@ export const fsUtil = {
     }
     return await fsUtil.readFileIfExists(filePath);
   },
+  /** Tells, also in the output, whether a file must stay where it is because a public package ships it. */
+  async isKeptAsShipped(filePath: string): Promise<boolean> {
+    const packageName = fs.existsSync(filePath) ? await findPackageShipping(filePath) : undefined;
+    if (packageName === undefined) return false;
+    console.warn(`Kept ${filePath} because the public package ${packageName} ships it.`);
+    return true;
+  },
   /**
    * Removes filePath (force, optionally recursive) only when its PARENT directory resolves inside
    * the repository, so a symlinked directory (e.g. a committed .github/workflows link) can never
@@ -79,11 +86,7 @@ export const fsUtil = {
       console.warn(`Skipped removing ${filePath} because it resolves outside the repository.`);
       return false;
     }
-    const packageName = fs.existsSync(filePath) ? await findPackageShipping(filePath) : undefined;
-    if (packageName !== undefined) {
-      console.warn(`Kept ${filePath} because the public package ${packageName} ships it.`);
-      return false;
-    }
+    if (await fsUtil.isKeptAsShipped(filePath)) return false;
     await fs.promises.rm(filePath, { force: true, recursive: options?.recursive ?? false });
     return true;
   },
