@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { findPackageShipping } from './shippedFiles.js';
+
 let realRootDirPath: string | undefined;
 
 export const fsUtil = {
@@ -69,11 +71,19 @@ export const fsUtil = {
    * Removes filePath (force, optionally recursive) only when its PARENT directory resolves inside
    * the repository, so a symlinked directory (e.g. a committed .github/workflows link) can never
    * make cleanup delete files outside the repository. Removing a symlink entry itself is allowed:
-   * that deletes only the link, never its target. Returns whether the removal was performed.
+   * that deletes only the link, never its target. A file that a public package ships stays, because the
+   * next release would publish the package without it. Returns whether the removal was performed.
    */
   async removeConfined(filePath: string, options?: { recursive?: boolean }): Promise<boolean> {
     if (!(await hasConfinedParent(filePath))) {
       console.warn(`Skipped removing ${filePath} because it resolves outside the repository.`);
+      return false;
+    }
+    const packageName = fs.existsSync(filePath)
+      ? findPackageShipping(path.resolve(filePath), realRootDirPath)
+      : undefined;
+    if (packageName !== undefined) {
+      console.warn(`Kept ${filePath} because the public package ${packageName} ships it.`);
       return false;
     }
     await fs.promises.rm(filePath, { force: true, recursive: options?.recursive ?? false });

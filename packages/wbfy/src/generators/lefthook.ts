@@ -177,7 +177,7 @@ async function core(config: PackageConfig, allConfigs: PackageConfig[]): Promise
   }
   await Promise.all([
     fsUtil.writeFileConfined(path.join(config.dirPath, 'lefthook.yml'), yaml.stringify(settings, { lineWidth: 0 })),
-    fs.promises.rm(dirPath, { force: true, recursive: true }),
+    fsUtil.removeConfined(dirPath, { recursive: true }),
   ]);
 
   if (lint) {
