@@ -599,6 +599,9 @@ fs.appendFileSync(logPath, JSON.stringify({ args, env: process.env, time: Date.n
 if (args[0] === 'environment') {
   console.log(JSON.stringify({ environments: [{ id: 'env-production', name: 'production' }, { id: 'env-staging', name: 'staging' }] }));
 } else if (args[0] === 'variables' && process.env.FAKE_RAILWAY_VARIABLES_FAIL) {
+  if (process.env.RUNNER_TEMP && !fs.existsSync(process.env.RUNNER_TEMP + '/wb-deploy-changing')) {
+    fs.writeFileSync(process.env.RUNNER_TEMP + '/wb-deploy-unrecorded', '');
+  }
   console.log('SECRET_VALUE_LISTING');
   console.error('railway variables error');
   process.exit(1);
