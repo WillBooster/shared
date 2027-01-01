@@ -22,10 +22,7 @@ export async function findPackageShipping(targetPath: string): Promise<string | 
   for (const dirPath of listRepositoryDirPaths(realTargetPath)) {
     const manifest = readPublicManifest(dirPath);
     if (!manifest) continue;
-    const shippedFilePaths = [
-      ...(await listPackedFilePaths(manifest, dirPath)),
-      ...listEntryPointFilePaths(manifest, dirPath),
-    ];
+    const shippedFilePaths = await listShippedFilePaths(manifest, dirPath);
     if (
       shippedFilePaths.some((filePath) => filePath === realTargetPath || filePath.startsWith(realTargetPath + path.sep))
     ) {
@@ -52,28 +49,26 @@ function readPublicManifest(dirPath: string): Manifest | undefined {
   );
 }
 
-async function listPackedFilePaths(manifest: Manifest, dirPath: string): Promise<string[]> {
-  // Without `files`, npm packs nearly everything, and nothing could be cleaned up in such a package.
-  const packageJson = manifest.files ? manifest : { ...manifest, files: [] };
+async function listShippedFilePaths(manifest: Manifest, dirPath: string): Promise<string[]> {
+  // Bundled dependencies are of no interest here, and npm-packlist needs an installed tree for them.
+  const packageJson = { ...manifest, bundleDependencies: [] };
   const tree = { edgesOut: new Map(), isProjectRoot: true, package: packageJson, path: dirPath };
   const files = await packlist(tree as unknown as Parameters<typeof packlist>[0]);
-  return files.map((file) => path.join(dirPath, file));
+  const packedFilePaths = files.map((file) => path.join(dirPath, file));
+  if (manifest.files) return packedFilePaths;
+
+  // Without `files`, npm packs nearly everything, and nothing could be cleaned up in such a package.
+  const entryPointFilePaths = new Set(listEntryPointFilePaths(manifest, dirPath));
+  return packedFilePaths.filter((filePath) => entryPointFilePaths.has(filePath));
 }
 
-/** npm packs only some of these by itself, but a package that names one cannot be used without it. */
 function listEntryPointFilePaths(manifest: Manifest, dirPath: string): string[] {
   const patterns = entryPointFields
     .flatMap((field) => listStrings(manifest[field]))
     .map((target) => path.posix.normalize(target))
     // `*` in the target of an export also stands for slashes, and `main` can leave out the extension.
     .flatMap((target) => [target.replaceAll('*', '{*,**/*}'), `${target}.{js,cjs,mjs,json}`]);
-  return fg.sync(patterns, {
-    absolute: true,
-    cwd: dirPath,
-    dot: true,
-    followSymbolicLinks: false,
-    ignore: ['**/.git/**', '**/.npmrc', '**/node_modules/**'],
-  });
+  return fg.sync(patterns, { absolute: true, cwd: dirPath, dot: true, ignore: ['**/node_modules/**'] });
 }
 
 function listStrings(value: unknown): string[] {

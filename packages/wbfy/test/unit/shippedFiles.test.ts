@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { generateLefthook } from '../../src/generators/lefthook.js';
 import { removeOxfmtConfig } from '../../src/generators/oxfmtConfig.js';
 import { fsUtil } from '../../src/utils/fsUtil.js';
 import { createConfig } from '../helpers/testConfig.js';
@@ -26,6 +27,7 @@ test.each<[string, string, Record<string, unknown>]>([
   ['a listed file that a pattern excludes', 'a.js', { files: ['a.js', '!*.js'] }],
   ['a file of a package that lists everything', 'CLAUDE.md', { files: ['./'] }],
   ['a file matching in another case', 'CLAUDE.md', { files: ['*.MD'] }],
+  ['a file of a package with bundled dependencies', 'a.js', { bundleDependencies: true, files: ['a.js'] }],
   ['a main entry without its extension', 'index.js', { main: './index' }],
   ['a nested export', 'lib/a.js', { exports: { '.': { node: { import: ['./lib/a.js'] } } } }],
   ['an export pattern across directories', 'lib/x/foo-a.js', { exports: { './*': './lib/*.js' } }],
@@ -46,6 +48,8 @@ test.each<[string, string, Record<string, unknown>]>([
 test.each<[string, Record<string, unknown>]>([
   ['a private package ships', { files: ['a.js'], private: true }],
   ['no field names', { files: ['dist'], main: 'dist/index.js' }],
+  ['no entry point names, without files', { main: 'index.js' }],
+  ['only an export names, but npm does not pack', { exports: { './*': './*' }, files: ['dist'] }],
   ['a later pattern excludes', { files: ['*.js', '!a.js'] }],
 ])('removes a file that %s', async (_, manifest) => {
   write('package.json', JSON.stringify({ name: 'some-package', ...manifest }));
@@ -83,6 +87,18 @@ test.each([{ files: ['./'] }, { exports: { './*': './*' } }])(
     expect(await fsUtil.removeConfined(path.join(dirPath, '.npmrc'))).toBe(true);
   }
 );
+
+test('writes no hook script through a link in a hook directory that stays', async () => {
+  write('package.json', JSON.stringify({ files: ['.lefthook/own.sh'], name: 'public-package' }));
+  write('.lefthook/own.sh');
+  write('target.sh', 'original');
+  fs.mkdirSync(path.join(dirPath, '.lefthook/post-merge'));
+  fs.symlinkSync('../../target.sh', path.join(dirPath, '.lefthook/post-merge/prepare.sh'));
+  await generateLefthook(createConfig({ dirPath, isRoot: true }));
+  expect(fs.readFileSync(path.join(dirPath, 'target.sh'), 'utf8')).toBe('original');
+  expect(fs.existsSync(path.join(dirPath, '.lefthook/own.sh'))).toBe(true);
+  expect(fs.statSync(path.join(dirPath, '.lefthook/normalize-bun-lockfile.sh')).mode & 0o111).not.toBe(0);
+});
 
 test('removeOxfmtConfig keeps only the config that a package ships', async () => {
   write('package.json', JSON.stringify({ files: ['oxfmt.config.ts'], name: '@willbooster/oxfmt-config' }));
