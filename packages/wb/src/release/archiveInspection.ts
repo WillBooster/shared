@@ -98,8 +98,9 @@ export async function inspectReleaseArchive(
 /** Without the previous version, such as before the first release, the service inspects the archive as a new package. */
 async function packPrevious(name: string, runNpm: RunNpm): Promise<{ archive: string; version: string } | undefined> {
   try {
+    // npm below 11.19 applies the age limit to `pack` even for excluded packages, and would hide a recent version.
     const { archive, fileName } = await pack(
-      [`${name}@latest`, '--registry', ownRegistry, '--loglevel', 'error'],
+      [`${name}@latest`, '--registry', ownRegistry, '--min-release-age', '0', '--loglevel', 'error'],
       runNpm
     );
     return { archive, version: fileName.slice(`${name.replace('@', '').replace('/', '-')}-`.length, -'.tgz'.length) };
