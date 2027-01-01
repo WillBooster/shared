@@ -89,7 +89,7 @@ async function inspect(
     const url = `http://localhost:${service.port}`;
     const env = { PKG_PREFLIGHT_URL: url, ...(hasIdentity && { ACTIONS_ID_TOKEN_REQUEST_URL: `${url}/token?` }) };
     await inspectReleaseArchive(pkgDir, env, async (args) => {
-      if (!canPack) throw new Error('npm failed');
+      if (!canPack && args[0] === 'pack') throw new Error('npm failed');
       if (args[0] === 'pack') fs.writeFileSync(path.join(args.at(-1) as string, 'example.tgz'), 'archive');
     });
   } finally {
