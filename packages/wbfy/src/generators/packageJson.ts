@@ -625,6 +625,10 @@ function moveManagedToolDependenciesToDevDependencies(jsonObj: WritablePackageJs
 }
 
 function shouldKeepWbAsRuntimeDependency(jsonObj: PackageJson): boolean {
+  // A repository whose production image starts without wb lists it only in devDependencies, which keeps the
+  // dependency tree of wb out of the image. The scripts alone do not show whether production runs them.
+  if (jsonObj.devDependencies?.[wbDependency] && !jsonObj.dependencies?.[wbDependency]) return false;
+
   // Production images run migrations after devDependencies are pruned, just as package managers
   // run postinstall during production installs, so both entry points must retain the wb binary.
   // Keep the word match conservative: supported custom wrappers can put wb inside shell loops that
