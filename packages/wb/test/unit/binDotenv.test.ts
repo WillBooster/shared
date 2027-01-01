@@ -188,9 +188,11 @@ describe.each(['node', 'bun'])('%s: bin/index.js dotenv fast path', (runtime) =>
     const lenient = await run({ WB_ALLOW_MISSING_SECRETS: '1' });
     expect(lenient.stdout, lenient.stderr).toBe('public-value unset\n');
     expect(lenient.stderr).toContain("Error resolving secret 'SECRET'");
-    const production = await run({ WB_ALLOW_MISSING_SECRETS: '1', WB_ENV: 'production' });
-    expect(production.stdout, production.stderr).toBe('unset unset\n');
-    expect(production.stderr).toContain('Failed to read fnox secrets');
+    for (const profile of ['production', 'development,production']) {
+      const deployed = await run({ WB_ALLOW_MISSING_SECRETS: '1', FNOX_PROFILE: profile });
+      expect(deployed.stdout, deployed.stderr).toBe('unset unset\n');
+      expect(deployed.stderr).toContain('Failed to read fnox secrets');
+    }
   });
 
   it.if(isFnoxAvailable)('loads development-profile fnox secrets when WB_ENV is unset', async () => {
