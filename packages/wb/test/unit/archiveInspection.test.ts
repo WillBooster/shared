@@ -74,7 +74,7 @@ test.each([
   ['nothing without a previous version', false, undefined],
 ])('sends a package of our own registry with %s', async (_case, hasPrevious, previous) => {
   const requests: unknown[] = [];
-  const publishConfig = { registry: 'https://verdaccio-production-e389.up.railway.app/' };
+  const publishConfig = { registry: 'https://verdaccio-production-e389.up.railway.app' };
   await inspect(
     async (request) => {
       requests.push(await request.json());

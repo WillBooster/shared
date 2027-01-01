@@ -45,9 +45,9 @@ export async function inspectReleaseArchive(
     JSON.parse(fs.readFileSync(path.join(pkgDir, 'package.json'), 'utf8'))
   );
   // Another registry, or npm for a scoped package without public access, may keep the package private.
-  const isPublic =
-    publishConfig?.registry === publicRegistry && (!name.startsWith('@') || publishConfig.access === 'public');
-  const isPrivate = publishConfig?.registry === ownRegistry;
+  const registry = publishConfig?.registry && new URL(publishConfig.registry).href;
+  const isPublic = registry === publicRegistry && (!name.startsWith('@') || publishConfig?.access === 'public');
+  const isPrivate = registry === ownRegistry;
   if (!isPublic && !isPrivate) {
     console.info(
       `pkg-preflight does not inspect ${name}, whose publishConfig does not name npmjs.org and public access.`
