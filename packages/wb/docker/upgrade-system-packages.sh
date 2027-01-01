@@ -14,7 +14,7 @@ else
   apt-get -qq upgrade -y --with-new-pkgs -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold
   apt-get -qq clean
   rm -rf /var/lib/apt/lists/*
-  packages="$(dpkg-query -W -f '${Package}:${Architecture} ${Version}\n')"
+  packages="$(dpkg-query -W -f '${db:Status-Abbrev} ${Package}:${Architecture} ${Version}\n')"
 fi
 
 hash="$(printf '%s\n' "${packages}" | LC_ALL=C sort | sha256sum | cut -d ' ' -f 1)"

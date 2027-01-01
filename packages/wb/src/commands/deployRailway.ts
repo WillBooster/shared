@@ -303,9 +303,9 @@ async function runRailwayUp(
       status = statusLine.data.status;
       return;
     }
+    if (logLine.success) reportSystemPackages(logLine.data.message);
     // Stop reading while a slow consumer of wb's output catches up, instead of buffering without bound.
     // Lines readline already buffered still arrive after pause(), so only the first one waits for drain.
-    if (logLine.success) reportSystemPackages(logLine.data.message);
     if (!process.stdout.write(`${logLine.success ? logLine.data.message.trimEnd() : line}\n`) && !waitingForDrain) {
       waitingForDrain = true;
       lines.pause();
