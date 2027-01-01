@@ -19,7 +19,7 @@ export async function findPackageShipping(targetPath: string): Promise<string | 
   // npm never packs a link, whereas a link above the file, or other upper and lower case, hides its real path.
   if (fs.lstatSync(targetPath).isSymbolicLink()) return;
   const realTargetPath = fs.realpathSync.native(targetPath);
-  for (const dirPath of listRepositoryDirPaths(realTargetPath)) {
+  for (const dirPath of [...listRepositoryDirPaths(realTargetPath), ...listPackageDirPathsIn(realTargetPath)]) {
     const manifest = await readPublicManifest(dirPath);
     if (!manifest) continue;
     const shippedFilePaths = await listShippedFilePaths(manifest, dirPath);
@@ -41,6 +41,14 @@ function listRepositoryDirPaths(targetPath: string): string[] {
     if (fs.existsSync(path.join(dirPath, '.git')) || parentDirPath === dirPath) return dirPaths;
     dirPath = parentDirPath;
   }
+}
+
+function listPackageDirPathsIn(targetPath: string): string[] {
+  if (!fs.lstatSync(targetPath).isDirectory()) return [];
+  return fs
+    .readdirSync(targetPath, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.name === 'package.json' && !entry.parentPath.split(path.sep).includes('node_modules'))
+    .map((entry) => entry.parentPath);
 }
 
 async function readPublicManifest(dirPath: string): Promise<Manifest | undefined> {

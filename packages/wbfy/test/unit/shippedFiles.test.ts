@@ -73,6 +73,18 @@ test('keeps a directory with a shipped file, also when an outer package ships it
   }
 });
 
+test.each(['.lefthook', '.lefthook/tools'])(
+  'keeps the hook directory with a public package in %s',
+  async (packagePath) => {
+    write('package.json', JSON.stringify({ name: 'root', private: true, workspaces: [packagePath] }));
+    write(`${packagePath}/package.json`, JSON.stringify({ name: 'public-hooks', files: ['hook.sh'] }));
+    write(`${packagePath}/hook.sh`);
+    await generateLefthook(createConfig({ dirPath, isRoot: true }));
+    expect(fs.existsSync(path.join(dirPath, packagePath, 'hook.sh'))).toBe(true);
+    expect(fs.existsSync(path.join(dirPath, packagePath, 'package.json'))).toBe(true);
+  }
+);
+
 test('keeps a shipped file that is reached through a linked directory', async () => {
   write('package.json', JSON.stringify({ files: ['rules'], name: 'public-package' }));
   write('rules/general.mdc');
