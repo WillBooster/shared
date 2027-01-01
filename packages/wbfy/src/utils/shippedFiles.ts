@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { ignoreError } from '@willbooster/shared-lib/src';
 import fg from 'fast-glob';
+import packlist from 'npm-packlist';
 import { z } from 'zod';
 
 const entryPointFields = ['bin', 'browser', 'exports', 'main', 'module', 'types', 'typings'] as const;
@@ -14,18 +15,21 @@ const manifestSchema = z.looseObject({
 });
 type Manifest = z.infer<typeof manifestSchema>;
 
-/**
- * Returns the public package that names targetPath, or a file below it, in the `files` or the entry points of its
- * package.json.
- */
-export function findPackageShipping(targetPath: string, rootDirPath: string | undefined): string | undefined {
+/** Returns the public package that names targetPath, or a file below it, in its package.json as something it ships. */
+export async function findPackageShipping(
+  targetPath: string,
+  rootDirPath: string | undefined
+): Promise<string | undefined> {
   for (const dirPath of listAncestorDirPaths(targetPath, rootDirPath)) {
     const manifest = readPublicManifest(dirPath);
     if (!manifest) continue;
-    const isShipped = [...listShippedFilePaths(manifest, dirPath)].some(
-      (filePath) => filePath === targetPath || filePath.startsWith(targetPath + path.sep)
-    );
-    if (isShipped) return manifest.name;
+    const shippedFilePaths = [
+      ...(await listPackedFilePaths(manifest, dirPath)),
+      ...listEntryPointFilePaths(manifest, dirPath),
+    ];
+    if (shippedFilePaths.some((filePath) => filePath === targetPath || filePath.startsWith(targetPath + path.sep))) {
+      return manifest.name;
+    }
   }
 }
 
@@ -48,43 +52,22 @@ function readPublicManifest(dirPath: string): Manifest | undefined {
   );
 }
 
-function listShippedFilePaths(manifest: Manifest, dirPath: string): Set<string> {
-  const shippedFilePaths = new Set<string>();
-  // As in npm, a later pattern overrides an earlier one.
-  for (const pattern of manifest.files ?? []) {
-    const isExcluding = pattern.startsWith('!');
-    for (const filePath of expandPattern(isExcluding ? pattern.slice(1) : pattern, dirPath)) {
-      if (isExcluding) shippedFilePaths.delete(filePath);
-      else shippedFilePaths.add(filePath);
-    }
-  }
-  for (const entryPoint of entryPointFields.flatMap((field) => listStrings(manifest[field]))) {
-    // `*` in an export target also stands for slashes.
-    for (const filePath of expandPattern(entryPoint.replaceAll('*', '{*,**/*}'), dirPath)) {
-      shippedFilePaths.add(filePath);
-    }
-  }
-  return shippedFilePaths;
+async function listPackedFilePaths(manifest: Manifest, dirPath: string): Promise<string[]> {
+  // Without `files`, npm packs nearly everything, and nothing could be cleaned up in such a package.
+  const packageJson = manifest.files ? manifest : { ...manifest, files: [] };
+  const tree = { edgesOut: new Map(), isProjectRoot: true, package: packageJson, path: dirPath };
+  const files = await packlist(tree as unknown as Parameters<typeof packlist>[0]);
+  return files.map((file) => path.join(dirPath, file));
 }
 
-function expandPattern(pattern: string, dirPath: string): string[] {
-  const normalizedPattern = path.posix.normalize(pattern.replace(/^\/+/u, '')).replace(/\/$/u, '');
-  if (normalizedPattern.startsWith('..')) return [];
-  return fg.sync(
-    normalizedPattern === '.'
-      ? '**'
-      : [normalizedPattern, `${normalizedPattern}/**`, `${normalizedPattern}.{js,cjs,mjs,json}`],
-    {
-      absolute: true,
-      cwd: dirPath,
-      dot: true,
-      // npm packs neither these nor symbolic links.
-      followSymbolicLinks: false,
-      ignore: ['**/.git/**', '**/.npmrc', '**/node_modules/**'],
-      // The pattern for the files below a directory fails on a file.
-      suppressErrors: true,
-    }
-  );
+/** npm packs only some of these by itself, but a package that names one cannot be used without it. */
+function listEntryPointFilePaths(manifest: Manifest, dirPath: string): string[] {
+  const patterns = entryPointFields
+    .flatMap((field) => listStrings(manifest[field]))
+    .map((target) => path.posix.normalize(target))
+    // `*` in the target of an export also stands for slashes, and `main` can leave out the extension.
+    .flatMap((target) => [target.replaceAll('*', '{*,**/*}'), `${target}.{js,cjs,mjs,json}`]);
+  return fg.sync(patterns, { absolute: true, cwd: dirPath, dot: true, ignore: ['**/node_modules/**'] });
 }
 
 function listStrings(value: unknown): string[] {

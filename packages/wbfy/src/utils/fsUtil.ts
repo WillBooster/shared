@@ -80,7 +80,7 @@ export const fsUtil = {
       return false;
     }
     const packageName = fs.existsSync(filePath)
-      ? findPackageShipping(path.resolve(filePath), realRootDirPath)
+      ? await findPackageShipping(path.resolve(filePath), realRootDirPath)
       : undefined;
     if (packageName !== undefined) {
       console.warn(`Kept ${filePath} because the public package ${packageName} ships it.`);

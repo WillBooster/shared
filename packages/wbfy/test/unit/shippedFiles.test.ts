@@ -23,7 +23,9 @@ test.each<[string, string, Record<string, unknown>]>([
   ['a listed file', 'biome.jsonc', { files: ['biome.jsonc'] }],
   ['a file in a listed directory', 'config/a.json', { files: ['config/'] }],
   ['a file matching a pattern', 'babel.config.cjs', { files: ['babel.*.cjs'] }],
-  ['a file excluded and included again', 'a.js', { files: ['*.js', '!a.js', 'a.js'] }],
+  ['a listed file that a pattern excludes', 'a.js', { files: ['a.js', '!*.js'] }],
+  ['a file of a package that lists everything', 'CLAUDE.md', { files: ['./'] }],
+  ['a file matching in another case', 'CLAUDE.md', { files: ['*.MD'] }],
   ['a main entry without its extension', 'index.js', { main: './index' }],
   ['a nested export', 'lib/a.js', { exports: { '.': { node: { import: ['./lib/a.js'] } } } }],
   ['an export pattern across directories', 'lib/x/foo-a.js', { exports: { './*': './lib/*.js' } }],
@@ -60,7 +62,7 @@ test('keeps a directory with a shipped file, also when an outer package ships it
 });
 
 test('removes a symbolic link and .npmrc, which npm never packs', async () => {
-  write('package.json', JSON.stringify({ files: ['.'], name: 'public-package' }));
+  write('package.json', JSON.stringify({ files: ['./'], name: 'public-package' }));
   write('AGENTS.md');
   write('.npmrc');
   fs.symlinkSync('AGENTS.md', path.join(dirPath, 'CLAUDE.md'));
