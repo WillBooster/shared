@@ -40,7 +40,7 @@ async function inspect(respond: () => Response): Promise<void> {
   try {
     fs.writeFileSync(path.join(pkgDir, 'package.json'), JSON.stringify({ name: 'example', version: '1.0.0' }));
     await inspectReleaseArchive(pkgDir, { PKG_PREFLIGHT_URL: `http://localhost:${service.port}` }, async (args) => {
-      fs.writeFileSync(path.join(args.at(-1) as string, 'example.tgz'), 'archive');
+      if (args[0] === 'pack') fs.writeFileSync(path.join(args.at(-1) as string, 'example.tgz'), 'archive');
     });
   } finally {
     await service.stop(true);

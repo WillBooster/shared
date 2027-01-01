@@ -28,7 +28,7 @@ const responseSchema = z.object({
 export async function inspectReleaseArchive(
   pkgDir: string,
   env: Record<string, string | undefined>,
-  runNpmPack: (args: string[]) => Promise<unknown>
+  runNpm: (args: string[]) => Promise<unknown>
 ): Promise<void> {
   const { name, version } = z
     .object({ name: z.string(), version: z.string() })
@@ -36,8 +36,9 @@ export async function inspectReleaseArchive(
   const destination = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-release-archive-'));
   let result: z.infer<typeof responseSchema>['json'];
   try {
-    // With the lifecycle scripts, as in `npm publish`, since they can change the archive.
-    await runNpmPack(['pack', pkgDir, '--pack-destination', destination]);
+    // `npm publish` also runs the lifecycle scripts, which can change the archive. `npm pack` leaves out this one.
+    await runNpm(['run', 'prepublishOnly', '--if-present', '--prefix', pkgDir]);
+    await runNpm(['pack', pkgDir, '--pack-destination', destination]);
     const [fileName = ''] = fs.readdirSync(destination);
     const archive = fs.readFileSync(path.join(destination, fileName), 'base64');
     const response = await fetchWithRetry(

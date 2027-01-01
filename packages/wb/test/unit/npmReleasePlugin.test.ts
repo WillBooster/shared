@@ -79,7 +79,7 @@ test(
       manifest: {
         name: '@willbooster/wb',
         publishConfig: { registry: 'https://registry.npmjs.org/' },
-        scripts: { prepack: 'echo generated > generated.txt' },
+        scripts: { prepack: 'cp built.txt packed.txt', prepublishOnly: 'echo built > built.txt' },
       },
     });
 
@@ -88,7 +88,7 @@ test(
     expect(tags).toEqual([]);
     expect(inspected.map(({ name, version }) => [name, version])).toEqual([['@willbooster/wb', '1.0.0']]);
     const files = await new Bun.Archive(Buffer.from(inspected[0]!.archive, 'base64')).files();
-    expect([...files.keys()].toSorted()).toEqual(['package/generated.txt', 'package/package.json']);
+    expect([...files.keys()].toSorted()).toEqual(['package/built.txt', 'package/package.json', 'package/packed.txt']);
   },
   timeout
 );

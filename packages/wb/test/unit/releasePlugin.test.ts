@@ -319,6 +319,8 @@ function writesOf({ requests, head }: RunResult): string[] {
   return requests
     .filter((request) => request.tool !== 'fetch' || request.method !== 'GET')
     .map(({ tool, method, url, body, args, token }) => {
+      // The other arguments contain temporary paths.
+      if (tool === 'npm' && args?.includes(' --prefix ')) return 'npm run prepublishOnly';
       if (tool === 'npm' && args?.startsWith('pack ')) return 'npm pack';
       if (tool !== 'fetch') return `${tool} ${args}${token ? ` (token ${token})` : ''}`;
       const route = url?.replace(`https://api.github.com/repos/${repository}/`, '');
@@ -369,6 +371,7 @@ test(
     expect(writesOf(result)).toEqual([
       'build-release 1.0.0',
       String.raw`POST releases {"tag_name":"v1.0.0","target_commitish":"HEAD","name":"v1.0.0","body":"<notes>\n\n<!-- pending release -->","draft":true}`,
+      'npm run prepublishOnly',
       'npm pack',
       inspectArchive,
       'cargo publish --dry-run --allow-dirty -p release-test',
@@ -455,7 +458,7 @@ test(
 
     expect(result.status).not.toBe(0);
     expect(result.output).toContain('compared with 0.9.0: changed-lifecycle-script in package.json.');
-    expect(writesOf(result).slice(-2)).toEqual(['npm pack', inspectArchive]);
+    expect(writesOf(result).slice(-3)).toEqual(['npm run prepublishOnly', 'npm pack', inspectArchive]);
     expect(result.remoteTags).toEqual([]);
   },
   timeout
@@ -507,6 +510,7 @@ for (const [crateCommits, crate] of [
       expect(result.status, result.output).toBe(0);
       expect(writesOf(result)).toEqual([
         'build-release 1.0.2',
+        'npm run prepublishOnly',
         'npm pack',
         inspectArchive,
         'npm publish --dry-run',
