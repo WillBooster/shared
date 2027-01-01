@@ -328,7 +328,6 @@ async function writeWorkflowYaml(
   if (kind === 'release' && newSettings.jobs.release && deployProductionFileName) {
     newSettings.permissions ??= {};
     newSettings.permissions.actions = 'write';
-    if (newSettings.jobs.release.permissions) newSettings.jobs.release.permissions.actions = 'write';
     newSettings.jobs.release.with ??= {};
     newSettings.jobs.release.with.trigger_deploy_workflow = deployProductionFileName;
   }
@@ -427,7 +426,11 @@ function normalizeReleaseWorkflow(config: PackageConfig, settings: Workflow): bo
   if (!config.isPublicRepo && job && repoPublishesPrivatePackages(config)) {
     delete settings.permissions?.['id-token'];
     // pkg-preflight takes the token as proof of the job when it inspects a package before the release.
-    job.permissions = { ...(job.permissions ?? settings.permissions), 'id-token': 'write' };
+    job.permissions = {
+      ...(job.permissions ?? settings.permissions),
+      ...(job.with?.trigger_deploy_workflow !== undefined && { actions: 'write' }),
+      'id-token': 'write',
+    };
     return true;
   }
   // The job inherits the permissions of the workflow again.
