@@ -48,10 +48,10 @@ test('passes VERDACCIO_TOKEN when a private package is depended upon', async () 
   });
 });
 
-test('passes VERDACCIO_PUBLISH_TOKEN and an identity token only to the release caller of a repository publishing to Verdaccio', async () => {
+test('passes VERDACCIO_PUBLISH_TOKEN only to the release caller of a repository publishing to Verdaccio', async () => {
   await withTempWorkflowsRepo('wbfy-verdaccio-injection-', async (dirPath, workflowsPath) => {
     fs.writeFileSync(path.join(dirPath, 'package.json'), JSON.stringify({ name: '@willbooster-private/example' }));
-    const config = createConfig({ dirPath, isRoot: true, isPublicRepo: false });
+    const config = createConfig({ dirPath, isRoot: true });
     config.depending.semanticRelease = true;
     config.release.branches = ['main'];
     await generateWorkflows(config);
@@ -60,8 +60,6 @@ test('passes VERDACCIO_PUBLISH_TOKEN and an identity token only to the release c
       '${{ secrets.VERDACCIO_PUBLISH_TOKEN }}'
     );
     expect(readCallerJob(workflowsPath).secrets?.VERDACCIO_PUBLISH_TOKEN).toBeUndefined();
-    const releasePath = path.join(workflowsPath, 'release.yml');
-    expect(fs.readFileSync(releasePath, 'utf8')).toContain('id-token: write');
 
     fs.writeFileSync(
       path.join(dirPath, 'package.json'),
@@ -70,6 +68,5 @@ test('passes VERDACCIO_PUBLISH_TOKEN and an identity token only to the release c
     await generateWorkflows(config);
 
     expect(readCallerJob(workflowsPath, 'release.yml').secrets?.VERDACCIO_PUBLISH_TOKEN).toBeUndefined();
-    expect(fs.readFileSync(releasePath, 'utf8')).not.toContain('id-token');
   });
 });

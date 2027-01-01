@@ -422,8 +422,7 @@ function normalizeReleaseWorkflow(config: PackageConfig, settings: Workflow): bo
     return false;
   }
   settings.on.workflow_dispatch ??= null;
-  // npm trusts the token of a public repository, and the release check of pkg-preflight takes it as proof of the job.
-  if (config.isPublicRepo || repoPublishesPrivatePackages(config)) {
+  if (config.isPublicRepo) {
     settings.permissions ??= {};
     settings.permissions['id-token'] = 'write';
   } else {
