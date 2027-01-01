@@ -7,7 +7,6 @@ import readline from 'node:readline';
 import { pathToFileURL } from 'node:url';
 
 import { spawnAsync } from '@willbooster/shared-lib-node/src';
-import type { EnvReaderOptions } from '@willbooster/shared-lib-node/src';
 import { z } from 'zod';
 
 import type { Project } from '../project.js';
@@ -79,6 +78,9 @@ const SHORT_CALL_TIMEOUT_MS = 15_000;
 const STALE_PLAN_MESSAGE = 'The environment changed since this plan was computed';
 const MAX_APPLY_ATTEMPTS = 3;
 const STALE_PLAN_RETRY_DELAY_MS = 5000;
+/** Replaces the earlier version, which the host would otherwise keep and the new code would report. */
+export const UNKNOWN_VERSION = 'unknown';
+
 const deployTimeoutSecondsSchema = z.coerce.number().positive().default(1800);
 
 interface RailwayUpResult {
@@ -100,7 +102,7 @@ interface RailwayContext {
  * plan, sync fnox values, apply the re-checked plan when it has changes or claims ownership (re-planning
  * and re-checking when Railway rejects the plan as stale) and wait up to 60 seconds for a deployment of the
  * service it triggers (an apply that changes only other services or ownership metadata may trigger none),
- * then `railway up --json`, printing its build logs live, and judge the deploy by the status line it ends
+ * then set WB_VERSION and run `railway up --json`, printing its build logs live, and judge the deploy by the status line it ends
  * with. With `--dry-run`, only check the plan of every environment in `railwayTarget.services`, never
  * changing Railway.
  */
@@ -135,9 +137,13 @@ export async function deployRailway(argv: CheckEnvArgv & { dryRun?: boolean }, p
   // etag, which invalidates the first plan file.
   const firstPlan = await planAndCheck(context, envName);
   if (firstPlan.rejection) exitWithError(firstPlan.rejection);
-  await syncVariables(context, argv, envName, serviceName);
   const targetArgs = [`--project=${context.projectId}`, `--environment=${envName}`, `--service=${serviceName}`];
+  const variables = resolveRailwayVariables(argv, project).filter(([key]) => key !== 'WB_VERSION');
+  // The apply deploys the previous image, which would report the version of the code still to come, or one that an
+  // interrupted deploy left.
+  await pushVariables(context, envName, targetArgs, [...variables, ['WB_VERSION', UNKNOWN_VERSION]]);
   await applyRecheckedPlan(context, envName, serviceName, targetArgs);
+  await pushVariables(context, envName, targetArgs, [['WB_VERSION', project.env.WB_VERSION || UNKNOWN_VERSION]]);
   const deadline = Date.now() + timeoutSeconds * 1000;
   const up = await runRailwayUp(context, envName, targetArgs, deadline);
   if (up.status === 'success' && up.exitCode === 0) {
@@ -524,22 +530,16 @@ function createPlanPath(envName: string): string {
   return path.join(planDirPath, `${envName}-${planCount}.json`);
 }
 
-async function syncVariables(
+async function pushVariables(
   context: RailwayContext,
-  argv: EnvReaderOptions,
   envName: string,
-  serviceName: string
+  targetArgs: string[],
+  variables: [string, string][]
 ): Promise<void> {
-  const variables = new Map(resolveRailwayVariables(argv, context.project));
-  if (context.project.env.WB_VERSION) variables.set('WB_VERSION', context.project.env.WB_VERSION);
-  if (variables.size === 0) return;
-  await pushRailwayVariables(
-    context.binaryPath,
-    [`--project=${context.projectId}`, `--environment=${envName}`, `--service=${serviceName}`],
-    [...variables],
-    envName,
-    { cwd: context.project.dirPath, env: await buildRailwayEnv(context, envName) }
-  );
+  await pushRailwayVariables(context.binaryPath, targetArgs, variables, envName, {
+    cwd: context.project.dirPath,
+    env: await buildRailwayEnv(context, envName),
+  });
 }
 
 async function runRailway(context: RailwayContext, args: string[], envName: string): Promise<string> {

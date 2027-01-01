@@ -169,6 +169,12 @@ describe('wb deploy for .railway/railway.ts', () => {
   });
 
   it('syncs fnox values, applies the re-checked plan, and deploys the mapped service', async () => {
+    const fnoxPath = path.join(projectDirPath, 'fnox.toml');
+    const fnoxToml = await fs.readFile(fnoxPath, 'utf8');
+    await fs.writeFile(
+      fnoxPath,
+      fnoxToml.replace('[secrets]\n', '[secrets]\nWB_VERSION = { default = "development" }\n')
+    );
     const result = await runWb(projectDirPath, ['deploy'], [safeUpdate, safeVariableSet], {
       WB_ENV: 'production',
       WB_VERSION: 'v1.2.3',
@@ -184,9 +190,10 @@ describe('wb deploy for .railway/railway.ts', () => {
       'deployment list',
       'config apply',
       'deployment list',
+      'variables --skip-deploys',
       'up --json',
     ]);
-    const [, firstPlan, variables, secondPlan, , apply, , up] = calls;
+    const [, firstPlan, variables, secondPlan, , apply, , version, up] = calls;
     expect(firstPlan?.env).toMatchObject({
       RAILWAY_PROJECT_ID: 'project-1',
       RAILWAY_ENVIRONMENT_ID: 'env-production',
@@ -205,8 +212,10 @@ describe('wb deploy for .railway/railway.ts', () => {
       'APP_URL=http://localhost',
       'PRODUCTION_ONLY=value',
       'WB_ENV=production',
-      'WB_VERSION=v1.2.3',
+      // The deployment that the apply triggers runs the previous code.
+      'WB_VERSION=unknown',
     ]);
+    expect(version?.args.slice(-2)).toEqual(['--set', 'WB_VERSION=v1.2.3']);
     // The first plan is invalidated by the variable sync, so only the re-checked plan may be applied.
     expect(readPlanPath(secondPlan)).not.toBe(readPlanPath(firstPlan));
     expect(apply?.args.slice(2)).toEqual(['--plan', readPlanPath(secondPlan), '--yes']);
@@ -233,8 +242,16 @@ describe('wb deploy for .railway/railway.ts', () => {
       'config plan',
       'variables --skip-deploys',
       'config plan',
+      'variables --skip-deploys',
       'up --json',
     ]);
+  });
+
+  it('replaces the version of the previous code when the deploy has none', async () => {
+    const result = await runWb(projectDirPath, ['deploy'], [safeUpdate], { WB_ENV: 'production' });
+
+    expect(result.status).toBe(0);
+    expect(readCalls(projectDirPath).at(-2)?.args.slice(-2)).toEqual(['--set', 'WB_VERSION=unknown']);
   });
 
   it('re-plans, re-checks, and applies a fresh plan when Railway rejects the plan as stale', async () => {
@@ -258,6 +275,7 @@ describe('wb deploy for .railway/railway.ts', () => {
       'deployment list',
       'config apply',
       'deployment list',
+      'variables --skip-deploys',
       'up --json',
     ]);
     const [rejectedApply, freshPlan, , apply] = calls.slice(5);
@@ -298,6 +316,7 @@ describe('wb deploy for .railway/railway.ts', () => {
       'deployment list',
       'deployment list',
       'deployment list',
+      'variables --skip-deploys',
       'up --json',
     ]);
   }, 60_000);
