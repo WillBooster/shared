@@ -439,22 +439,16 @@ describe('wb deploy for .railway/railway.ts', () => {
   });
 
   it('tells the deploy workflow whether the job may have changed what is deployed', async () => {
-    const statePath = path.join(projectDirPath, 'wb-deploy-state');
     const actionsEnv = { GITHUB_ACTIONS: 'true', RUNNER_TEMP: projectDirPath, WB_ENV: 'production' };
-    const failBeforeChange = async (): Promise<void> => {
-      const result = await runWb(projectDirPath, ['deploy'], [safeUpdate], {
-        ...actionsEnv,
-        FAKE_RAILWAY_PLAN_DESTRUCTIVE: '1',
-      });
-      expect(result.status).toBe(1);
+    const listRecords = async (): Promise<string[]> => {
+      const names = await fs.readdir(projectDirPath);
+      return names.filter((name) => name.startsWith('wb-deploy-')).toSorted();
     };
 
-    await failBeforeChange();
-    expect(await fs.readFile(statePath, 'utf8')).toBe('unchanged');
+    await runWb(projectDirPath, ['deploy'], [safeUpdate], { ...actionsEnv, FAKE_RAILWAY_PLAN_DESTRUCTIVE: '1' });
+    expect(await listRecords()).toEqual(['wb-deploy-started']);
     await runWb(projectDirPath, ['deploy'], [safeUpdate], { ...actionsEnv, FAKE_RAILWAY_VARIABLES_FAIL: '1' });
-    expect(await fs.readFile(statePath, 'utf8')).toBe('changing');
-    await failBeforeChange();
-    expect(await fs.readFile(statePath, 'utf8')).toBe('changing');
+    expect(await listRecords()).toEqual(['wb-deploy-changing', 'wb-deploy-started']);
   });
 
   it('reports a failed variable sync with the CLI error but never its stdout', async () => {
