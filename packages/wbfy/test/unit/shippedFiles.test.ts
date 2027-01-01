@@ -33,6 +33,9 @@ test.each<[string, string, Record<string, unknown>]>([
   ['a nested export', 'lib/a.js', { exports: { '.': { node: { import: ['./lib/a.js'] } } } }],
   ['an export pattern across directories', 'lib/pre-x/y/a.js', { exports: { './*': './lib/pre-*.js' } }],
   ['a command', 'cli.js', { bin: { cli: 'cli.js' } }],
+  ['a command in a directory of commands', 'cli/a.sh', { directories: { bin: './cli' }, files: ['dist'] }],
+  ['a directory of commands without files', 'cli/a.sh', { directories: { bin: 'cli' } }],
+  ['an import alias', 'CLAUDE.md', { imports: { '#rules': { default: './CLAUDE.md' } } }],
   ['a command outside the listed files', 'cli.js', { bin: './cli.js', files: ['dist'] }],
 ])('keeps %s of a public package', async (_, file, manifest) => {
   const warn = spyOn(console, 'warn').mockImplementation(() => {});
