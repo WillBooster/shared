@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run this as root at the end of the final stage: `COPY dist/upgrade-system-packages.sh /tmp/` and
+# Run this as root at the end of the final stage, before `USER`: `COPY dist/upgrade-system-packages.sh /tmp/` and
 # `RUN sh /tmp/upgrade-system-packages.sh`.
 
 set -eu
@@ -14,7 +14,9 @@ else
   apt-get -qq upgrade -y --with-new-pkgs -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold
   apt-get -qq clean
   rm -rf /var/lib/apt/lists/*
-  packages="$(dpkg-query -W -f '${db:Status-Abbrev} ${Package}:${Architecture} ${Version}\n')"
+  records="$(dpkg-query -W -f '${db:Status-Status} ${Package}:${Architecture} ${Version}\n')"
+  # A removed package may leave its configuration and a record.
+  packages="$(printf '%s\n' "${records}" | sed -n 's/^installed //p')"
 fi
 
 hash="$(printf '%s\n' "${packages}" | LC_ALL=C sort | sha256sum | cut -d ' ' -f 1)"
