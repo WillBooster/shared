@@ -147,11 +147,22 @@ export const optimizeForDockerBuildCommand = defineCommand({
           process.exit(result.status ?? 1);
         }
         console.info('Installed dependencies.');
+        pruneDependencies(projects.root);
       }
       await cleanupDockerBuildArtifacts(optimizedProjects);
     }
   },
 });
+
+/** `bun install` unlinks removed packages but leaves their files in the store of the isolated linker. */
+function pruneDependencies(rootProject: Project): void {
+  if (rootProject.packageManagerCommand !== 'bun') return;
+
+  const result = child_process.spawnSync('bun', ['prune'], { stdio: 'inherit' });
+  if (result.status !== 0) {
+    console.warn(colorize('yellow', 'Failed to prune dependencies; the image keeps the removed devDependencies.'));
+  }
+}
 
 /**
  * Lints the Dockerfile and generates the non-secret `.docker.env` before an outside optimization
@@ -367,6 +378,7 @@ function removeUnnecessaryDevDependenciesForOutsideDockerBuild(packageJson: Pack
     'imagemin',
     'jest',
     'kill-port',
+    'lefthook',
     'lint-staged',
     'open-cli',
     'oxfmt',
