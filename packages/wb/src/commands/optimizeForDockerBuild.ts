@@ -132,6 +132,7 @@ export const optimizeForDockerBuildCommand = defineCommand({
       await fs.promises.writeFile(path.join(distDirPath, 'package.json'), JSON.stringify(packageJson), 'utf8');
       if (argv.outside) {
         await writeDockerShellScripts(path.join(distDirPath, 'bash'));
+        await writeSystemPackagesScript(distDirPath);
       }
       optimizedProjects.push(project);
     }
@@ -334,6 +335,16 @@ async function writeDockerShellScripts(dirPath: string): Promise<void> {
     await fs.promises.chmod(targetFilePath, 0o755);
   }
   console.info(`Generated Docker shell scripts: ${path.relative(process.cwd(), dirPath) || dirPath}`);
+}
+
+/**
+ * The build time in the script makes Docker run it in every build: a cached layer would keep outdated packages.
+ * It is not in `dist/bash`, because Dockerfiles copy that directory before they install dependencies.
+ */
+async function writeSystemPackagesScript(dirPath: string): Promise<void> {
+  const fileName = 'upgrade-system-packages.sh';
+  const script = await fs.promises.readFile(path.join(findDockerShellScriptsDirPath(), '..', fileName), 'utf8');
+  await fs.promises.writeFile(path.join(dirPath, fileName), `${script}# Built at ${new Date().toISOString()}\n`);
 }
 
 function findDockerShellScriptsDirPath(): string {

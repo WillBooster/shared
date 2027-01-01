@@ -1,0 +1,22 @@
+#!/bin/sh
+# Run this as root at the end of the final stage: `COPY dist/upgrade-system-packages.sh /tmp/` and
+# `RUN sh /tmp/upgrade-system-packages.sh`.
+
+set -eu
+
+if command -v apk > /dev/null; then
+  apk upgrade --no-cache
+  packages="$(apk info -v)"
+else
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get -qq update
+  apt-get -qq upgrade -y --with-new-pkgs -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold
+  apt-get -qq clean
+  rm -rf /var/lib/apt/lists/*
+  packages="$(dpkg-query -W -f '${Package}:${Architecture} ${Version}\n')"
+fi
+
+hash="$(printf '%s\n' "${packages}" | LC_ALL=C sort | sha256sum | cut -d ' ' -f 1)"
+echo "${hash}" > /etc/system-packages.sha256
+echo "System packages: ${hash}"
+rm -f "$0"

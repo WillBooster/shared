@@ -305,6 +305,7 @@ async function runRailwayUp(
     }
     // Stop reading while a slow consumer of wb's output catches up, instead of buffering without bound.
     // Lines readline already buffered still arrive after pause(), so only the first one waits for drain.
+    if (logLine.success) reportSystemPackages(logLine.data.message);
     if (!process.stdout.write(`${logLine.success ? logLine.data.message.trimEnd() : line}\n`) && !waitingForDrain) {
       waitingForDrain = true;
       lines.pause();
@@ -415,8 +416,21 @@ async function printBuildLogs(
   }
   for (const line of ret.stdout.split('\n')) {
     const logLine = logLineSchema.safeParse(parseJson(line));
-    if (logLine.success) console.info(logLine.data.message.trimEnd());
+    if (!logLine.success) continue;
+
+    reportSystemPackages(logLine.data.message);
+    console.info(logLine.data.message.trimEnd());
   }
+}
+
+/**
+ * Hand the hash that upgrade-system-packages.sh printed on Railway's builder to the later steps of the GitHub Actions
+ * job, which compare it with their own build of the image: Railway does not let them read the deployed one.
+ */
+function reportSystemPackages(message: string): void {
+  const outputFilePath = process.env.GITHUB_OUTPUT;
+  const hash = /\bSystem packages: ([\da-f]{64})\b/.exec(message)?.[1];
+  if (hash && outputFilePath) fs.appendFileSync(outputFilePath, `system_packages=${hash}\n`);
 }
 
 function parseJson(text: string): unknown {
