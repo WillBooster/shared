@@ -50,7 +50,7 @@ export async function inspectReleaseArchive(
   const isPrivate = registry === ownRegistry;
   if (!isPublic && !isPrivate) {
     console.info(
-      `pkg-preflight does not inspect ${name}, whose publishConfig does not name npmjs.org and public access.`
+      `pkg-preflight does not inspect ${name}, whose publishConfig names neither npmjs.org with public access nor the registry of WillBooster.`
     );
     return;
   }
