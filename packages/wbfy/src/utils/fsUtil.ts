@@ -1,9 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { createConcurrencyLimiter } from '@willbooster/shared-lib/src';
+
 import { findPackageShipping } from './shippedFiles.js';
 
 let realRootDirPath: string | undefined;
+
+/** Generators run at the same time, and npm-packlist fails when a file it has just listed disappears. */
+const limitRemoval = createConcurrencyLimiter(1);
 
 export const fsUtil = {
   /** Confines generateFile writes to the repository rooted at rootDirPath (undefined disables it). */
@@ -86,9 +91,11 @@ export const fsUtil = {
       console.warn(`Skipped removing ${filePath} because it resolves outside the repository.`);
       return false;
     }
-    if (await fsUtil.isKeptAsShipped(filePath)) return false;
-    await fs.promises.rm(filePath, { force: true, recursive: options?.recursive ?? false });
-    return true;
+    return await limitRemoval(async () => {
+      if (await fsUtil.isKeptAsShipped(filePath)) return false;
+      await fs.promises.rm(filePath, { force: true, recursive: options?.recursive ?? false });
+      return true;
+    });
   },
   /** Writes content verbatim, applying the same symlink/repository-containment guards as generateFile. */
   async writeFileConfined(filePath: string, content: string): Promise<boolean> {
