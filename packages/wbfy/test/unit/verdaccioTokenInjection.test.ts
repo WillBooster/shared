@@ -90,7 +90,10 @@ test('lets only the release job of a private repository publishing to Verdaccio 
       permissions: { contents: 'write' },
       jobs: { release: { permissions: { contents: 'write', 'id-token': 'write' } } },
     });
-    expect(await generate(publisher)).toEqual(workflow);
+    const { jobs, ...rest } = workflow as { jobs: object };
+    const extended = { ...rest, jobs: { ...jobs, other: { 'runs-on': ['self-hosted'], steps: [{ run: 'true' }] } } };
+    fs.writeFileSync(path.join(workflowsPath, 'release.yml'), YAML.stringify(extended));
+    expect(await generate(publisher)).toEqual(extended);
     expect(workflow).not.toHaveProperty('permissions.id-token');
 
     const withdrawn = await generate({ ...publisher, private: true });
