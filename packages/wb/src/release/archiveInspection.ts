@@ -32,9 +32,9 @@ type RunNpm = (args: string[]) => Promise<unknown>;
 /**
  * Lets pkg-preflight inspect the archive that npm would publish from `pkgDir`. CI would refuse a public version in every
  * repository that updates to it, nobody inspects one of our own registry later, and a registry keeps a published version,
- * so call this before any registry and any tag has the version. The identity token proves the repository, the commit, and the run, with which the service records a
- * refusal. The service decides whether a refusal throws or only warns. An archive that it cannot inspect only causes a
- * warning.
+ * so call this before any registry and any tag has the version. The identity token proves the repository, the commit, and
+ * the run, with which the service records a refusal. The service decides whether a refusal throws or only warns. An
+ * archive that it cannot inspect only causes a warning.
  */
 export async function inspectReleaseArchive(
   pkgDir: string,
