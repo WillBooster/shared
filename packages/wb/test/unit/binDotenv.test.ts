@@ -159,6 +159,36 @@ describe.each(['node', 'bun'])('%s: bin/index.js dotenv fast path', (runtime) =>
     expect(result.status).toBe(0);
   });
 
+  it.if(isFnoxAvailable)('loads only the resolvable values under WB_ALLOW_MISSING_SECRETS', async () => {
+    const fixturePath = fileURLToPath(
+      new URL('../../../shared-lib-node/test/fixtures/app-fnox-undecryptable/fnox.toml', import.meta.url)
+    );
+    await fs.mkdir(path.join(projectDirPath, '.git'), { recursive: true });
+    await fs.copyFile(fixturePath, path.join(projectDirPath, 'fnox.toml'));
+    const keylessConfigDirPath = path.join(projectDirPath, 'keyless');
+    await fs.mkdir(keylessConfigDirPath);
+    const run = (env: NodeJS.ProcessEnv): ReturnType<typeof spawnAsync> =>
+      spawnAsync(
+        runtimePath,
+        [binIndexPath, 'dotenv', '--', 'sh', '-c', 'echo "${PUB_ONLY-unset}" "${SECRET-unset}"'],
+        {
+          cwd: projectDirPath,
+          env: {
+            PATH: process.env.PATH,
+            HOME: projectDirPath,
+            FNOX_CONFIG_DIR: keylessConfigDirPath,
+            WB_GC_CHECKED: '1',
+            ...env,
+          },
+        }
+      );
+    const strict = await run({});
+    expect(strict.stdout, strict.stderr).toBe('unset unset\n');
+    const lenient = await run({ WB_ALLOW_MISSING_SECRETS: '1' });
+    expect(lenient.stdout, lenient.stderr).toBe('public-value unset\n');
+    expect(lenient.stderr).toContain("Error resolving secret 'SECRET'");
+  });
+
   it.if(isFnoxAvailable)('loads development-profile fnox secrets when WB_ENV is unset', async () => {
     // An unset WB_ENV must select the development profile (like wb's main loader), not the base
     // `[secrets]` table alone: a repo keeping dev-only secrets in `[profiles.development.secrets]`

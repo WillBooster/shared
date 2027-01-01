@@ -178,8 +178,19 @@ function readFnoxEnvironmentVariables(cwd, cascade, modeFileOverridesProcessEnv)
 
 function runFnoxExport(cwd, cascade, options) {
   // `--if-missing error`: fnox otherwise exits 0 and silently omits secrets it fails to resolve.
+  // `WB_ALLOW_MISSING_SECRETS` opts in to loading only the values that do resolve.
   // `--non-interactive`: prompts or browser auth flows would hang forever because stdin is ignored.
-  const args = ['export', '--format', 'json', '--no-color', '--if-missing', 'error', '--non-interactive'];
+  const allowMissingSecrets =
+    process.env.WB_ALLOW_MISSING_SECRETS === '1' || process.env.WB_ALLOW_MISSING_SECRETS === 'true';
+  const args = [
+    'export',
+    '--format',
+    'json',
+    '--no-color',
+    '--if-missing',
+    allowMissingSecrets ? 'warn' : 'error',
+    '--non-interactive',
+  ];
   if (cascade) {
     args.push('--profile', cascade);
   }
@@ -220,6 +231,9 @@ function runFnoxExport(cwd, cascade, options) {
       );
     }
     return;
+  }
+  if (allowMissingSecrets && !options.quiet && result.stderr?.trim()) {
+    console.warn(`WB_ALLOW_MISSING_SECRETS: continuing without unresolved fnox secrets.\n${result.stderr.trim()}`);
   }
 
   let parsed;
