@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -217,9 +217,74 @@ async function publishImage(
 async function findPublishedImage(
   { repositoryName, tag }: CommittedImageSource,
   registryHost: string,
-  { project, envName, authEnv }: ContainerImageDeployment
+  deployment: ContainerImageDeployment
 ): Promise<string | undefined> {
-  const credentials = registryCredentialsSchema.parse(
+  const credentials = generatePullCredentials(registryHost, deployment);
+  const repository = `${credentials.account_id}/${repositoryName}`;
+  const response = await fetch(`https://${credentials.registry_host}/v2/${repository}/manifests/${tag}`, {
+    method: 'HEAD',
+    headers: {
+      Authorization: `Basic ${encodeBasicCredentials(credentials)}`,
+      Accept: 'application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json',
+    },
+  });
+  if (response.status === 404) return;
+  const digest = response.headers.get('Docker-Content-Digest');
+  if (!response.ok || !digest) {
+    throw new Error(`Failed to look up the container image ${repositoryName}:${tag}: ${response.status}`);
+  }
+  return `${credentials.registry_host}/${repository}@${digest}`;
+}
+
+/**
+ * Leaves each deployed image in the local Docker as `<repository>:deployed`, so that a later step without credentials
+ * can inspect what was deployed. The deployment has already succeeded, so a failure is only reported.
+ */
+export async function pullDeployedImages(
+  deployment: Pick<ContainerImageDeployment, 'project' | 'envName' | 'authEnv'>,
+  references: string[]
+): Promise<void> {
+  const { project } = deployment;
+  const docker = project.env.WRANGLER_DOCKER_BIN || 'docker';
+  for (const reference of references) {
+    const [registryHost = '', , ...repository] = (reference.split('@')[0] ?? '').split('/');
+    const tag = `${repository.join('/')}:deployed`;
+    // The registry password reaches Docker only through this directory. Docker reads its current context from the same
+    // directory, so the endpoint of that context has to be passed on.
+    const configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-docker-config-'));
+    const removeConfigDir = (): void => fs.rmSync(configDir, { force: true, recursive: true });
+    try {
+      // A tag left by an earlier deploy must not pass for this one when the pull fails.
+      spawnSync(docker, ['image', 'rm', tag], { env: project.env as NodeJS.ProcessEnv, stdio: 'ignore' });
+      const endpoint = execFileSync(docker, ['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}'], {
+        env: project.env as NodeJS.ProcessEnv,
+        encoding: 'utf8',
+      }).trim();
+      const auth = encodeBasicCredentials(generatePullCredentials(registryHost, deployment));
+      fs.writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ auths: { [registryHost]: { auth } } }), {
+        mode: 0o600,
+      });
+      const env = { ...project.env, DOCKER_CONFIG: configDir, ...(endpoint && { DOCKER_HOST: endpoint }) };
+      await runStoppingWithWb(docker, ['pull', '--platform', PLATFORM, reference], project, env, removeConfigDir);
+      await runStoppingWithWb(docker, ['tag', reference, tag], project, env, removeConfigDir);
+      console.info(colorize('cyan', `The deployed container image is available as ${tag}.`));
+    } catch (error) {
+      console.warn(colorize('yellow', `Failed to pull the deployed container image ${tag}: ${String(error)}`));
+    } finally {
+      removeConfigDir();
+    }
+  }
+}
+
+function encodeBasicCredentials({ username, password }: z.infer<typeof registryCredentialsSchema>): string {
+  return Buffer.from(`${username}:${password}`).toString('base64');
+}
+
+function generatePullCredentials(
+  registryHost: string,
+  { project, envName, authEnv }: Pick<ContainerImageDeployment, 'project' | 'envName' | 'authEnv'>
+): z.infer<typeof registryCredentialsSchema> {
+  return registryCredentialsSchema.parse(
     parseJsonObject(
       execFileSync(
         'cf',
@@ -246,21 +311,6 @@ async function findPublishedImage(
       )
     )
   );
-  const repository = `${credentials.account_id}/${repositoryName}`;
-  const authorization = Buffer.from(`${credentials.username}:${credentials.password}`).toString('base64');
-  const response = await fetch(`https://${credentials.registry_host}/v2/${repository}/manifests/${tag}`, {
-    method: 'HEAD',
-    headers: {
-      Authorization: `Basic ${authorization}`,
-      Accept: 'application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json',
-    },
-  });
-  if (response.status === 404) return;
-  const digest = response.headers.get('Docker-Content-Digest');
-  if (!response.ok || !digest) {
-    throw new Error(`Failed to look up the container image ${repositoryName}:${tag}: ${response.status}`);
-  }
-  return `${credentials.registry_host}/${repository}@${digest}`;
 }
 
 /** cf evaluates the config for every command, and the config may print to stdout before the result. */
