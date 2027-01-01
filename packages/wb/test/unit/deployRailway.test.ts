@@ -438,6 +438,24 @@ describe('wb deploy for .railway/railway.ts', () => {
     expect(result.stderr).not.toContain('TimeoutNegativeWarning');
   });
 
+  it('annotates the job of a failed deploy only if the job has changed nothing that is deployed', async () => {
+    const annotation = '\n::notice title=wb-deploy-unchanged::';
+    const actionsEnv = { GITHUB_ACTIONS: 'true', RUNNER_TEMP: projectDirPath, WB_ENV: 'production' };
+    const failEarly = async (): Promise<SpawnAsyncReturns> =>
+      await runWb(projectDirPath, ['deploy'], [safeUpdate], { ...actionsEnv, FAKE_RAILWAY_PLAN_DESTRUCTIVE: '1' });
+
+    const first = await failEarly();
+    expect(first.stdout).toContain(annotation);
+    const failedSync = await runWb(projectDirPath, ['deploy'], [safeUpdate], {
+      ...actionsEnv,
+      FAKE_RAILWAY_VARIABLES_FAIL: '1',
+    });
+    expect(failedSync.status).toBe(1);
+    expect(failedSync.stdout).not.toContain(annotation);
+    const otherPackage = await failEarly();
+    expect(otherPackage.stdout).not.toContain(annotation);
+  });
+
   it('reports a failed variable sync with the CLI error but never its stdout', async () => {
     const result = await runWb(projectDirPath, ['deploy'], [safeUpdate], {
       WB_ENV: 'production',
