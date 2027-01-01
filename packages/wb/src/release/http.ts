@@ -1,3 +1,7 @@
+import { setTimeout as sleep } from 'node:timers/promises';
+
+import { z } from 'zod';
+
 // crates.io rejects requests with a generic User-Agent.
 export const userAgent = 'willbooster-wb-release (https://github.com/WillBooster/shared)';
 
@@ -38,6 +42,20 @@ export function createGitHubClient(env: Record<string, string | undefined>): Git
   };
 }
 
+/** Returns the OIDC token that proves to `audience` which repository, commit, and run the job belongs to. */
+export async function fetchGitHubIdentityToken(
+  env: Record<string, string | undefined>,
+  audience: string,
+  signal?: AbortSignal
+): Promise<string> {
+  const response = await fetchWithRetry(`${env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${audience}`, {
+    headers: { Authorization: `Bearer ${env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` },
+    signal,
+  });
+  if (!response.ok) throw new Error(`GitHub issued no identity token: ${response.status}`);
+  return z.object({ value: z.string() }).parse(await response.json()).value;
+}
+
 /**
  * Fetches `url`, retrying a dropped connection, a 5xx response, and a rate limit. Unlike a rate-limited request, the
  * others may have been processed, so a POST is not repeated after them unless it is `repeatable`, and a repeated DELETE
@@ -63,7 +81,7 @@ export async function fetchWithRetry(
     const reason = response ? `${response.status} ${response.statusText}` : 'a dropped connection';
     const action = isUncertainPost ? 'Looking for the result of' : 'Retrying';
     console.info(`${action} ${init.method ?? 'GET'} ${url} in ${Math.ceil(delay)} seconds after ${reason}`);
-    await new Promise((resolve) => setTimeout(resolve, delay * 1000));
+    await sleep(delay * 1000, undefined, { signal: init.signal ?? undefined });
     if (isUncertainPost && findCreated) {
       const created = await findCreated();
       return created ? Response.json(created) : unwrapResponse(result);

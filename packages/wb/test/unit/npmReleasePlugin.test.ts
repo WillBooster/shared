@@ -23,9 +23,18 @@ interface PublishedPackage {
 
 // The npm registry API that `npm whoami` and `npm publish` use.
 let published: PublishedPackage[] = [];
+// Stands for pkg-preflight, which refuses every archive.
+let stopsRelease = false;
+let inspected: { archive: string; name: string; version: string }[] = [];
 const registry = Bun.serve({
   port: 0,
   async fetch(request) {
+    if (new URL(request.url).pathname === '/rpc/inspectReleaseArchive') {
+      const { json } = (await request.json()) as { json: (typeof inspected)[number] };
+      inspected.push(json);
+      const refusals = [{ ruleId: 'changed-lifecycle-script', filePath: 'package.json' }];
+      return Response.json({ json: { outcome: 'refuse', stopsRelease, refusals } });
+    }
     if (request.headers.get('authorization') !== 'Bearer valid') return Response.json({}, { status: 401 });
     if (new URL(request.url).pathname === '/npm/-/whoami') return Response.json({ username: 'test' });
     if (request.method !== 'PUT') return Response.json({}, { status: 404 });
@@ -38,6 +47,7 @@ const registryUrl = `http://localhost:${registry.port}/npm/`;
 beforeAll(buildWb, 120_000);
 beforeEach(() => {
   published = [];
+  inspected = [];
 });
 afterAll(() => registry.stop(true));
 
@@ -56,6 +66,52 @@ test(
       ['@example/package', { next: '1.0.0' }, ['1.0.0']],
     ]);
     expect(manifest.version).toBe('1.0.0');
+    // Another registry than npmjs.org may be private.
+    expect(inspected).toEqual([]);
+  },
+  timeout
+);
+
+test.each([
+  ['pushes no tag', true, []],
+  ['only warns', false, ['v1.0.0']],
+])(
+  '%s when pkg-preflight refuses the archive, which the scripts of the package have completed',
+  async (_case, stops, expectedTags) => {
+    stopsRelease = stops;
+    const binDirPath = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-npm-release-plugin-bin-'));
+    try {
+      const publishesPath = path.join(binDirPath, 'publishes');
+      fs.writeFileSync(
+        path.join(binDirPath, 'npm'),
+        `#!/bin/sh
+case "$*" in
+  'publish '*--dry-run*) ;;
+  'publish '*) echo x >> '${publishesPath}'; exit ;;
+esac
+exec '${Bun.which('npm')}' "$@"
+`,
+        { mode: 0o755 }
+      );
+      const { output, status, tags } = await release({
+        env: { NPMJS_TOKEN: 'fake', PATH: `${binDirPath}:${process.env.PATH}` },
+        manifest: {
+          name: '@willbooster/wb',
+          publishConfig: { access: 'public', registry: 'https://registry.npmjs.org/' },
+          scripts: { prepack: 'cp built.txt packed.txt', prepublishOnly: 'echo built > built.txt' },
+        },
+      });
+
+      expect(status === 0, output).toBe(!stops);
+      expect(fs.existsSync(publishesPath)).toBe(!stops);
+      expect(output).toContain('changed-lifecycle-script in package.json');
+      expect(tags).toEqual(expectedTags);
+      expect(inspected.map(({ name, version }) => [name, version])).toEqual([['@willbooster/wb', '1.0.0']]);
+      const files = await new Bun.Archive(Buffer.from(inspected[0]!.archive, 'base64')).files();
+      expect([...files.keys()].toSorted()).toEqual(['package/built.txt', 'package/package.json', 'package/packed.txt']);
+    } finally {
+      fs.rmSync(binDirPath, { force: true, recursive: true });
+    }
   },
   timeout
 );
@@ -194,6 +250,7 @@ async function release({
       GIT_CONFIG_NOSYSTEM: '1',
       HOME: dirPath,
       PATH: process.env.PATH,
+      PKG_PREFLIGHT_URL: `http://localhost:${registry.port}`,
     };
     const git = async (cwd: string, ...gitArgs: string[]): Promise<string> => {
       const result = await spawnAsync('git', gitArgs, { cwd, env: cleanEnv });
