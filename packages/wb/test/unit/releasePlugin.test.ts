@@ -91,6 +91,7 @@ function respond(state, method, url, body) {
     const branch = decodeURIComponent(route.split('=')[1]);
     return Response.json({ workflow_runs: state.runs.filter((run) => run.branch === branch) });
   }
+  if (url === 'https://pkg-preflight.up.railway.app/rpc/inspectReleaseArchive') return Response.json({ json: state.inspection });
   if (url.startsWith('https://registry.npmjs.org/')) {
     const commit = state.npmCommits[url.split('/').at(-1)];
     return commit ? Response.json({ gitHead: commit }) : new Response('', { status: 404 });
@@ -135,6 +136,7 @@ interface RunOptions {
   crateCommits?: Record<string, string>;
   inCi?: boolean;
   failures?: Record<string, Failure>;
+  inspection?: Record<string, unknown>;
   crate?: string;
   plugin?: boolean;
   // `default` omits the option, so that semantic-release applies its default branches.
@@ -163,6 +165,7 @@ async function runRelease(
     crateCommits = {},
     inCi = true,
     failures = {},
+    inspection = { verdict: 'pass', outcome: 'pass', findings: [], refusals: [] },
     crate = 'release-test',
     plugin = true,
     branches = ['main'],
@@ -203,7 +206,11 @@ async function runRelease(
       ? `${logTool('build-release')}sleep 5\nprintf '{"tool":"build-release finished"}\\n' >> "$RELEASE_TEST_LOG"\n`
       : logTool('build-release');
     writeFiles(repoDirPath, { 'script/build-release': buildScript }, 0o755);
-    writeFiles(binDirPath, { npm: logTool('npm'), cargo: logTool('cargo') }, 0o755);
+    writeFiles(
+      binDirPath,
+      { npm: `${logTool('npm')}[ "$1" != pack ] || echo x > "$4/package.tgz"\n`, cargo: logTool('cargo') },
+      0o755
+    );
     fs.mkdirSync(path.join(repoDirPath, 'node_modules', '.bin'), { recursive: true });
     fs.mkdirSync(path.join(repoDirPath, 'node_modules', '@willbooster'));
     fs.symlinkSync(semanticReleaseBinPath, path.join(repoDirPath, 'node_modules', '.bin', 'semantic-release'));
@@ -249,6 +256,7 @@ async function runRelease(
         refs: { [`refs/heads/${refName}`]: head },
         runs,
         failures,
+        inspection,
       })
     );
 
@@ -311,6 +319,7 @@ function writesOf({ requests, head }: RunResult): string[] {
   return requests
     .filter((request) => request.tool !== 'fetch' || request.method !== 'GET')
     .map(({ tool, method, url, body, args, token }) => {
+      if (tool === 'npm' && args?.startsWith('pack ')) return 'npm pack';
       if (tool !== 'fetch') return `${tool} ${args}${token ? ` (token ${token})` : ''}`;
       const route = url?.replace(`https://api.github.com/repos/${repository}/`, '');
       const text = JSON.stringify(body, (key, value: unknown) =>
@@ -330,6 +339,7 @@ const olderDrafts: Draft[] = [
 const olderNpmCommits = { '1.0.2': olderCommit };
 const createPendingBranch = `POST git/refs {"ref":"refs/heads/release-pending/v1.0.2","sha":"${olderCommit}"}`;
 const dispatchPendingBranch = 'POST actions/workflows/release.yml/dispatches {"ref":"release-pending/v1.0.2"}';
+const inspectArchive = `POST https://pkg-preflight.up.railway.app/rpc/inspectReleaseArchive ${JSON.stringify({ json: { archive: 'eAo=', name: '@willbooster/release-test', version: '0.0.0-semantically-released' } })}`;
 const deferralWrites = ['DELETE releases/1', createPendingBranch, dispatchPendingBranch];
 
 for (const [args, inCi] of [
@@ -359,6 +369,8 @@ test(
     expect(writesOf(result)).toEqual([
       'build-release 1.0.0',
       String.raw`POST releases {"tag_name":"v1.0.0","target_commitish":"HEAD","name":"v1.0.0","body":"<notes>\n\n<!-- pending release -->","draft":true}`,
+      'npm pack',
+      inspectArchive,
       'cargo publish --dry-run --allow-dirty -p release-test',
       'npm publish --dry-run',
       'POST https://crates.io/api/v1/trusted_publishing/tokens {"jwt":"jwt"}',
@@ -426,6 +438,30 @@ test(
 );
 
 test(
+  'a real run publishes nothing when pkg-preflight refuses the npm archive',
+  async () => {
+    const result = await runRelease([], {
+      inspection: {
+        verdict: 'fail',
+        outcome: 'pass',
+        baselineVersion: '0.9.0',
+        findings: [
+          { ruleId: 'new-dependency', hardFail: false },
+          { ruleId: 'changed-lifecycle-script', filePath: 'package.json', hardFail: true },
+        ],
+        refusals: [],
+      },
+    });
+
+    expect(result.status).not.toBe(0);
+    expect(result.output).toContain('compared with 0.9.0: changed-lifecycle-script in package.json.');
+    expect(writesOf(result).slice(-2)).toEqual(['npm pack', inspectArchive]);
+    expect(result.remoteTags).toEqual([]);
+  },
+  timeout
+);
+
+test(
   'a real run retries transient failures of GitHub and the registries',
   async () => {
     const result = await runRelease([], {
@@ -471,6 +507,8 @@ for (const [crateCommits, crate] of [
       expect(result.status, result.output).toBe(0);
       expect(writesOf(result)).toEqual([
         'build-release 1.0.2',
+        'npm pack',
+        inspectArchive,
         'npm publish --dry-run',
         'npm publish',
         'PATCH releases/3 {"draft":false,"body":"notes"}',

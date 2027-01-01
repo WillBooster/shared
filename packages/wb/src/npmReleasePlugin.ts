@@ -12,6 +12,7 @@ import path from 'node:path';
 import semver from 'semver';
 import { z } from 'zod';
 
+import { inspectReleaseArchive } from './release/archiveInspection.js';
 import type { Logger } from './release/draftRelease.js';
 
 interface Context {
@@ -78,14 +79,21 @@ export async function verifyConditions(pluginConfig: unknown, context: Context):
   }
 }
 
-export function prepare(pluginConfig: unknown, context: ReleaseContext): void {
-  const packageJsonPath = path.join(resolvePackageDir(pluginConfig, context), 'package.json');
+export async function prepare(pluginConfig: unknown, context: ReleaseContext): Promise<void> {
+  const packageDirPath = resolvePackageDir(pluginConfig, context);
+  const packageJsonPath = path.join(packageDirPath, 'package.json');
   const { version } = context.nextRelease;
   context.logger.log(`Write version ${version} to ${packageJsonPath}`);
   const content = fs.readFileSync(packageJsonPath, 'utf8');
   const manifest = JSON.parse(content) as Record<string, unknown>;
   const indent = /^\{\r?\n([\t ]+)/u.exec(content)?.[1] ?? 2;
   fs.writeFileSync(packageJsonPath, `${JSON.stringify({ ...manifest, version }, undefined, indent)}\n`);
+
+  // semantic-release pushes the version tag after this step.
+  const target = readPublishTarget(pluginConfig, context);
+  if (target && isOfficialRegistry(target.registry)) {
+    await inspectReleaseArchive(packageDirPath, context.env, (args) => runNpm(args, context));
+  }
 }
 
 export async function publish(pluginConfig: unknown, context: ReleaseContext): Promise<PublishedRelease | false> {

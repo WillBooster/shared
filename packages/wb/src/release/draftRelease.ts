@@ -12,6 +12,7 @@ import path from 'node:path';
 
 import { z } from 'zod';
 
+import { inspectReleaseArchive } from './archiveInspection.js';
 import { createGitHubClient, fetchWithRetry, userAgent } from './http.js';
 import type { GitHubClient } from './http.js';
 
@@ -132,6 +133,9 @@ export async function publishRelease({
   }
 
   const unpublished = targets.filter(({ commit }) => commit === undefined);
+  if (unpublished.some(({ registry }) => registry === 'npm')) {
+    await inspectReleaseArchive(pkgDir, env, (args) => run('npm', args, cwd, env, tracker));
+  }
   // Dry runs catch packaging errors before any registry receives the version.
   for (const target of unpublished) await target.dryRun();
   for (const target of targets) {
