@@ -3,6 +3,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
 import * as yaml from '@willbooster/yaml';
 import merge from 'deepmerge';
@@ -423,18 +424,18 @@ function normalizeReleaseWorkflow(config: PackageConfig, settings: Workflow): bo
   }
   settings.on.workflow_dispatch ??= null;
   const job = settings.jobs.release;
-  if (!config.isPublicRepo && job && repoPublishesPrivatePackages(config)) {
-    delete settings.permissions?.['id-token'];
+  const { 'id-token': _idToken, ...inherited } = settings.permissions ?? {};
+  if (job && !config.isPublicRepo && repoPublishesPrivatePackages(config)) {
     // pkg-preflight takes the token as proof of the job when it inspects a package before the release.
     job.permissions = {
-      ...(job.permissions ?? settings.permissions),
+      ...(job.permissions ?? inherited),
       ...(job.with?.trigger_deploy_workflow !== undefined && { actions: 'write' }),
       'id-token': 'write',
     };
-    return true;
+  } else if (isDeepStrictEqual(job?.permissions, { ...inherited, 'id-token': 'write' })) {
+    // Only the map that the branch above generates: the job inherits from the workflow again.
+    delete job?.permissions;
   }
-  // The job inherits the permissions of the workflow again.
-  if (job?.permissions?.['id-token']) delete job.permissions;
   if (config.isPublicRepo) {
     settings.permissions ??= {};
     settings.permissions['id-token'] = 'write';
