@@ -2,10 +2,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { sha256Hex } from '@willbooster/shared-lib-node/src';
 import { z } from 'zod';
 
-import { fetchWithRetry } from './http.js';
+import { fetchGitHubIdentityToken, fetchWithRetry } from './http.js';
 
 const defaultServiceUrl = 'https://pkg-preflight.up.railway.app';
 const timeoutMilliseconds = 5 * 60 * 1000;
@@ -30,12 +29,13 @@ const responseSchema = z.object({
 /**
  * Lets pkg-preflight inspect the archive that npm would publish from `pkgDir` to npmjs.org. CI would refuse that version
  * in every repository that updates to it, and npm keeps a published version, so call this before any registry and any tag
- * has the version. The service decides whether a refusal throws or only warns. An archive that it cannot inspect only
+ * has the version. The identity
+ * token proves the repository, the commit, and the run, with which the service records a refusal. The service decides
+ * whether a refusal throws or only warns. An archive that it cannot inspect only
  * causes a warning, since those repositories inspect it again.
  */
 export async function inspectReleaseArchive(
   pkgDir: string,
-  commit: string,
   env: Record<string, string | undefined>,
   runNpm: (args: string[]) => Promise<unknown>
 ): Promise<void> {
@@ -54,15 +54,13 @@ export async function inspectReleaseArchive(
   const archive = await pack(pkgDir, runNpm);
   let result: z.infer<typeof responseSchema>['json'];
   try {
-    const repositorySha256 = sha256Hex((env.GITHUB_REPOSITORY ?? '').toLowerCase());
+    const identityToken = env.ACTIONS_ID_TOKEN_REQUEST_URL && (await fetchGitHubIdentityToken(env, 'pkg-preflight'));
     const response = await fetchWithRetry(
       `${env.PKG_PREFLIGHT_URL ?? defaultServiceUrl}/rpc/inspectReleaseArchive`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          json: { archive, commit, name, repositorySha256, runId: env.GITHUB_RUN_ID, version },
-        }),
+        body: JSON.stringify({ json: { archive, identityToken, name, version } }),
         signal: AbortSignal.timeout(timeoutMilliseconds),
       },
       { repeatable: true }

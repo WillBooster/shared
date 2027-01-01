@@ -24,7 +24,7 @@ interface Context {
 }
 
 interface ReleaseContext extends Context {
-  nextRelease: { channel?: string | null; gitHead: string; version: string };
+  nextRelease: { channel?: string | null; version: string };
 }
 
 interface PublishedRelease {
@@ -91,9 +91,7 @@ export async function prepare(pluginConfig: unknown, context: ReleaseContext): P
 
   // semantic-release pushes the version tag after this step.
   if (readPublishTarget(pluginConfig, context)) {
-    await inspectReleaseArchive(packageDirPath, context.nextRelease.gitHead, context.env, (args) =>
-      runNpm(args, context)
-    );
+    await inspectReleaseArchive(packageDirPath, context.env, (args) => runNpm(args, context));
   }
 }
 

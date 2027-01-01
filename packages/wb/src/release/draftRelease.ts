@@ -13,7 +13,7 @@ import path from 'node:path';
 import { z } from 'zod';
 
 import { inspectReleaseArchive } from './archiveInspection.js';
-import { createGitHubClient, fetchWithRetry, userAgent } from './http.js';
+import { createGitHubClient, fetchGitHubIdentityToken, fetchWithRetry, userAgent } from './http.js';
 import type { GitHubClient } from './http.js';
 
 export const releasePluginName = '@willbooster/wb/release-plugin';
@@ -134,7 +134,7 @@ export async function publishRelease({
 
   const unpublished = targets.filter(({ commit }) => commit === undefined);
   if (unpublished.some(({ registry }) => registry === 'npm')) {
-    await inspectReleaseArchive(pkgDir, gitHead, env, (args) => run('npm', args, cwd, env, tracker));
+    await inspectReleaseArchive(pkgDir, env, (args) => run('npm', args, cwd, env, tracker));
   }
   // Dry runs catch packaging errors before any registry receives the version.
   for (const target of unpublished) await target.dryRun();
@@ -209,11 +209,7 @@ async function fetchPublishedCommit(
  * crates.io token. crates.io matches the caller's `release.yml` workflow, not the reusable workflow it calls.
  */
 async function publishCrate(crate: string, cwd: string, env: Env, tracker?: ChildTracker): Promise<void> {
-  const { value: jwt } = z.object({ value: z.string() }).parse(
-    await fetchJson(`${env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=crates.io`, {
-      headers: { Authorization: `Bearer ${env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` },
-    })
-  );
+  const jwt = await fetchGitHubIdentityToken(env, 'crates.io');
   const tokensUrl = 'https://crates.io/api/v1/trusted_publishing/tokens';
   const { token } = z.object({ token: z.string() }).parse(
     await fetchJson(

@@ -58,15 +58,10 @@ async function inspect(respond: () => Response, publishConfig: object = publicNp
       path.join(pkgDir, 'package.json'),
       JSON.stringify({ name: '@example/package', publishConfig, version: '1.0.0' })
     );
-    await inspectReleaseArchive(
-      pkgDir,
-      'a'.repeat(40),
-      { PKG_PREFLIGHT_URL: `http://localhost:${service.port}` },
-      async (args) => {
-        if (!canPack) throw new Error('npm failed');
-        if (args[0] === 'pack') fs.writeFileSync(path.join(args.at(-1) as string, 'example.tgz'), 'archive');
-      }
-    );
+    await inspectReleaseArchive(pkgDir, { PKG_PREFLIGHT_URL: `http://localhost:${service.port}` }, async (args) => {
+      if (!canPack) throw new Error('npm failed');
+      if (args[0] === 'pack') fs.writeFileSync(path.join(args.at(-1) as string, 'example.tgz'), 'archive');
+    });
   } finally {
     await service.stop(true);
     fs.rmSync(pkgDir, { force: true, recursive: true });

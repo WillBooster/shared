@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 // crates.io rejects requests with a generic User-Agent.
 export const userAgent = 'willbooster-wb-release (https://github.com/WillBooster/shared)';
 
@@ -36,6 +38,18 @@ export function createGitHubClient(env: Record<string, string | undefined>): Git
     if (!response.ok) throw new Error(`${method} ${route} failed: ${response.status} ${await response.text()}`);
     return response.status === 204 ? undefined : response.json();
   };
+}
+
+/** Returns the OIDC token that proves to `audience` which repository, commit, and run the job belongs to. */
+export async function fetchGitHubIdentityToken(
+  env: Record<string, string | undefined>,
+  audience: string
+): Promise<string> {
+  const response = await fetchWithRetry(`${env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${audience}`, {
+    headers: { Authorization: `Bearer ${env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` },
+  });
+  if (!response.ok) throw new Error(`GitHub issued no identity token: ${response.status}`);
+  return z.object({ value: z.string() }).parse(await response.json()).value;
 }
 
 /**

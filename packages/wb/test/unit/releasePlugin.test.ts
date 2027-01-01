@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { sha256Hex, spawnAsync } from '@willbooster/shared-lib-node/src';
+import { spawnAsync } from '@willbooster/shared-lib-node/src';
 
 import { buildWb } from '../helpers/build.js';
 
@@ -100,6 +100,7 @@ function respond(state, method, url, body) {
     const commit = state.crateCommits[url.split('/').at(-1)];
     return commit ? Response.json({ version: { trustpub_data: { sha: commit } } }) : new Response('', { status: 404 });
   }
+  if (url === '${oidcUrl}&audience=pkg-preflight') return Response.json({ value: 'pkg-preflight' });
   if (url === '${oidcUrl}&audience=crates.io') return Response.json({ value: 'jwt' });
   if (url === 'https://crates.io/api/v1/trusted_publishing/tokens') {
     return method === 'POST' ? Response.json({ token: 'crates-token' }) : new Response(null, { status: 204 });
@@ -343,7 +344,7 @@ const olderNpmCommits = { '1.0.2': olderCommit };
 const createPendingBranch = `POST git/refs {"ref":"refs/heads/release-pending/v1.0.2","sha":"${olderCommit}"}`;
 const dispatchPendingBranch = 'POST actions/workflows/release.yml/dispatches {"ref":"release-pending/v1.0.2"}';
 const inspectArchive = (version: string): string =>
-  `POST https://pkg-preflight.up.railway.app/rpc/inspectReleaseArchive ${JSON.stringify({ json: { archive: 'eAo=', commit: 'HEAD', name: '@willbooster/release-test', repositorySha256: sha256Hex(repository.toLowerCase()), version } })}`;
+  `POST https://pkg-preflight.up.railway.app/rpc/inspectReleaseArchive ${JSON.stringify({ json: { archive: 'eAo=', identityToken: 'pkg-preflight', name: '@willbooster/release-test', version } })}`;
 const deferralWrites = ['DELETE releases/1', createPendingBranch, dispatchPendingBranch];
 
 for (const [args, inCi] of [
