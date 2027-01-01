@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { spawnAsync } from '@willbooster/shared-lib-node/src';
+import { sha256Hex, spawnAsync } from '@willbooster/shared-lib-node/src';
 
 import { buildWb } from '../helpers/build.js';
 
@@ -202,9 +202,10 @@ async function runRelease(
       }),
       '.gitignore': 'node_modules\n',
     });
+    const writeVersion = `echo '${JSON.stringify({ name: '@willbooster/release-test', publishConfig: { registry: 'https://registry.npmjs.org/' }, version: 'VERSION' })}' | sed "s/VERSION/$1/" > pkg/package.json\n`;
     const buildScript = cancelDuringBuild
       ? `${logTool('build-release')}sleep 5\nprintf '{"tool":"build-release finished"}\\n' >> "$RELEASE_TEST_LOG"\n`
-      : logTool('build-release');
+      : logTool('build-release') + writeVersion;
     writeFiles(repoDirPath, { 'script/build-release': buildScript }, 0o755);
     writeFiles(
       binDirPath,
@@ -341,7 +342,8 @@ const olderDrafts: Draft[] = [
 const olderNpmCommits = { '1.0.2': olderCommit };
 const createPendingBranch = `POST git/refs {"ref":"refs/heads/release-pending/v1.0.2","sha":"${olderCommit}"}`;
 const dispatchPendingBranch = 'POST actions/workflows/release.yml/dispatches {"ref":"release-pending/v1.0.2"}';
-const inspectArchive = `POST https://pkg-preflight.up.railway.app/rpc/inspectReleaseArchive ${JSON.stringify({ json: { archive: 'eAo=', name: '@willbooster/release-test', version: '0.0.0-semantically-released' } })}`;
+const inspectArchive = (version: string): string =>
+  `POST https://pkg-preflight.up.railway.app/rpc/inspectReleaseArchive ${JSON.stringify({ json: { archive: 'eAo=', commit: 'HEAD', name: '@willbooster/release-test', repositorySha256: sha256Hex(repository.toLowerCase()), version } })}`;
 const deferralWrites = ['DELETE releases/1', createPendingBranch, dispatchPendingBranch];
 
 for (const [args, inCi] of [
@@ -373,7 +375,7 @@ test(
       String.raw`POST releases {"tag_name":"v1.0.0","target_commitish":"HEAD","name":"v1.0.0","body":"<notes>\n\n<!-- pending release -->","draft":true}`,
       'npm run prepublishOnly',
       'npm pack',
-      inspectArchive,
+      inspectArchive('1.0.0'),
       'cargo publish --dry-run --allow-dirty -p release-test',
       'npm publish --dry-run',
       'POST https://crates.io/api/v1/trusted_publishing/tokens {"jwt":"jwt"}',
@@ -446,6 +448,7 @@ test(
     const result = await runRelease([], {
       inspection: {
         verdict: 'fail',
+        stopsRelease: true,
         outcome: 'pass',
         baselineVersion: '0.9.0',
         findings: [
@@ -458,7 +461,7 @@ test(
 
     expect(result.status).not.toBe(0);
     expect(result.output).toContain('compared with 0.9.0: changed-lifecycle-script in package.json.');
-    expect(writesOf(result).slice(-3)).toEqual(['npm run prepublishOnly', 'npm pack', inspectArchive]);
+    expect(writesOf(result).slice(-3)).toEqual(['npm run prepublishOnly', 'npm pack', inspectArchive('1.0.0')]);
     expect(result.remoteTags).toEqual([]);
   },
   timeout
@@ -512,7 +515,7 @@ for (const [crateCommits, crate] of [
         'build-release 1.0.2',
         'npm run prepublishOnly',
         'npm pack',
-        inspectArchive,
+        inspectArchive('1.0.2'),
         'npm publish --dry-run',
         'npm publish',
         'PATCH releases/3 {"draft":false,"body":"notes"}',

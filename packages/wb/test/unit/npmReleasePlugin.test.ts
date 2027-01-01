@@ -24,6 +24,7 @@ interface PublishedPackage {
 // The npm registry API that `npm whoami` and `npm publish` use.
 let published: PublishedPackage[] = [];
 // Stands for pkg-preflight, which refuses every archive.
+let stopsRelease = false;
 let inspected: { archive: string; name: string; version: string }[] = [];
 const registry = Bun.serve({
   port: 0,
@@ -32,7 +33,7 @@ const registry = Bun.serve({
       const { json } = (await request.json()) as { json: (typeof inspected)[number] };
       inspected.push(json);
       const findings = [{ ruleId: 'changed-lifecycle-script', filePath: 'package.json', hardFail: true }];
-      return Response.json({ json: { verdict: 'fail', outcome: 'pass', findings, refusals: [] } });
+      return Response.json({ json: { verdict: 'fail', outcome: 'pass', stopsRelease, findings, refusals: [] } });
     }
     if (request.headers.get('authorization') !== 'Bearer valid') return Response.json({}, { status: 401 });
     if (new URL(request.url).pathname === '/npm/-/whoami') return Response.json({ username: 'test' });
@@ -71,24 +72,46 @@ test(
   timeout
 );
 
-test(
-  'pushes no tag when pkg-preflight refuses the archive, which the scripts of the package have completed',
-  async () => {
-    const { output, status, tags } = await release({
-      env: { NPMJS_TOKEN: 'fake' },
-      manifest: {
-        name: '@willbooster/wb',
-        publishConfig: { registry: 'https://registry.npmjs.org/' },
-        scripts: { prepack: 'cp built.txt packed.txt', prepublishOnly: 'echo built > built.txt' },
-      },
-    });
+test.each([
+  ['pushes no tag', true, []],
+  ['only warns', false, ['v1.0.0']],
+])(
+  '%s when pkg-preflight refuses the archive, which the scripts of the package have completed',
+  async (_case, stops, expectedTags) => {
+    stopsRelease = stops;
+    const binDirPath = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-npm-release-plugin-bin-'));
+    try {
+      const publishesPath = path.join(binDirPath, 'publishes');
+      fs.writeFileSync(
+        path.join(binDirPath, 'npm'),
+        `#!/bin/sh
+case "$*" in
+  'publish '*--dry-run*) ;;
+  'publish '*) echo x >> '${publishesPath}'; exit ;;
+esac
+exec '${Bun.which('npm')}' "$@"
+`,
+        { mode: 0o755 }
+      );
+      const { output, status, tags } = await release({
+        env: { NPMJS_TOKEN: 'fake', PATH: `${binDirPath}:${process.env.PATH}` },
+        manifest: {
+          name: '@willbooster/wb',
+          publishConfig: { registry: 'https://registry.npmjs.org/' },
+          scripts: { prepack: 'cp built.txt packed.txt', prepublishOnly: 'echo built > built.txt' },
+        },
+      });
 
-    expect(status, output).not.toBe(0);
-    expect(output).toContain('changed-lifecycle-script in package.json');
-    expect(tags).toEqual([]);
-    expect(inspected.map(({ name, version }) => [name, version])).toEqual([['@willbooster/wb', '1.0.0']]);
-    const files = await new Bun.Archive(Buffer.from(inspected[0]!.archive, 'base64')).files();
-    expect([...files.keys()].toSorted()).toEqual(['package/built.txt', 'package/package.json', 'package/packed.txt']);
+      expect(status === 0, output).toBe(!stops);
+      expect(fs.existsSync(publishesPath)).toBe(!stops);
+      expect(output).toContain('changed-lifecycle-script in package.json');
+      expect(tags).toEqual(expectedTags);
+      expect(inspected.map(({ name, version }) => [name, version])).toEqual([['@willbooster/wb', '1.0.0']]);
+      const files = await new Bun.Archive(Buffer.from(inspected[0]!.archive, 'base64')).files();
+      expect([...files.keys()].toSorted()).toEqual(['package/built.txt', 'package/package.json', 'package/packed.txt']);
+    } finally {
+      fs.rmSync(binDirPath, { force: true, recursive: true });
+    }
   },
   timeout
 );

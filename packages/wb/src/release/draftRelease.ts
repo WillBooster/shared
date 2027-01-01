@@ -134,7 +134,7 @@ export async function publishRelease({
 
   const unpublished = targets.filter(({ commit }) => commit === undefined);
   if (unpublished.some(({ registry }) => registry === 'npm')) {
-    await inspectReleaseArchive(pkgDir, env, (args) => run('npm', args, cwd, env, tracker));
+    await inspectReleaseArchive(pkgDir, gitHead, env, (args) => run('npm', args, cwd, env, tracker));
   }
   // Dry runs catch packaging errors before any registry receives the version.
   for (const target of unpublished) await target.dryRun();

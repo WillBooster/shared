@@ -38,10 +38,18 @@ async function inspect(respond: () => Response): Promise<void> {
   const service = Bun.serve({ port: 0, fetch: respond });
   const pkgDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-archive-inspection-test-'));
   try {
-    fs.writeFileSync(path.join(pkgDir, 'package.json'), JSON.stringify({ name: 'example', version: '1.0.0' }));
-    await inspectReleaseArchive(pkgDir, { PKG_PREFLIGHT_URL: `http://localhost:${service.port}` }, async (args) => {
-      if (args[0] === 'pack') fs.writeFileSync(path.join(args.at(-1) as string, 'example.tgz'), 'archive');
-    });
+    fs.writeFileSync(
+      path.join(pkgDir, 'package.json'),
+      JSON.stringify({ name: 'example', publishConfig: { registry: 'https://registry.npmjs.org/' }, version: '1.0.0' })
+    );
+    await inspectReleaseArchive(
+      pkgDir,
+      'a'.repeat(40),
+      { PKG_PREFLIGHT_URL: `http://localhost:${service.port}` },
+      async (args) => {
+        if (args[0] === 'pack') fs.writeFileSync(path.join(args.at(-1) as string, 'example.tgz'), 'archive');
+      }
+    );
   } finally {
     await service.stop(true);
     fs.rmSync(pkgDir, { force: true, recursive: true });

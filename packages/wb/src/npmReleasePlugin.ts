@@ -24,7 +24,7 @@ interface Context {
 }
 
 interface ReleaseContext extends Context {
-  nextRelease: { channel?: string | null; version: string };
+  nextRelease: { channel?: string | null; gitHead: string; version: string };
 }
 
 interface PublishedRelease {
@@ -90,9 +90,10 @@ export async function prepare(pluginConfig: unknown, context: ReleaseContext): P
   fs.writeFileSync(packageJsonPath, `${JSON.stringify({ ...manifest, version }, undefined, indent)}\n`);
 
   // semantic-release pushes the version tag after this step.
-  const target = readPublishTarget(pluginConfig, context);
-  if (target && isOfficialRegistry(target.registry)) {
-    await inspectReleaseArchive(packageDirPath, context.env, (args) => runNpm(args, context));
+  if (readPublishTarget(pluginConfig, context)) {
+    await inspectReleaseArchive(packageDirPath, context.nextRelease.gitHead, context.env, (args) =>
+      runNpm(args, context)
+    );
   }
 }
 
