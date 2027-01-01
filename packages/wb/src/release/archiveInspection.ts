@@ -82,7 +82,7 @@ export async function inspectReleaseArchive(
     return;
   }
 
-  const comparison = result.baselineVersion ? `compared with ${result.baselineVersion}` : 'with no published version';
+  const comparison = result.baselineVersion ? `compared with ${result.baselineVersion}` : 'without a previous version';
   const refusals = result.refusals ?? [];
   const reasons = refusals.map(({ filePath, ruleId }) => `${ruleId} in ${filePath ?? 'the package'}`).join(', ');
   const message = `pkg-preflight refuses ${name}@${version}, ${comparison}: ${reasons}.`;
