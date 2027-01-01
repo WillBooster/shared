@@ -432,7 +432,7 @@ function normalizeReleaseWorkflow(config: PackageConfig, settings: Workflow): bo
   if (job && repoPublishesPrivatePackages(config)) {
     // pkg-preflight takes the token as proof of the job when it inspects a package before the release.
     job.permissions = { ...settings.permissions, 'id-token': 'write' };
-  } else if (job?.permissions?.['id-token']) {
+  } else if (job?.permissions?.['id-token'] === 'write') {
     delete job.permissions;
   }
   return true;
