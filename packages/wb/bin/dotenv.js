@@ -141,7 +141,10 @@ function readAndApplyEnvironmentVariables(cwd) {
 function readFnoxEnvironmentVariables(cwd, cascade, modeFileOverridesProcessEnv) {
   if (!hasProjectFnoxConfig(cwd)) return {};
 
-  const secrets = runFnoxExport(cwd, cascade, { quiet: false });
+  // A deployed environment must never run on a partial set of values, even if the variable is still exported.
+  const allowMissingSecrets =
+    ['1', 'true'].includes(process.env.WB_ALLOW_MISSING_SECRETS) && !['staging', 'production'].includes(cascade);
+  const secrets = runFnoxExport(cwd, cascade, { quiet: false, allowMissingSecrets });
   if (!secrets) return {};
   // A key's value is profile-specific (and may override process.env off CI) under EITHER
   // criterion: the `--no-defaults` export — the profile's own table without the base `[secrets]`
@@ -153,7 +156,7 @@ function readFnoxEnvironmentVariables(cwd, cascade, modeFileOverridesProcessEnv)
   let cachedProfileKeys = false;
   const getProfileKeys = () => {
     if (cachedProfileKeys === false) {
-      const profileSecrets = runFnoxExport(cwd, cascade, { quiet: false, profileOnly: true });
+      const profileSecrets = runFnoxExport(cwd, cascade, { quiet: false, profileOnly: true, allowMissingSecrets });
       cachedProfileKeys = profileSecrets && new Set(Object.keys(profileSecrets));
     }
     return cachedProfileKeys;
@@ -162,7 +165,11 @@ function readFnoxEnvironmentVariables(cwd, cascade, modeFileOverridesProcessEnv)
   const overridesProcessEnv = (key, value) => {
     if (getProfileKeys()?.has(key)) return true;
     if (cachedBaseSecrets === false) {
-      cachedBaseSecrets = runFnoxExport(cwd, undefined, { quiet: true, ignoreProfileEnvVar: true });
+      cachedBaseSecrets = runFnoxExport(cwd, undefined, {
+        quiet: true,
+        ignoreProfileEnvVar: true,
+        allowMissingSecrets,
+      });
     }
     return cachedBaseSecrets !== undefined && cachedBaseSecrets[key] !== value;
   };
@@ -178,17 +185,14 @@ function readFnoxEnvironmentVariables(cwd, cascade, modeFileOverridesProcessEnv)
 
 function runFnoxExport(cwd, cascade, options) {
   // `--if-missing error`: fnox otherwise exits 0 and silently omits secrets it fails to resolve.
-  // `WB_ALLOW_MISSING_SECRETS` opts in to loading only the values that do resolve.
   // `--non-interactive`: prompts or browser auth flows would hang forever because stdin is ignored.
-  const allowMissingSecrets =
-    process.env.WB_ALLOW_MISSING_SECRETS === '1' || process.env.WB_ALLOW_MISSING_SECRETS === 'true';
   const args = [
     'export',
     '--format',
     'json',
     '--no-color',
     '--if-missing',
-    allowMissingSecrets ? 'warn' : 'error',
+    options.allowMissingSecrets ? 'warn' : 'error',
     '--non-interactive',
   ];
   if (cascade) {
@@ -232,7 +236,7 @@ function runFnoxExport(cwd, cascade, options) {
     }
     return;
   }
-  if (allowMissingSecrets && !options.quiet && result.stderr?.trim()) {
+  if (options.allowMissingSecrets && !options.quiet && result.stderr?.trim()) {
     console.warn(`WB_ALLOW_MISSING_SECRETS: continuing without unresolved fnox secrets.\n${result.stderr.trim()}`);
   }
 

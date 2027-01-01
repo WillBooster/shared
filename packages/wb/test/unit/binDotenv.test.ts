@@ -164,7 +164,8 @@ describe.each(['node', 'bun'])('%s: bin/index.js dotenv fast path', (runtime) =>
       new URL('../../../shared-lib-node/test/fixtures/app-fnox-undecryptable/fnox.toml', import.meta.url)
     );
     await fs.mkdir(path.join(projectDirPath, '.git'), { recursive: true });
-    await fs.copyFile(fixturePath, path.join(projectDirPath, 'fnox.toml'));
+    const fixture = await fs.readFile(fixturePath, 'utf8');
+    await fs.writeFile(path.join(projectDirPath, 'fnox.toml'), `${fixture}\n[profiles.production]\n`);
     const keylessConfigDirPath = path.join(projectDirPath, 'keyless');
     await fs.mkdir(keylessConfigDirPath);
     const run = (env: NodeJS.ProcessEnv): ReturnType<typeof spawnAsync> =>
@@ -187,6 +188,9 @@ describe.each(['node', 'bun'])('%s: bin/index.js dotenv fast path', (runtime) =>
     const lenient = await run({ WB_ALLOW_MISSING_SECRETS: '1' });
     expect(lenient.stdout, lenient.stderr).toBe('public-value unset\n');
     expect(lenient.stderr).toContain("Error resolving secret 'SECRET'");
+    const production = await run({ WB_ALLOW_MISSING_SECRETS: '1', WB_ENV: 'production' });
+    expect(production.stdout, production.stderr).toBe('unset unset\n');
+    expect(production.stderr).toContain('Failed to read fnox secrets');
   });
 
   it.if(isFnoxAvailable)('loads development-profile fnox secrets when WB_ENV is unset', async () => {
