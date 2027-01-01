@@ -202,7 +202,7 @@ async function runRelease(
       }),
       '.gitignore': 'node_modules\n',
     });
-    const writeVersion = `echo '${JSON.stringify({ name: '@willbooster/release-test', publishConfig: { registry: 'https://registry.npmjs.org/' }, version: 'VERSION' })}' | sed "s/VERSION/$1/" > pkg/package.json\n`;
+    const writeVersion = `echo '${JSON.stringify({ name: '@willbooster/release-test', publishConfig: { access: 'public', registry: 'https://registry.npmjs.org/' }, version: 'VERSION' })}' | sed "s/VERSION/$1/" > pkg/package.json\n`;
     const buildScript = cancelDuringBuild
       ? `${logTool('build-release')}sleep 5\nprintf '{"tool":"build-release finished"}\\n' >> "$RELEASE_TEST_LOG"\n`
       : logTool('build-release') + writeVersion;

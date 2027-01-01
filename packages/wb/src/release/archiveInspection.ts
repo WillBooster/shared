@@ -12,7 +12,7 @@ const timeoutMilliseconds = 5 * 60 * 1000;
 
 const manifestSchema = z.object({
   name: z.string(),
-  publishConfig: z.object({ registry: z.string().optional() }).optional(),
+  publishConfig: z.object({ access: z.string().optional(), registry: z.string().optional() }).optional(),
   version: z.string(),
 });
 
@@ -42,29 +42,27 @@ export async function inspectReleaseArchive(
   const { name, publishConfig, version } = manifestSchema.parse(
     JSON.parse(fs.readFileSync(path.join(pkgDir, 'package.json'), 'utf8'))
   );
-  // The package for another registry may be private, and only this field shows the registry for certain.
-  if (publishConfig?.registry !== 'https://registry.npmjs.org/') {
+  // Another registry, or npm for a scoped package without public access, may keep the package private.
+  const isPublic = !name.startsWith('@') || publishConfig?.access === 'public';
+  if (publishConfig?.registry !== 'https://registry.npmjs.org/' || !isPublic) {
     console.info(
-      `pkg-preflight does not inspect ${name}, whose publishConfig.registry is not https://registry.npmjs.org/.`
+      `pkg-preflight does not inspect ${name}, whose publishConfig does not name npmjs.org and public access.`
     );
     return;
   }
 
-  const destination = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-release-archive-'));
+  const archive = await pack(pkgDir, runNpm);
   let result: z.infer<typeof responseSchema>['json'];
   try {
-    // `npm publish` also runs the lifecycle scripts, which can change the archive. `npm pack` leaves out this one.
-    await runNpm(['run', 'prepublishOnly', '--if-present', '--prefix', pkgDir]);
-    await runNpm(['pack', pkgDir, '--pack-destination', destination]);
-    const [fileName = ''] = fs.readdirSync(destination);
-    const archive = fs.readFileSync(path.join(destination, fileName), 'base64');
     const repositorySha256 = sha256Hex((env.GITHUB_REPOSITORY ?? '').toLowerCase());
     const response = await fetchWithRetry(
       `${env.PKG_PREFLIGHT_URL ?? defaultServiceUrl}/rpc/inspectReleaseArchive`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ json: { archive, commit, name, repositorySha256, version } }),
+        body: JSON.stringify({
+          json: { archive, commit, name, repositorySha256, runId: env.GITHUB_RUN_ID, version },
+        }),
         signal: AbortSignal.timeout(timeoutMilliseconds),
       },
       { repeatable: true }
@@ -74,16 +72,31 @@ export async function inspectReleaseArchive(
   } catch (error) {
     console.warn(`Could not inspect the archive of ${name}@${version} before its release:`, error);
     return;
-  } finally {
-    fs.rmSync(destination, { force: true, recursive: true });
   }
 
   const comparison = result.baselineVersion ? `compared with ${result.baselineVersion}` : 'with no published version';
   const refusals = result.refusals?.length ? result.refusals : result.findings.filter(({ hardFail }) => hardFail);
   const reasons = refusals.map(({ filePath, ruleId }) => `${ruleId} in ${filePath ?? 'the package'}`).join(', ');
   const message = `pkg-preflight refuses ${name}@${version}, ${comparison}: ${reasons}.`;
-  if (result.stopsRelease) throw new Error(`${message} npm does not have this version.`);
+  if (result.stopsRelease)
+    throw new Error(
+      `${message} npm does not have this version. Change the named code so that it no longer does what the rule reports, and never split or hide it.`
+    );
   if (refusals.length > 0) console.warn(`${message} The release goes on.`);
   else if (result.outcome === 'pass') console.info(`pkg-preflight accepts ${name}@${version}, ${comparison}.`);
   else console.warn(`pkg-preflight could not decide on ${name}@${version}, ${comparison}: ${result.outcome}.`);
+}
+
+/** Returns the archive in Base64. Throws if the package cannot be packed, which `npm publish` could not do either. */
+async function pack(pkgDir: string, runNpm: (args: string[]) => Promise<unknown>): Promise<string> {
+  const destination = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-release-archive-'));
+  try {
+    // `npm publish` also runs the lifecycle scripts, which can change the archive. `npm pack` leaves out this one.
+    await runNpm(['run', 'prepublishOnly', '--if-present', '--prefix', pkgDir]);
+    await runNpm(['pack', pkgDir, '--pack-destination', destination]);
+    const [fileName = ''] = fs.readdirSync(destination);
+    return fs.readFileSync(path.join(destination, fileName), 'base64');
+  } finally {
+    fs.rmSync(destination, { force: true, recursive: true });
+  }
 }

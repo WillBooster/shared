@@ -97,7 +97,7 @@ exec '${Bun.which('npm')}' "$@"
         env: { NPMJS_TOKEN: 'fake', PATH: `${binDirPath}:${process.env.PATH}` },
         manifest: {
           name: '@willbooster/wb',
-          publishConfig: { registry: 'https://registry.npmjs.org/' },
+          publishConfig: { access: 'public', registry: 'https://registry.npmjs.org/' },
           scripts: { prepack: 'cp built.txt packed.txt', prepublishOnly: 'echo built > built.txt' },
         },
       });

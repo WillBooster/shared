@@ -1,4 +1,4 @@
-import { afterEach, expect, spyOn, test } from 'bun:test';
+import { afterEach, expect, mock, spyOn, test } from 'bun:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -6,6 +6,7 @@ import path from 'node:path';
 import { inspectReleaseArchive } from '../../src/release/archiveInspection.js';
 
 const warn = spyOn(console, 'warn').mockImplementation(() => {});
+const publicNpm = { access: 'public', registry: 'https://registry.npmjs.org/' };
 afterEach(() => warn.mockClear());
 
 test.each([
@@ -34,19 +35,35 @@ test('accepts an archive without a warning', async () => {
   expect(warn).not.toHaveBeenCalled();
 });
 
-async function inspect(respond: () => Response): Promise<void> {
+test.each([
+  { access: 'restricted', registry: 'https://registry.npmjs.org/' },
+  { access: 'public', registry: 'https://npm.example.com/' },
+  {},
+])('sends no archive of a package that may be private: %j', async (publishConfig) => {
+  const respond = mock(() => new Response());
+  await inspect(respond, publishConfig);
+
+  expect(respond).not.toHaveBeenCalled();
+});
+
+test('fails for a package that npm cannot pack', async () => {
+  await expect(inspect(() => new Response(), undefined, false)).rejects.toThrow('npm failed');
+});
+
+async function inspect(respond: () => Response, publishConfig: object = publicNpm, canPack = true): Promise<void> {
   const service = Bun.serve({ port: 0, fetch: respond });
   const pkgDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-archive-inspection-test-'));
   try {
     fs.writeFileSync(
       path.join(pkgDir, 'package.json'),
-      JSON.stringify({ name: 'example', publishConfig: { registry: 'https://registry.npmjs.org/' }, version: '1.0.0' })
+      JSON.stringify({ name: '@example/package', publishConfig, version: '1.0.0' })
     );
     await inspectReleaseArchive(
       pkgDir,
       'a'.repeat(40),
       { PKG_PREFLIGHT_URL: `http://localhost:${service.port}` },
       async (args) => {
+        if (!canPack) throw new Error('npm failed');
         if (args[0] === 'pack') fs.writeFileSync(path.join(args.at(-1) as string, 'example.tgz'), 'archive');
       }
     );
