@@ -54,9 +54,11 @@ async function readPublicManifest(dirPath: string): Promise<Manifest | undefined
 }
 
 async function listShippedFilePaths(manifest: Manifest, dirPath: string): Promise<string[]> {
+  const entryPoints = entryPointFields.flatMap((field) => listStrings(manifest[field]));
+  if (!manifest.files && entryPoints.length === 0) return [];
+
   const tree = { edgesOut: new Map(), isProjectRoot: true, package: manifest, path: dirPath };
   const files = await packlist(tree as unknown as Parameters<typeof packlist>[0]);
-  const entryPoints = entryPointFields.flatMap((field) => listStrings(manifest[field]));
   return (
     files
       // Without `files`, npm packs nearly everything, and nothing could be cleaned up in such a package.
