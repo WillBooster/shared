@@ -249,7 +249,29 @@ export async function generateWorkflows(rootConfig: PackageConfig): Promise<void
             writeWorkflowYaml(rootConfig, workflowsPath, kind as KnownKind, fileName)
       )
     );
+    // The assertion above guarantees that every job of a private repository runs on self-hosted runners.
+    if (!rootConfig.isPublicRepo) await disableMiseCacheOnSelfHostedRunners(workflowsPath);
   });
+}
+
+/** The cache of mise-action restores and uploads the whole tool directory, which self-hosted runners keep anyway. */
+async function disableMiseCacheOnSelfHostedRunners(workflowsPath: string): Promise<void> {
+  const entries = await fs.promises.readdir(workflowsPath, { withFileTypes: true });
+  for (const entry of entries) {
+    if (!entry.isFile() || !/\.ya?ml$/u.test(entry.name)) continue;
+
+    const filePath = path.join(workflowsPath, entry.name);
+    const workflow = yaml.parse(await fs.promises.readFile(filePath, 'utf8')) as Workflow;
+    const miseSteps = Object.values(workflow.jobs)
+      .flatMap((job) => job?.steps ?? [])
+      .filter((step) => step.uses?.startsWith('jdx/mise-action@') && (step.with?.cache ?? true) === true);
+    if (miseSteps.length === 0) continue;
+
+    for (const step of miseSteps) {
+      step.with = { ...step.with, cache: "${{ toJSON(runner.environment != 'self-hosted') }}" };
+    }
+    await writeYaml(workflow, filePath);
+  }
 }
 
 /** Maps each workflow kind to generate to its file. */
