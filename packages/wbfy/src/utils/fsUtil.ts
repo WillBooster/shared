@@ -79,9 +79,7 @@ export const fsUtil = {
       console.warn(`Skipped removing ${filePath} because it resolves outside the repository.`);
       return false;
     }
-    const packageName = fs.existsSync(filePath)
-      ? await findPackageShipping(path.resolve(filePath), realRootDirPath)
-      : undefined;
+    const packageName = fs.existsSync(filePath) ? await findPackageShipping(filePath) : undefined;
     if (packageName !== undefined) {
       console.warn(`Kept ${filePath} because the public package ${packageName} ships it.`);
       return false;

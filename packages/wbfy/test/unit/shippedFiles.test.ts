@@ -58,7 +58,18 @@ test('keeps a directory with a shipped file, also when an outer package ships it
   write('package.json', JSON.stringify({ files: ['packages/inner/hooks/a.sh'], name: 'outer' }));
   write('packages/inner/package.json', JSON.stringify({ name: 'inner', private: true }));
   write('packages/inner/hooks/a.sh');
-  expect(await fsUtil.removeConfined(path.join(dirPath, 'packages/inner/hooks'), { recursive: true })).toBe(false);
+  for (const rootDirPath of [dirPath, path.join(dirPath, 'packages/inner')]) {
+    fsUtil.setRootDirPath(rootDirPath);
+    expect(await fsUtil.removeConfined(path.join(dirPath, 'packages/inner/hooks'), { recursive: true })).toBe(false);
+  }
+});
+
+test('keeps a shipped file that is reached through a linked directory', async () => {
+  write('package.json', JSON.stringify({ files: ['rules'], name: 'public-package' }));
+  write('rules/general.mdc');
+  fs.mkdirSync(path.join(dirPath, '.cursor'));
+  fs.symlinkSync('../rules', path.join(dirPath, '.cursor/rules'));
+  expect(await fsUtil.removeConfined(path.join(dirPath, '.cursor/rules/general.mdc'))).toBe(false);
 });
 
 test('removes a symbolic link and .npmrc, which npm never packs', async () => {

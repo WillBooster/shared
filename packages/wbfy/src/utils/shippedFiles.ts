@@ -16,32 +16,32 @@ const manifestSchema = z.looseObject({
 type Manifest = z.infer<typeof manifestSchema>;
 
 /** Returns the public package that names targetPath, or a file below it, in its package.json as something it ships. */
-export async function findPackageShipping(
-  targetPath: string,
-  rootDirPath: string | undefined
-): Promise<string | undefined> {
-  for (const dirPath of listAncestorDirPaths(targetPath, rootDirPath)) {
+export async function findPackageShipping(targetPath: string): Promise<string | undefined> {
+  // A linked directory hides the path that a package ships, whereas a link itself is never packed.
+  const realTargetPath = path.join(fs.realpathSync(path.dirname(targetPath)), path.basename(targetPath));
+  for (const dirPath of listRepositoryDirPaths(realTargetPath)) {
     const manifest = readPublicManifest(dirPath);
     if (!manifest) continue;
     const shippedFilePaths = [
       ...(await listPackedFilePaths(manifest, dirPath)),
       ...listEntryPointFilePaths(manifest, dirPath),
     ];
-    if (shippedFilePaths.some((filePath) => filePath === targetPath || filePath.startsWith(targetPath + path.sep))) {
+    if (
+      shippedFilePaths.some((filePath) => filePath === realTargetPath || filePath.startsWith(realTargetPath + path.sep))
+    ) {
       return manifest.name;
     }
   }
 }
 
-/** An outer package can ship files of a nested one, so the closest package.json is not enough. */
-function listAncestorDirPaths(targetPath: string, rootDirPath: string | undefined): string[] {
+/** An outer package can ship files of a nested one, also when wbfy is applied to the nested one alone. */
+function listRepositoryDirPaths(targetPath: string): string[] {
   const dirPaths: string[] = [];
   let dirPath = path.dirname(targetPath);
   while (true) {
     dirPaths.push(dirPath);
     const parentDirPath = path.dirname(dirPath);
-    const isRoot = rootDirPath !== undefined && ignoreError(() => fs.realpathSync(dirPath)) === rootDirPath;
-    if (isRoot || parentDirPath === dirPath) return dirPaths;
+    if (fs.existsSync(path.join(dirPath, '.git')) || parentDirPath === dirPath) return dirPaths;
     dirPath = parentDirPath;
   }
 }
