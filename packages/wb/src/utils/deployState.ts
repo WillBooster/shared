@@ -3,7 +3,7 @@ import path from 'node:path';
 
 /**
  * Tells the job that `wb deploy` ran, so that the absence of a change is known. The shared deploy workflow reads the files
- * after a failure to tell whether the job can be repeated blindly.
+ * after a failure and reports whether wb changed anything. They say nothing about what else the deploy script does.
  */
 export function recordDeployStart(): void {
   createJobFile('wb-deploy-started');
