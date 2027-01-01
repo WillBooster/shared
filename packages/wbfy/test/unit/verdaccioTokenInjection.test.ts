@@ -2,6 +2,8 @@ import { expect, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { YAML } from 'bun';
+
 import { generateWorkflows } from '../../src/generators/workflow.js';
 import { readCallerJob, withTempWorkflowsRepo } from '../helpers/callerWorkflow.js';
 import { createConfig } from '../helpers/testConfig.js';
@@ -68,5 +70,30 @@ test('passes VERDACCIO_PUBLISH_TOKEN only to the release caller of a repository 
     await generateWorkflows(config);
 
     expect(readCallerJob(workflowsPath, 'release.yml').secrets?.VERDACCIO_PUBLISH_TOKEN).toBeUndefined();
+  });
+});
+
+test('lets only the release job of a private repository publishing to Verdaccio prove its identity', async () => {
+  await withTempWorkflowsRepo('wbfy-verdaccio-injection-', async (dirPath, workflowsPath) => {
+    const config = createConfig({ dirPath, isRoot: true, isPublicRepo: false });
+    config.depending.semanticRelease = true;
+    config.release.branches = ['main'];
+    const generate = async (manifest: object): Promise<unknown> => {
+      fs.writeFileSync(path.join(dirPath, 'package.json'), JSON.stringify(manifest));
+      await generateWorkflows(config);
+      return YAML.parse(fs.readFileSync(path.join(workflowsPath, 'release.yml'), 'utf8'));
+    };
+
+    const publisher = { name: '@willbooster-private/example' };
+    const workflow = await generate(publisher);
+    expect(workflow).toMatchObject({
+      permissions: { contents: 'write' },
+      jobs: { release: { permissions: { contents: 'write', 'id-token': 'write' } } },
+    });
+    expect(await generate(publisher)).toEqual(workflow);
+    expect(fs.readFileSync(path.join(workflowsPath, 'release.yml'), 'utf8').match(/id-token/gu)).toHaveLength(1);
+
+    await generate({ ...publisher, private: true });
+    expect(fs.readFileSync(path.join(workflowsPath, 'release.yml'), 'utf8')).not.toContain('id-token');
   });
 });
