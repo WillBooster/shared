@@ -11,9 +11,9 @@ import { z } from 'zod';
 
 import type { Project } from '../project.js';
 import { colorize } from '../utils/colorize.js';
+import { recordChangingDeploy } from '../utils/deployState.js';
 import { exitWithError } from '../utils/exit.js';
 import { collectFnoxKeyNamesForProfile } from '../utils/fnoxToml.js';
-import { markDeployChanging } from '../utils/unchangedDeploy.js';
 import type { CheckEnvArgv } from './checkEnv.js';
 import { checkEnv } from './checkEnv.js';
 import { isNonRailwayKey, pushRailwayVariables, resolveRailwayCliPath, resolveRailwayVariables } from './railwayEnv.js';
@@ -140,7 +140,7 @@ export async function deployRailway(argv: CheckEnvArgv & { dryRun?: boolean }, p
   if (firstPlan.rejection) exitWithError(firstPlan.rejection);
   const targetArgs = [`--project=${context.projectId}`, `--environment=${envName}`, `--service=${serviceName}`];
   const variables = resolveRailwayVariables(argv, project).filter(([key]) => key !== 'WB_VERSION');
-  markDeployChanging();
+  recordChangingDeploy();
   // The apply deploys the previous image, which would report the version of the code still to come, or one that an
   // interrupted deploy left.
   await pushVariables(context, envName, targetArgs, [...variables, ['WB_VERSION', UNKNOWN_VERSION]]);
