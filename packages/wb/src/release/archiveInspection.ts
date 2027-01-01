@@ -113,7 +113,7 @@ async function packPrevious(name: string, runNpm: RunNpm): Promise<{ archive: st
   }
 }
 
-/** Returns the archive in Base64. Throws if the package cannot be packed, which `npm publish` could not do either. */
+/** Returns the archive in Base64. */
 async function pack(args: string[], runNpm: RunNpm): Promise<{ archive: string; fileName: string }> {
   const destination = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-release-archive-'));
   try {

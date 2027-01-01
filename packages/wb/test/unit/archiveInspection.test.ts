@@ -116,7 +116,9 @@ async function inspect(
       if (!canPack && args[0] === 'pack') throw new Error('npm failed');
       if (args[0] !== 'pack') return;
       const isPrevious = args[1] === '@example/package@latest';
-      if (isPrevious && !hasPrevious) throw new Error('E404');
+      const registry = args[args.indexOf('--registry') + 1];
+      if (isPrevious && (!hasPrevious || registry !== 'https://verdaccio-production-e389.up.railway.app/'))
+        throw new Error('E404');
       const version = isPrevious ? '0.9.0-beta.1' : '1.0.0';
       const filePath = path.join(args.at(-1) as string, `example-package-${version}.tgz`);
       fs.writeFileSync(filePath, isPrevious ? 'previous' : 'archive');
