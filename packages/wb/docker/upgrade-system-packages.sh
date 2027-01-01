@@ -9,7 +9,8 @@ if command -v apk > /dev/null; then
   packages="$(apk info -v)"
 else
   export DEBIAN_FRONTEND=noninteractive
-  apt-get -qq update
+  # Without the option, an index that cannot be fetched is only a warning, and its updates are missing.
+  apt-get -qq update --error-on=any
   apt-get -qq upgrade -y --with-new-pkgs -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold
   apt-get -qq clean
   rm -rf /var/lib/apt/lists/*
