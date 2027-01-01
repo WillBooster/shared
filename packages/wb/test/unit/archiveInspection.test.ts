@@ -42,6 +42,7 @@ test('stops waiting to ask again for an identity token when the time for the ins
   });
   try {
     await inspect(() => new Response('', { status: 503 }), undefined, true, true);
+    expect(abortedAt).toBeGreaterThan(0);
     expect(performance.now() - abortedAt).toBeLessThan(900);
   } finally {
     info.mockRestore();
