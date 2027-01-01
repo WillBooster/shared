@@ -37,6 +37,7 @@
     "verify-full": "bun wb verify --full"
   },
   "dependencies": {
+    "@npmcli/package-json": "7.0.5",
     "@octokit/core": "7.0.8",
     "deepmerge": "4.3.1",
     "dockerfile-ast": "0.7.1",
@@ -58,6 +59,7 @@
     "@types/node": "26.6.12",
     "@types/npm-package-arg": "6.1.4",
     "@types/npm-packlist": "7.0.3",
+    "@types/npmcli__package-json": "4.0.4",
     "@types/semver": "7.8.0",
     "@willbooster/args": "1.2.1",
     "@willbooster/jsonc": "1.1.1",

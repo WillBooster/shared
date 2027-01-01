@@ -1,14 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { ignoreError } from '@willbooster/shared-lib/src';
+import PackageJson from '@npmcli/package-json';
 import packlist from 'npm-packlist';
 import { z } from 'zod';
 
-const entryPointFields = ['browser', 'exports', 'imports', 'main', 'module', 'types', 'typings'] as const;
+const entryPointFields = ['bin', 'browser', 'exports', 'imports', 'main', 'module', 'types', 'typings'] as const;
 
 const manifestSchema = z.looseObject({
-  directories: z.object({ bin: z.string().optional() }).optional(),
   files: z.array(z.string()).optional(),
   name: z.string(),
   private: z.literal(false).optional(),
@@ -21,7 +20,7 @@ export async function findPackageShipping(targetPath: string): Promise<string | 
   if (fs.lstatSync(targetPath).isSymbolicLink()) return;
   const realTargetPath = fs.realpathSync.native(targetPath);
   for (const dirPath of listRepositoryDirPaths(realTargetPath)) {
-    const manifest = readPublicManifest(dirPath);
+    const manifest = await readPublicManifest(dirPath);
     if (!manifest) continue;
     const shippedFilePaths = await listShippedFilePaths(manifest, dirPath);
     if (
@@ -44,24 +43,20 @@ function listRepositoryDirPaths(targetPath: string): string[] {
   }
 }
 
-function readPublicManifest(dirPath: string): Manifest | undefined {
-  return ignoreError(
-    () => manifestSchema.safeParse(JSON.parse(fs.readFileSync(path.join(dirPath, 'package.json'), 'utf8'))).data
-  );
+async function readPublicManifest(dirPath: string): Promise<Manifest | undefined> {
+  try {
+    // npm-packlist expects these fields in the form that npm gives them.
+    const { content } = await PackageJson.normalize(dirPath, { steps: ['bin', 'binDir', 'bundleDependencies'] });
+    return manifestSchema.safeParse(content).data;
+  } catch {
+    return undefined;
+  }
 }
 
 async function listShippedFilePaths(manifest: Manifest, dirPath: string): Promise<string[]> {
-  const binDirPath = manifest.directories?.bin;
-  const bin = [...listStrings(manifest.bin), ...(binDirPath ? [`${binDirPath}/**`] : [])];
-  const packageJson = {
-    ...manifest,
-    // npm-packlist leaves these two to its caller. The files of bundled dependencies are of no interest here.
-    bin: bin.map((file) => path.posix.normalize(file)),
-    bundleDependencies: [],
-  };
-  const tree = { edgesOut: new Map(), isProjectRoot: true, package: packageJson, path: dirPath };
+  const tree = { edgesOut: new Map(), isProjectRoot: true, package: manifest, path: dirPath };
   const files = await packlist(tree as unknown as Parameters<typeof packlist>[0]);
-  const entryPoints = [...bin, ...entryPointFields.flatMap((field) => listStrings(manifest[field]))];
+  const entryPoints = entryPointFields.flatMap((field) => listStrings(manifest[field]));
   return (
     files
       // Without `files`, npm packs nearly everything, and nothing could be cleaned up in such a package.
