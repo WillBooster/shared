@@ -88,16 +88,19 @@ test.each([{ files: ['./'] }, { exports: { './*': './*' } }])(
   }
 );
 
-test('writes no hook script through a link in a hook directory that stays', async () => {
+test('replaces links in a hook directory that stays', async () => {
   write('package.json', JSON.stringify({ files: ['.lefthook/own.sh'], name: 'public-package' }));
   write('.lefthook/own.sh');
-  write('target.sh', 'original');
-  fs.mkdirSync(path.join(dirPath, '.lefthook/post-merge'));
-  fs.symlinkSync('../../target.sh', path.join(dirPath, '.lefthook/post-merge/prepare.sh'));
+  write('shared/prepare.sh', 'original');
+  fs.symlinkSync('../shared', path.join(dirPath, '.lefthook/post-merge'));
+  fs.symlinkSync('../shared/prepare.sh', path.join(dirPath, '.lefthook/normalize-bun-lockfile.sh'));
   await generateLefthook(createConfig({ dirPath, isRoot: true }));
-  expect(fs.readFileSync(path.join(dirPath, 'target.sh'), 'utf8')).toBe('original');
+  expect(fs.readFileSync(path.join(dirPath, 'shared/prepare.sh'), 'utf8')).toBe('original');
   expect(fs.existsSync(path.join(dirPath, '.lefthook/own.sh'))).toBe(true);
-  expect(fs.statSync(path.join(dirPath, '.lefthook/normalize-bun-lockfile.sh')).mode & 0o111).not.toBe(0);
+  for (const file of ['normalize-bun-lockfile.sh', 'post-merge/prepare.sh']) {
+    expect(fs.lstatSync(path.join(dirPath, '.lefthook', file)).mode & 0o111).not.toBe(0);
+    expect(fs.realpathSync(path.join(dirPath, '.lefthook', file))).toBe(path.join(dirPath, '.lefthook', file));
+  }
 });
 
 test('removeOxfmtConfig keeps only the config that a package ships', async () => {

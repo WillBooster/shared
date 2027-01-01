@@ -191,6 +191,11 @@ async function core(config: PackageConfig, allConfigs: PackageConfig[]): Promise
 }
 
 async function writeScript(filePath: string, content: string): Promise<void> {
+  // A hook directory that stays because a package ships a file in it can contain links to other files of the repository.
+  for (const entryPath of [path.dirname(filePath), filePath]) {
+    const stats = await fs.promises.lstat(entryPath).catch(() => {});
+    if (stats?.isSymbolicLink()) await fsUtil.removeConfined(entryPath);
+  }
   if (!(await fsUtil.isConfinedWritablePath(filePath))) return;
   await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
   await fs.promises.writeFile(filePath, content, { mode: 0o755 });
