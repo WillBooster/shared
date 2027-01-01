@@ -29,15 +29,26 @@ test('lets the release go on when the service cannot inspect the archive', async
   expect(warn).toHaveBeenCalledTimes(2);
 });
 
-test('stops waiting for an identity token when the time for the inspection is over', async () => {
-  const timeout = spyOn(AbortSignal, 'timeout').mockImplementation(() => AbortSignal.abort(new Error('deadline')));
+test('stops waiting to ask again for an identity token when the time for the inspection is over', async () => {
+  const deadline = new AbortController();
+  const timeout = spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal);
+  let abortedAt = 0;
+  // The release logs this right before the wait, which takes at least a second.
+  const info = spyOn(console, 'info').mockImplementation(() => {
+    setTimeout(() => {
+      abortedAt = performance.now();
+      deadline.abort(new Error('deadline'));
+    });
+  });
   try {
     await inspect(() => new Response('', { status: 503 }), undefined, true, true);
+    expect(performance.now() - abortedAt).toBeLessThan(900);
   } finally {
+    info.mockRestore();
     timeout.mockRestore();
   }
 
-  expect(String(warn.mock.calls[0])).toContain('deadline');
+  expect(warn).toHaveBeenCalledTimes(1);
 });
 
 test('accepts an archive without a warning', async () => {
