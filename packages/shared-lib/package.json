@@ -54,7 +54,7 @@
     "@types/node": "26.6.12",
     "@willbooster/oxlint-config": "1.4.9",
     "@willbooster/wb": "workspace:*",
-    "@willbooster/yaml": "1.0.2",
+    "@willbooster/yaml": "1.2.3",
     "build-ts": "21.0.51",
     "oxlint": "1.99.0",
     "oxlint-tsgolint": "7.1.2000"

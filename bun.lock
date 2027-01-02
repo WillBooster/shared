@@ -15,7 +15,7 @@
         "@types/bun": "1.5.0",
         "@types/node": "26.6.12",
         "@visulima/yaml": "2.0.0",
-        "@willbooster/args": "1.2.1",
+        "@willbooster/args": "1.3.1",
         "@willbooster/oxlint-config": "1.4.9",
         "@willbooster/shared-lib": "workspace:*",
         "@willbooster/shared-lib-node": "workspace:*",
@@ -38,7 +38,7 @@
         "@types/node": "26.6.12",
         "@willbooster/oxlint-config": "1.4.9",
         "@willbooster/wb": "workspace:*",
-        "@willbooster/yaml": "1.0.2",
+        "@willbooster/yaml": "1.2.3",
         "build-ts": "21.0.51",
         "oxlint": "1.99.0",
         "oxlint-tsgolint": "7.1.2000",
@@ -134,22 +134,22 @@
         "code-gauge": "15.0.2",
       },
       "devDependencies": {
-        "@slidev/parser": "53.5.1",
+        "@slidev/parser": "53.5.2",
         "@textlint-rule/textlint-rule-no-invalid-control-character": "3.0.0",
-        "@textlint/kernel": "16.1.4",
-        "@textlint/module-interop": "16.1.4",
-        "@textlint/textlint-plugin-markdown": "16.1.4",
+        "@textlint/kernel": "16.2.1",
+        "@textlint/module-interop": "16.2.1",
+        "@textlint/textlint-plugin-markdown": "16.2.1",
         "@tsconfig/bun": "1.0.12",
         "@tsconfig/node-lts": "26.0.1",
         "@tsconfig/node-ts": "23.6.5",
         "@types/bun": "1.5.0",
         "@types/node": "26.6.12",
         "@types/semver": "7.8.0",
-        "@willbooster/args": "1.2.1",
-        "@willbooster/jsonc": "1.1.1",
+        "@willbooster/args": "1.3.1",
+        "@willbooster/jsonc": "1.3.2",
         "@willbooster/oxlint-config": "1.4.9",
-        "@willbooster/toml": "1.1.2",
-        "@willbooster/yaml": "1.0.2",
+        "@willbooster/toml": "1.1.4",
+        "@willbooster/yaml": "1.2.3",
         "build-ts": "22.0.1",
         "cf": "1.2.0",
         "fast-glob": "3.3.3",
@@ -198,14 +198,14 @@
         "@types/npm-packlist": "7.0.3",
         "@types/npmcli__package-json": "4.0.4",
         "@types/semver": "7.8.0",
-        "@willbooster/args": "1.2.1",
-        "@willbooster/jsonc": "1.1.1",
+        "@willbooster/args": "1.3.1",
+        "@willbooster/jsonc": "1.3.2",
         "@willbooster/oxlint-config": "1.4.9",
         "@willbooster/shared-lib": "workspace:*",
-        "@willbooster/toml": "1.1.2",
+        "@willbooster/toml": "1.1.4",
         "@willbooster/wb": "workspace:*",
-        "@willbooster/xml": "1.0.2",
-        "@willbooster/yaml": "1.0.2",
+        "@willbooster/xml": "1.1.2",
+        "@willbooster/yaml": "1.2.3",
         "build-ts": "21.0.51",
         "lefthook": "2.3.3",
         "oxlint": "1.99.0",
@@ -719,9 +719,9 @@
 
     "@sindresorhus/merge-streams": ["@sindresorhus/merge-streams@4.0.0", "", {}, "sha512-tlqY9xq5ukxTUZBmoOp+m61cqwQD5pHJtFY3Mn8CA8ps6yghLH/Hw8UPdqg4OLmFW3IFlcXnQNmo/dh8HzXYIQ=="],
 
-    "@slidev/parser": ["@slidev/parser@53.5.1", "", { "dependencies": { "@antfu/utils": "^9.3.0", "@slidev/types": "53.5.1", "pathe": "^2.0.3", "yaml": "^2.9.1" } }, "sha512-yiSgV1fhcK6f4TNCqHmwGblmT8liraPcpERpVwtfoErC1SFFoxmPt3N+GEa1gNopHO/jjZ+G+PlvijE9HU9+pA=="],
+    "@slidev/parser": ["@slidev/parser@53.5.2", "", { "dependencies": { "@antfu/utils": "^9.3.0", "@slidev/types": "53.5.2", "pathe": "^2.0.3", "yaml": "^2.9.1" } }, "sha512-pg+Mmab5VlAqIac5C0Zm1+yoNorMuyZrisvU6N5LBt/YCj3hArHpKbZu0XrBjGOhBYrupH0+94LfoFCEOyZy0w=="],
 
-    "@slidev/types": ["@slidev/types@53.5.1", "", { "dependencies": { "@antfu/utils": "^9.3.0", "@vitejs/plugin-vue": "^6.1.1", "@vitejs/plugin-vue-jsx": "^5.1.7", "shiki": "^4.6.1", "unocss": "^66.14.0", "unplugin-icons": "^24.0.1", "unplugin-vue-markdown": "^32.1.1", "vite-plugin-inspect": "^12.1.0", "vite-plugin-remote-assets": "^2.1.0", "vite-plugin-static-copy": "^4.1.1", "vite-plugin-vue-server-ref": "^1.0.0", "vue": "^3.5.47", "vue-router": "^5.7.1" }, "peerDependencies": { "katex": "*", "mermaid": "*", "monaco-editor": "*" }, "optionalPeers": ["katex", "mermaid", "monaco-editor"] }, "sha512-DA404laDPwFrvxG7IINKyJa8AejJYi+mQbR/WC57d4BYO2xffTsDsQbYnps3EMtx/3IbbX6pJ4oIMIkh0WuNLg=="],
+    "@slidev/types": ["@slidev/types@53.5.2", "", { "dependencies": { "@antfu/utils": "^9.3.0", "@vitejs/plugin-vue": "^6.1.1", "@vitejs/plugin-vue-jsx": "^5.1.7", "shiki": "^4.6.1", "unocss": "^66.14.0", "unplugin-icons": "^24.0.1", "unplugin-vue-markdown": "^32.1.1", "vite-plugin-inspect": "^12.1.0", "vite-plugin-remote-assets": "^2.1.0", "vite-plugin-static-copy": "^4.1.1", "vite-plugin-vue-server-ref": "^1.0.0", "vue": "^3.5.47", "vue-router": "^5.7.1" }, "peerDependencies": { "katex": "*", "mermaid": "*", "monaco-editor": "*" }, "optionalPeers": ["katex", "mermaid", "monaco-editor"] }, "sha512-X40vOjvLwKYtPZ281pLU/fJnsq4jNLPsz0InOWeNs8CsBXFumiUOPHVLoG1SXgsyvMGSsYBNoUdaqbOcSo/4WA=="],
 
     "@speed-highlight/core": ["@speed-highlight/core@1.2.24", "", {}, "sha512-qeW2e1l78afw8VhRPfPQ1Gjj+KU5XFQ/OFV5ti6eTa9bruO7mJyZtA4vw0ofqmA3tKCkROE9xLk3VZoeRc98nw=="],
 
@@ -729,33 +729,33 @@
 
     "@textlint-rule/textlint-rule-no-invalid-control-character": ["@textlint-rule/textlint-rule-no-invalid-control-character@3.0.0", "", {}, "sha512-2o9n4z49ntSPtJPlcJtxakyB4dAg2MKSvR9ZCZEHjye0ee27oWYzK6yHz2HjsXQqt9VeCwxNHDOIGIx2CQX0Dw=="],
 
-    "@textlint/ast-node-types": ["@textlint/ast-node-types@16.1.4", "", {}, "sha512-9yH09GTDRxyzjzMsOLVImAZWvM0l5QKuF3t4jMhhz8UJ5DQiRBKE1I3YSlbK8l2FduPMBkyZ+SMrl2IZNO+nMQ=="],
+    "@textlint/ast-node-types": ["@textlint/ast-node-types@16.2.1", "", {}, "sha512-8614Vx6XrCitrPkEAZ3BeFze2+Ffn5sc5YO7FFtm/fvwgM3MQsqUotHmKWcRIU72779kguQi8+lMHfIiMURO0Q=="],
 
-    "@textlint/ast-tester": ["@textlint/ast-tester@16.1.4", "", { "dependencies": { "@textlint/ast-node-types": "16.1.4", "debug": "^4.4.3" } }, "sha512-XBPP4E6yMTgeEuhPj5iksnsskiI2GjAr5GlWKqDHnEOB/djwKgbsupZRvKl5pH3uNRnKDCFd9Y9trgf2O/UwOg=="],
+    "@textlint/ast-tester": ["@textlint/ast-tester@16.2.1", "", { "dependencies": { "@textlint/ast-node-types": "16.2.1", "debug": "^4.4.3" } }, "sha512-idmpdMPSjqnn8BF5TTXq8U1Z8byAVwlhr194XiCUmoQOFmLmKZvLjIbt6Iv9Z22T2MQ1B/UmPn6hcXmUpClsNw=="],
 
-    "@textlint/ast-traverse": ["@textlint/ast-traverse@16.1.4", "", { "dependencies": { "@textlint/ast-node-types": "16.1.4" } }, "sha512-zF8mAGt5GZKJcrZVKFKopWgmzdpHbmmmXv1rPV/cGXsbZGQHZ1HVF58zo2hENOPHBDdaw/fbXjR9EowAEPZUGg=="],
+    "@textlint/ast-traverse": ["@textlint/ast-traverse@16.2.1", "", { "dependencies": { "@textlint/ast-node-types": "16.2.1" } }, "sha512-ZOK75dUztF5felavR6EM3llQCFUs6+t5jvpYo8DczjCjwmukSiNuctdos+znrpE9Jr3g5r3XokJrzSleCtMPgA=="],
 
-    "@textlint/feature-flag": ["@textlint/feature-flag@16.1.4", "", {}, "sha512-iowueW1R99kqXHrP6pbFGCuZ3h61eQryb3X8Y6HzeuP2nvpDTGKQI0VgIDyOW4OoBfzEaOfNGjydbuv9bPxACw=="],
+    "@textlint/feature-flag": ["@textlint/feature-flag@16.2.1", "", {}, "sha512-OFP6+z0RmJ2G58Gn1QgYYba3Hrt4eZCwlhV37r6AAd5mPGD5SsKKqkf7fUT8E3vU7S9M/1VBMerLfQN83udZJA=="],
 
-    "@textlint/kernel": ["@textlint/kernel@16.1.4", "", { "dependencies": { "@textlint/ast-node-types": "16.1.4", "@textlint/ast-tester": "16.1.4", "@textlint/ast-traverse": "16.1.4", "@textlint/feature-flag": "16.1.4", "@textlint/source-code-fixer": "16.1.4", "@textlint/types": "16.1.4", "@textlint/utils": "16.1.4", "debug": "^4.4.3", "fast-equals": "^4.0.3" } }, "sha512-9vw/tBCMIauUVYiHy2NSPMwRmNMe/jXKEb4+ZOrCCNUtnSemDKobdO3JLL2XJoMljoovZlSnD0al7CBUJUkK7w=="],
+    "@textlint/kernel": ["@textlint/kernel@16.2.1", "", { "dependencies": { "@textlint/ast-node-types": "16.2.1", "@textlint/ast-tester": "16.2.1", "@textlint/ast-traverse": "16.2.1", "@textlint/feature-flag": "16.2.1", "@textlint/source-code-fixer": "16.2.1", "@textlint/types": "16.2.1", "@textlint/utils": "16.2.1", "debug": "^4.4.3", "fast-equals": "^4.0.3" } }, "sha512-tEVy0StHY0MzZbemkFZOQLwLIeAj4T431H4TojPUYzdeTXYc2g1x4mJGWCz0iR8q2ZtfT3fblE7VA+5tqkNxUA=="],
 
-    "@textlint/markdown-to-ast": ["@textlint/markdown-to-ast@16.1.4", "", { "dependencies": { "@textlint/ast-node-types": "16.1.4" } }, "sha512-MkLkOBCABmjmxDCKfkrPlsG2AX3+mbuaXjn43+dcuz2hrujjxkzPFfcbDdaVaapgC9MME2rXhnXigj5wexC77w=="],
+    "@textlint/markdown-to-ast": ["@textlint/markdown-to-ast@16.2.1", "", { "dependencies": { "@textlint/ast-node-types": "16.2.1" } }, "sha512-pwuZzGeu51YntlGG58rzc/7LS14mFq6x8ePKWlgPVrOtzW0deE7Lcdlw1xeE6qBQTIv/5cJyp+SV1bUiGQtAXw=="],
 
-    "@textlint/module-interop": ["@textlint/module-interop@16.1.4", "", {}, "sha512-JpTY21/6CndK+Tr9Ua0ea7tbHU4w6Maox7raLg6sZ95mxox+qW11VuGldRqZRBK5UNUp+/rpww6v3bVfTGuiug=="],
+    "@textlint/module-interop": ["@textlint/module-interop@16.2.1", "", {}, "sha512-37Ckl7Fr3vCUFqZrNL44dPCfmcJX9uFPKvJ2k9xHjw4NszjZ5gcAjU1GiOL8eDsopBx50NnPzno2UjmQPQpFjg=="],
 
     "@textlint/regexp-string-matcher": ["@textlint/regexp-string-matcher@2.0.4", "", {}, "sha512-wK/RrUO/UsfxKa/Flhu2583n2Om38w4Ds5uh4nMedIX/+wL1uL9FH8vgK9YDlsO4jNkp5LbjTp5XDnQTd1VYPg=="],
 
-    "@textlint/source-code-fixer": ["@textlint/source-code-fixer@16.1.4", "", { "dependencies": { "@textlint/types": "16.1.4", "debug": "^4.4.3" } }, "sha512-OK6RLRbZhBcuWW8VQP+jvt9Snkf2Uye9RNGcZqCu5gBpQs8yuISE+GaTHi0c5OIUbVGuw/d3A3Ws7+6aYwA+Iw=="],
+    "@textlint/source-code-fixer": ["@textlint/source-code-fixer@16.2.1", "", { "dependencies": { "@textlint/types": "16.2.1", "debug": "^4.4.3" } }, "sha512-FWjgUpsdG7HFYDpP//YdZr3Vpb8NJPwH7IXcq5lKWtafjFCBOTEpoQbCy6nnbmFm1bvk5M9TeR5a4CA19hncOQ=="],
 
     "@textlint/text-to-ast": ["@textlint/text-to-ast@13.4.1", "", { "dependencies": { "@textlint/ast-node-types": "^13.4.1" } }, "sha512-vCA7uMmbjRv06sEHPbwxTV5iS8OQedC5s7qwmXnWAn2LLWxg4Yp98mONPS1o4D5cPomzYyKNCSfbLwu6yJBUQA=="],
 
-    "@textlint/textlint-plugin-markdown": ["@textlint/textlint-plugin-markdown@16.1.4", "", { "dependencies": { "@textlint/markdown-to-ast": "16.1.4", "@textlint/types": "16.1.4" } }, "sha512-6EyOdPG60e6uG2n9bf5VeqYwek2z6ozlVsFeF4IC5TnjK+xptcO4rAecGU/28/glK3YfR2WvaSdw8N35DjSkJQ=="],
+    "@textlint/textlint-plugin-markdown": ["@textlint/textlint-plugin-markdown@16.2.1", "", { "dependencies": { "@textlint/markdown-to-ast": "16.2.1", "@textlint/types": "16.2.1" } }, "sha512-iXwkl0AXhnzMpT5ycLvuQTkeDnPPypqqhZda/ihUVDz97u+OHPYE4/r8igthX3igOE0uBRKILShvfK1GAZRHGA=="],
 
     "@textlint/textlint-plugin-text": ["@textlint/textlint-plugin-text@13.4.1", "", { "dependencies": { "@textlint/text-to-ast": "^13.4.1" } }, "sha512-z0p5B8WUfTCIRmhjVHFfJv719oIElDDKWOIZei4CyYkfMGo0kq8fkrYBkUR6VZ6gofHwc+mwmIABdUf1rDHzYA=="],
 
-    "@textlint/types": ["@textlint/types@16.1.4", "", { "dependencies": { "@textlint/ast-node-types": "16.1.4" } }, "sha512-j2SC12/LpkI1N1P5aSgz0D/s+29iIknUXyq7iotbD+Yfc/T7usiyeO6NlgkrhuEGguHlq3J7CBJtXl/STWQBBA=="],
+    "@textlint/types": ["@textlint/types@16.2.1", "", { "dependencies": { "@textlint/ast-node-types": "16.2.1" } }, "sha512-zdEjnnXH+bLkvKzRI3l/FGe9kyqtzEK+U1jUmBak2pHGP6i+UKEwipvQXlLP8BLNmaBfhxUapkTNx/9DZLdnzQ=="],
 
-    "@textlint/utils": ["@textlint/utils@16.1.4", "", {}, "sha512-V2YipSwf94TmY61gwZId6Au1C2uZCsKPC8LmDPLK5ajg4MJpA1pX61Q6dyhU0lJMh58/A8uUJAIKVgY6i6fgWg=="],
+    "@textlint/utils": ["@textlint/utils@16.2.1", "", {}, "sha512-OfO3R/evTZEkuT4l2MGb1gdAHqqp69CgmcZDBLPc3knzHiOaOgx22Tjyorbanv/ze+zB9mE1I+Kvrl5NP+enDw=="],
 
     "@tsconfig/bun": ["@tsconfig/bun@1.0.12", "", {}, "sha512-/7sosWfGyWpPtJGwQtTcq8piOWZF8Xjy57lx//8MGBdn5a03Q6qcDTcZ9Zo3Qv3Ui764mp1HZiMlL+RYU6WarA=="],
 
@@ -971,9 +971,9 @@
 
     "@vue/shared": ["@vue/shared@3.5.47", "", {}, "sha512-MrIBiAoWPEs9NBg2ZElTghaUMDfpVL+Zbogw31saY9vmHXShBncOAUzuYkAVASRWB3AsDhgCcn8L9LDG7Lez2Q=="],
 
-    "@willbooster/args": ["@willbooster/args@1.2.1", "", {}, "sha512-YOXYZD6sHiQV6ECK53T9u/2OtutNc2G9uLIcXpeEbUus5Cf9CYI7uOaMxibF0UHbt6ZBSywpS3a5NOJ5ut6lJA=="],
+    "@willbooster/args": ["@willbooster/args@1.3.1", "", {}, "sha512-S4nKWCcGkcHSG0/cwt8vKTfpmBCcof722ksRizGzbKJGKvoLxZ6t2GUb/poVt55RL55GyT8iAyj7a7gnv96E2g=="],
 
-    "@willbooster/jsonc": ["@willbooster/jsonc@1.1.1", "", {}, "sha512-zKhJFHrlRX8+CuNuCtB0FXCQlzdF/4MbA/HUhgcaBjEsKHxR4QaiSSgBvS3M0Biw1PdJdrUQ+tG5/uyIh3jNtw=="],
+    "@willbooster/jsonc": ["@willbooster/jsonc@1.3.2", "", {}, "sha512-/K/wS/ZOUvyXbJIk3Tl5UR0R/boI38vAU02ZJLoAsM8USMfICOv+ZQhqfLcI+V7GJ+no3y3rzKN9mu3gEjgsHA=="],
 
     "@willbooster/oxlint-config": ["@willbooster/oxlint-config@1.4.9", "", { "peerDependencies": { "oxlint": ">=1.60.0", "oxlint-tsgolint": ">=0.18.1" } }, "sha512-xqWuKdEzT4LqYc+WiK7g6sLGjvRj1iAb6CtYW1AA2qa6U1Sfa0rRFoSCJ7bBbrMxG+wS8IgKTJkz/FY/RrW1Iw=="],
 
@@ -987,15 +987,15 @@
 
     "@willbooster/shared-lib-react": ["@willbooster/shared-lib-react@workspace:packages/shared-lib-react"],
 
-    "@willbooster/toml": ["@willbooster/toml@1.1.2", "", {}, "sha512-qeC5xhyWqoXzL9D2maed2NMM9pFrLt5MGFqCWmZ1X6mh/eHZGcB0BCAX0C8B++NoB1uK0vCczfGnov2fOQmSiQ=="],
+    "@willbooster/toml": ["@willbooster/toml@1.1.4", "", {}, "sha512-rtnEjsi4kj0XDeT8CiS7nRPySnx/4vUv0woRb3byD+Y+uHTOcWtObqJVsxipJ8zRiQelbW0nCaYg/ewC2KkQYA=="],
 
     "@willbooster/wb": ["@willbooster/wb@workspace:packages/wb"],
 
     "@willbooster/wbfy": ["@willbooster/wbfy@workspace:packages/wbfy"],
 
-    "@willbooster/xml": ["@willbooster/xml@1.0.2", "", {}, "sha512-tM/EX5/YnLuPy3Qel/8d5zIpG0pOkcIvhTBsBqd9XSMSEGgnFEmvA7PEH8xJpTWksx00asx7VKsXddOa12FMxQ=="],
+    "@willbooster/xml": ["@willbooster/xml@1.1.2", "", {}, "sha512-f9uz9iYnyjQoe66txRxo6xM4JelaTRx3M+ySC8WRBRgeCnPtqvH1Hd+jwn6A/eUiUMKVrOgSf609e3OphaZscg=="],
 
-    "@willbooster/yaml": ["@willbooster/yaml@1.0.2", "", {}, "sha512-U4rkwrB9dL8yIqNQ3k8EfnafLpYpkWgI+E+VXwY4lWtGJhyAI7UC+7ltoprDxX/38I9Oguvci7JWSpMBXgfqrA=="],
+    "@willbooster/yaml": ["@willbooster/yaml@1.2.3", "", {}, "sha512-SBBlRCZp49rqd5YgbUmkhW1wjXH4WLx1fOMxAGER+uQzhwrhRmNpuUo5/lY8nJRsn+q9BJ+hs/n8M98ahkuBFg=="],
 
     "abort-controller": ["abort-controller@3.0.0", "", { "dependencies": { "event-target-shim": "^5.0.0" } }, "sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg=="],
 
@@ -2149,6 +2149,18 @@
 
     "@semantic-release/core/hosted-git-info": ["hosted-git-info@10.1.1", "", { "dependencies": { "lru-cache": "^11.1.0" } }, "sha512-DeOnSPAvOndYKfw075gt8yZzQ7S2hNztw34zBTfhIzLhmBTswIBg5/y+pqu/VD5cYWm5goAFTusDmUEmKZ0PEQ=="],
 
+    "@semantic-release/npm/@textlint/kernel": ["@textlint/kernel@16.1.4", "", { "dependencies": { "@textlint/ast-node-types": "16.1.4", "@textlint/ast-tester": "16.1.4", "@textlint/ast-traverse": "16.1.4", "@textlint/feature-flag": "16.1.4", "@textlint/source-code-fixer": "16.1.4", "@textlint/types": "16.1.4", "@textlint/utils": "16.1.4", "debug": "^4.4.3", "fast-equals": "^4.0.3" } }, "sha512-9vw/tBCMIauUVYiHy2NSPMwRmNMe/jXKEb4+ZOrCCNUtnSemDKobdO3JLL2XJoMljoovZlSnD0al7CBUJUkK7w=="],
+
+    "@semantic-release/npm/@textlint/module-interop": ["@textlint/module-interop@16.1.4", "", {}, "sha512-JpTY21/6CndK+Tr9Ua0ea7tbHU4w6Maox7raLg6sZ95mxox+qW11VuGldRqZRBK5UNUp+/rpww6v3bVfTGuiug=="],
+
+    "@semantic-release/npm/@textlint/textlint-plugin-markdown": ["@textlint/textlint-plugin-markdown@16.1.4", "", { "dependencies": { "@textlint/markdown-to-ast": "16.1.4", "@textlint/types": "16.1.4" } }, "sha512-6EyOdPG60e6uG2n9bf5VeqYwek2z6ozlVsFeF4IC5TnjK+xptcO4rAecGU/28/glK3YfR2WvaSdw8N35DjSkJQ=="],
+
+    "@semantic-release/npm/@willbooster/jsonc": ["@willbooster/jsonc@1.1.1", "", {}, "sha512-zKhJFHrlRX8+CuNuCtB0FXCQlzdF/4MbA/HUhgcaBjEsKHxR4QaiSSgBvS3M0Biw1PdJdrUQ+tG5/uyIh3jNtw=="],
+
+    "@semantic-release/npm/@willbooster/toml": ["@willbooster/toml@1.1.2", "", {}, "sha512-qeC5xhyWqoXzL9D2maed2NMM9pFrLt5MGFqCWmZ1X6mh/eHZGcB0BCAX0C8B++NoB1uK0vCczfGnov2fOQmSiQ=="],
+
+    "@semantic-release/npm/@willbooster/yaml": ["@willbooster/yaml@1.0.2", "", {}, "sha512-U4rkwrB9dL8yIqNQ3k8EfnafLpYpkWgI+E+VXwY4lWtGJhyAI7UC+7ltoprDxX/38I9Oguvci7JWSpMBXgfqrA=="],
+
     "@textlint/text-to-ast/@textlint/ast-node-types": ["@textlint/ast-node-types@13.4.1", "", {}, "sha512-qrZyhCh8Ekk6nwArx3BROybm9BnX6vF7VcZbijetV/OM3yfS4rTYhoMWISmhVEP2H2re0CtWEyMl/XF+WdvVLQ=="],
 
     "@unocss/cli/chokidar": ["chokidar@5.0.0", "", { "dependencies": { "readdirp": "^5.0.0" } }, "sha512-TQMmc3w+5AxjpL8iIiwebF73dRDF4fBIieAqGn9RGCWaEVwQ6Fb2cGe31Yns0RRIzii5goJ1Y7xbMwo1TxMplw=="],
@@ -2511,6 +2523,24 @@
 
     "@octokit/plugin-throttling/@octokit/types/@octokit/openapi-types": ["@octokit/openapi-types@28.0.0", "", {}, "sha512-0rFyLuyHvIj6uuZWuDslxkowFYdPXoNIkeAv4b27dzm2Tf4vGWXnPsMcxs7d65kLdMERgP3wc1AEPlqMz8e1cQ=="],
 
+    "@semantic-release/npm/@textlint/kernel/@textlint/ast-node-types": ["@textlint/ast-node-types@16.1.4", "", {}, "sha512-9yH09GTDRxyzjzMsOLVImAZWvM0l5QKuF3t4jMhhz8UJ5DQiRBKE1I3YSlbK8l2FduPMBkyZ+SMrl2IZNO+nMQ=="],
+
+    "@semantic-release/npm/@textlint/kernel/@textlint/ast-tester": ["@textlint/ast-tester@16.1.4", "", { "dependencies": { "@textlint/ast-node-types": "16.1.4", "debug": "^4.4.3" } }, "sha512-XBPP4E6yMTgeEuhPj5iksnsskiI2GjAr5GlWKqDHnEOB/djwKgbsupZRvKl5pH3uNRnKDCFd9Y9trgf2O/UwOg=="],
+
+    "@semantic-release/npm/@textlint/kernel/@textlint/ast-traverse": ["@textlint/ast-traverse@16.1.4", "", { "dependencies": { "@textlint/ast-node-types": "16.1.4" } }, "sha512-zF8mAGt5GZKJcrZVKFKopWgmzdpHbmmmXv1rPV/cGXsbZGQHZ1HVF58zo2hENOPHBDdaw/fbXjR9EowAEPZUGg=="],
+
+    "@semantic-release/npm/@textlint/kernel/@textlint/feature-flag": ["@textlint/feature-flag@16.1.4", "", {}, "sha512-iowueW1R99kqXHrP6pbFGCuZ3h61eQryb3X8Y6HzeuP2nvpDTGKQI0VgIDyOW4OoBfzEaOfNGjydbuv9bPxACw=="],
+
+    "@semantic-release/npm/@textlint/kernel/@textlint/source-code-fixer": ["@textlint/source-code-fixer@16.1.4", "", { "dependencies": { "@textlint/types": "16.1.4", "debug": "^4.4.3" } }, "sha512-OK6RLRbZhBcuWW8VQP+jvt9Snkf2Uye9RNGcZqCu5gBpQs8yuISE+GaTHi0c5OIUbVGuw/d3A3Ws7+6aYwA+Iw=="],
+
+    "@semantic-release/npm/@textlint/kernel/@textlint/types": ["@textlint/types@16.1.4", "", { "dependencies": { "@textlint/ast-node-types": "16.1.4" } }, "sha512-j2SC12/LpkI1N1P5aSgz0D/s+29iIknUXyq7iotbD+Yfc/T7usiyeO6NlgkrhuEGguHlq3J7CBJtXl/STWQBBA=="],
+
+    "@semantic-release/npm/@textlint/kernel/@textlint/utils": ["@textlint/utils@16.1.4", "", {}, "sha512-V2YipSwf94TmY61gwZId6Au1C2uZCsKPC8LmDPLK5ajg4MJpA1pX61Q6dyhU0lJMh58/A8uUJAIKVgY6i6fgWg=="],
+
+    "@semantic-release/npm/@textlint/textlint-plugin-markdown/@textlint/markdown-to-ast": ["@textlint/markdown-to-ast@16.1.4", "", { "dependencies": { "@textlint/ast-node-types": "16.1.4" } }, "sha512-MkLkOBCABmjmxDCKfkrPlsG2AX3+mbuaXjn43+dcuz2hrujjxkzPFfcbDdaVaapgC9MME2rXhnXigj5wexC77w=="],
+
+    "@semantic-release/npm/@textlint/textlint-plugin-markdown/@textlint/types": ["@textlint/types@16.1.4", "", { "dependencies": { "@textlint/ast-node-types": "16.1.4" } }, "sha512-j2SC12/LpkI1N1P5aSgz0D/s+29iIknUXyq7iotbD+Yfc/T7usiyeO6NlgkrhuEGguHlq3J7CBJtXl/STWQBBA=="],
+
     "@unocss/cli/chokidar/readdirp": ["readdirp@5.1.1", "", {}, "sha512-Kko+Y5XQ6fM+Ce3dq3m9YGxnacYZYl9cA1wZjaF3Vbry2L3i1qVg8+CAgNPsXRArPMUMCaOR7oa9Nqntc43JKA=="],
 
     "@unocss/rollup/chokidar/readdirp": ["readdirp@5.1.1", "", {}, "sha512-Kko+Y5XQ6fM+Ce3dq3m9YGxnacYZYl9cA1wZjaF3Vbry2L3i1qVg8+CAgNPsXRArPMUMCaOR7oa9Nqntc43JKA=="],
@@ -2848,6 +2878,10 @@
     "@jest/types/chalk/ansi-styles/color-convert": ["color-convert@2.0.1", "", { "dependencies": { "color-name": "~1.1.4" } }, "sha512-RRECPsj7iu/xb5oKYcsFHSppFNnsj/52OVTRKb4zP5onXwVF3zVmmToNcOfGC+CRDpfK/U584fMg38ZHCaElKQ=="],
 
     "@jest/types/chalk/supports-color/has-flag": ["has-flag@4.0.0", "", {}, "sha512-EykJT/Q1KjTWctppgIAgfSO0tKVuZUjhgMr17kqTumMl6Afv3EISleU7qZUzoXDFTAHTDC4NOoG/ZxU3EvlMPQ=="],
+
+    "@semantic-release/npm/@textlint/textlint-plugin-markdown/@textlint/markdown-to-ast/@textlint/ast-node-types": ["@textlint/ast-node-types@16.1.4", "", {}, "sha512-9yH09GTDRxyzjzMsOLVImAZWvM0l5QKuF3t4jMhhz8UJ5DQiRBKE1I3YSlbK8l2FduPMBkyZ+SMrl2IZNO+nMQ=="],
+
+    "@semantic-release/npm/@textlint/textlint-plugin-markdown/@textlint/types/@textlint/ast-node-types": ["@textlint/ast-node-types@16.1.4", "", {}, "sha512-9yH09GTDRxyzjzMsOLVImAZWvM0l5QKuF3t4jMhhz8UJ5DQiRBKE1I3YSlbK8l2FduPMBkyZ+SMrl2IZNO+nMQ=="],
 
     "@vitejs/plugin-vue-jsx/@babel/core/@babel/code-frame/@babel/helper-validator-identifier": ["@babel/helper-validator-identifier@7.29.17", "", {}, "sha512-AG+olLB+teKhkQ2WYJeaZqJwNLjtWTz1waQIP/tEYITzVzpdHLP7IXx2c/bH2JTsNCgvWlkqdCv91xcb8lul8Q=="],
 
