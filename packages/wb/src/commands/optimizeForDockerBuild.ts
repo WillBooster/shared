@@ -34,6 +34,7 @@ import { type GenDockerEnvCommandArgv, generateDockerEnv } from './genDockerEnv.
 import { collectManifests, materializePrivatePackages } from './setupPrivatePackages.js';
 
 const dependencySectionKeys = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'] as const;
+const SYSTEM_PACKAGES_SCRIPT = 'upgrade-system-packages.sh';
 const sqliteFilePattern = /\.(?:sqlite3?|db)(?:[-.](?:journal|shm|wal))?$/i;
 const dockerBuildCachePaths = [
   '.cache',
@@ -200,6 +201,10 @@ function prepareDockerBuildInputs(argv: GenDockerEnvCommandArgv, projects: { roo
     }
   }
 
+  if (dockerfileDirPath && dockerfileText?.includes(SYSTEM_PACKAGES_SCRIPT) && !argv.dryRun) {
+    writeSystemPackagesScript(path.join(dockerfileDirPath, 'dist'));
+  }
+
   const dockerfileConsumesDockerEnv = consumesDockerEnv(dockerfileText ?? '');
   if (
     dockerfileConsumesDockerEnv &&
@@ -334,6 +339,17 @@ async function writeDockerShellScripts(dirPath: string): Promise<void> {
     await fs.promises.chmod(targetFilePath, 0o755);
   }
   console.info(`Generated Docker shell scripts: ${path.relative(process.cwd(), dirPath) || dirPath}`);
+}
+
+/**
+ * The build time in the script makes Docker run it in every build: a cached layer would keep outdated packages. So it is
+ * written only for a Dockerfile that uses it, and not into `dist/bash`, which Dockerfiles copy before they install
+ * dependencies.
+ */
+function writeSystemPackagesScript(dirPath: string): void {
+  const script = fs.readFileSync(path.join(findDockerShellScriptsDirPath(), '..', SYSTEM_PACKAGES_SCRIPT), 'utf8');
+  fs.mkdirSync(dirPath, { recursive: true });
+  fs.writeFileSync(path.join(dirPath, SYSTEM_PACKAGES_SCRIPT), `${script}# Built at ${new Date().toISOString()}\n`);
 }
 
 function findDockerShellScriptsDirPath(): string {

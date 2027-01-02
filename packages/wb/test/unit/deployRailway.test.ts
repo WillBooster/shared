@@ -229,6 +229,18 @@ describe('wb deploy for .railway/railway.ts', () => {
     expect(result.stdout).not.toContain('"status"');
   });
 
+  it('hands the hash of the system packages in the deployed image to the later steps of the job', async () => {
+    const outputFilePath = path.join(projectDirPath, 'github-output');
+    const result = await runWb(projectDirPath, ['deploy'], [safeVariableSet], {
+      GITHUB_OUTPUT: outputFilePath,
+      WB_ENV: 'production',
+      WB_VERSION: 'v1.2.3',
+    });
+
+    expect(result.status).toBe(0);
+    expect(await fs.readFile(outputFilePath, 'utf8')).toBe(`system_packages=${'a'.repeat(64)}\n`);
+  });
+
   it('skips config apply when the re-checked plan has no changes, so railway up is the only deployment', async () => {
     // The first plan has a change that the variable sync resolves, so only the re-checked plan is empty.
     const result = await runWb(projectDirPath, ['deploy'], [safeVariableSet], {
@@ -641,6 +653,7 @@ if (args[0] === 'environment') {
   } else {
     log('\\u001b[32mfake build log 2\\u001b[0m\\r\\n');
     log('fake build log 3');
+    if (process.env.GITHUB_OUTPUT) log('System packages: ' + 'a'.repeat(64));
     console.log(JSON.stringify(mode === 'FAILED' ? { status: 'failed', error: 'build failed' } : { status: 'success' }));
     process.exit(mode === 'FAILED' ? 1 : 0);
   }
