@@ -137,7 +137,7 @@ test('keeps build-ts as a dev dependency when seed script uses a different hyphe
 test('keeps wb as a runtime dependency when postinstall uses it', async () => {
   const oldWbVersion = '0.0.1';
   const packageJson = await generatePackageJsonFrom({
-    devDependencies: {
+    dependencies: {
       '@willbooster/wb': oldWbVersion,
     },
     scripts: {
@@ -148,6 +148,21 @@ test('keeps wb as a runtime dependency when postinstall uses it', async () => {
 
   expect(packageJson.dependencies?.['@willbooster/wb']).toMatch(/^\d+\.\d+\.\d+/u);
   expect(packageJson.dependencies?.['@willbooster/wb']).not.toBe(oldWbVersion);
+});
+
+test('leaves wb where a repository lists it only for development', async () => {
+  const packageJson = await generatePackageJsonFrom({
+    devDependencies: {
+      '@willbooster/wb': '0.0.1',
+    },
+    scripts: {
+      'db-migrate': 'bun wb db migrate --check-idempotency',
+      postinstall: 'bun wb gen-code',
+    },
+  });
+
+  expect(packageJson.dependencies?.['@willbooster/wb']).toBeUndefined();
+  expect(packageJson.devDependencies?.['@willbooster/wb']).toMatch(/^\d+\.\d+\.\d+/u);
 });
 
 test('keeps wb as a runtime dependency when db-migrate uses it', async () => {
