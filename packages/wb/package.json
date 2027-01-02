@@ -41,7 +41,7 @@
     "verify-full": "bun wb verify --full"
   },
   "dependencies": {
-    "code-gauge": "15.0.2"
+    "code-gauge": "15.0.3"
   },
   "devDependencies": {
     "@slidev/parser": "53.5.2",
@@ -60,7 +60,7 @@
     "@willbooster/oxlint-config": "1.4.9",
     "@willbooster/toml": "1.1.4",
     "@willbooster/yaml": "1.2.3",
-    "build-ts": "22.0.1",
+    "build-ts": "22.0.2",
     "cf": "1.2.0",
     "fast-glob": "3.3.3",
     "globby": "17.0.0",
