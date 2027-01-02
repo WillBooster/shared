@@ -34,6 +34,7 @@ import { type GenDockerEnvCommandArgv, generateDockerEnv } from './genDockerEnv.
 import { collectManifests, materializePrivatePackages } from './setupPrivatePackages.js';
 
 const dependencySectionKeys = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'] as const;
+const SYSTEM_PACKAGES_SCRIPT = 'upgrade-system-packages.sh';
 const sqliteFilePattern = /\.(?:sqlite3?|db)(?:[-.](?:journal|shm|wal))?$/i;
 const dockerBuildCachePaths = [
   '.cache',
@@ -132,7 +133,6 @@ export const optimizeForDockerBuildCommand = defineCommand({
       await fs.promises.writeFile(path.join(distDirPath, 'package.json'), JSON.stringify(packageJson), 'utf8');
       if (argv.outside) {
         await writeDockerShellScripts(path.join(distDirPath, 'bash'));
-        await writeSystemPackagesScript(distDirPath);
       }
       optimizedProjects.push(project);
     }
@@ -199,6 +199,10 @@ function prepareDockerBuildInputs(argv: GenDockerEnvCommandArgv, projects: { roo
     if (problems.length > 0) {
       throw new Error(`Dockerfile problems:\n- ${problems.join('\n- ')}`);
     }
+  }
+
+  if (dockerfileDirPath && dockerfileText?.includes(SYSTEM_PACKAGES_SCRIPT) && !argv.dryRun) {
+    writeSystemPackagesScript(path.join(dockerfileDirPath, 'dist'));
   }
 
   const dockerfileConsumesDockerEnv = consumesDockerEnv(dockerfileText ?? '');
@@ -338,13 +342,14 @@ async function writeDockerShellScripts(dirPath: string): Promise<void> {
 }
 
 /**
- * The build time in the script makes Docker run it in every build: a cached layer would keep outdated packages.
- * It is not in `dist/bash`, because Dockerfiles copy that directory before they install dependencies.
+ * The build time in the script makes Docker run it in every build: a cached layer would keep outdated packages. So it is
+ * written only for a Dockerfile that uses it, and not into `dist/bash`, which Dockerfiles copy before they install
+ * dependencies.
  */
-async function writeSystemPackagesScript(dirPath: string): Promise<void> {
-  const fileName = 'upgrade-system-packages.sh';
-  const script = await fs.promises.readFile(path.join(findDockerShellScriptsDirPath(), '..', fileName), 'utf8');
-  await fs.promises.writeFile(path.join(dirPath, fileName), `${script}# Built at ${new Date().toISOString()}\n`);
+function writeSystemPackagesScript(dirPath: string): void {
+  const script = fs.readFileSync(path.join(findDockerShellScriptsDirPath(), '..', SYSTEM_PACKAGES_SCRIPT), 'utf8');
+  fs.mkdirSync(dirPath, { recursive: true });
+  fs.writeFileSync(path.join(dirPath, SYSTEM_PACKAGES_SCRIPT), `${script}# Built at ${new Date().toISOString()}\n`);
 }
 
 function findDockerShellScriptsDirPath(): string {
