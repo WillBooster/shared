@@ -44,7 +44,7 @@
     "fast-glob": "3.3.3",
     "mdast-util-from-markdown": "2.1.0",
     "npm-package-arg": "14.0.0",
-    "npm-packlist": "10.0.4",
+    "npm-packlist": "11.3.2",
     "semver": "7.8.6",
     "typescript": "7.1.2",
     "zod": "4.6.7"
