@@ -6,7 +6,7 @@ set -eu
 
 if command -v apk > /dev/null; then
   apk upgrade --no-cache
-  packages="$(apk --print-arch && apk info -v)"
+  packages="$(apk --print-arch && apk info -v --no-network --repositories-file /dev/null)"
 else
   export DEBIAN_FRONTEND=noninteractive
   # Without the option, an index that cannot be fetched is only a warning, and its updates are missing.
